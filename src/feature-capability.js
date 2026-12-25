@@ -1,0 +1,172 @@
+// Per-feature capability derived from one snapshot. No DOM access, no policy.
+// SUPPORTED only means the required geometry was readable; it is not permission
+// to change the page. UNKNOWN and UNSUPPORTED must always mean no change.
+(function (global) {
+    const CAPABILITY = Object.freeze({
+        SUPPORTED: 'SUPPORTED',
+        UNSUPPORTED: 'UNSUPPORTED',
+        UNKNOWN: 'UNKNOWN'
+    });
+    // ELIGIBLE needs a policy, which the caller has to pass in.
+    const ELIGIBILITY = Object.freeze({
+        ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
+    });
+    // Features that work in fullscreen; all others belong to the normal page.
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenVideo']);
+    const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
+    // Normal-page features that do not use the shared width threshold.
+    const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
+    const ABSENT = ['MISSING', 'NOT_RENDERED'];
+
+    const result = (state, reason) => ({ state, reason });
+    const supported = () => result(CAPABILITY.SUPPORTED, 'geometry-available');
+
+    function firstUnmeasured(readings) {
+        const entry = Object.entries(readings).find(([, reading]) => reading?.status !== 'MEASURED');
+        return entry
+            ? result(CAPABILITY.UNKNOWN, `${entry[0]}:${entry[1]?.status ?? 'UNAVAILABLE'}`)
+            : null;
+    }
+
+    const EVALUATORS = {
+        watchOverflow: ({ layoutViewport, overflow }) =>
+            firstUnmeasured({ layoutViewport, documentOverflow: overflow.document }) ?? supported(),
+
+        playerLayout: ({ layoutViewport, elements }) =>
+            firstUnmeasured({ layoutViewport, player: elements.player, video: elements.video }) ?? supported(),
+
+        detailsLayout: ({ layoutViewport, elements }) =>
+            firstUnmeasured({ layoutViewport, details: elements.details }) ?? supported(),
+
+        // A video without chat is normal, so absence is a definite answer for
+        // this snapshot. It is re-evaluated when the DOM changes.
+        nativeChatGeometry: ({ layoutViewport, visualViewport, scroll, elements }) => {
+            if (ABSENT.includes(elements.nativeChat.status)) {
+                return result(CAPABILITY.UNSUPPORTED, `nativeChat:${elements.nativeChat.status}`);
+            }
+            // A missing VisualViewport API has a defined fallback (layout viewport).
+            const visual = visualViewport.status === 'UNAVAILABLE' ? {} : { visualViewport };
+            return firstUnmeasured({ layoutViewport, ...visual, scroll, nativeChat: elements.nativeChat }) ??
+                supported();
+        },
+
+        // Absence is definite only when the URL does not ask for a playlist.
+        playlistLayout: ({ layoutViewport, elements, target }) => {
+            if (!target.listId && ABSENT.includes(elements.playlist.status)) {
+                return result(CAPABILITY.UNSUPPORTED, `playlist:${elements.playlist.status}`);
+            }
+            return firstUnmeasured({ layoutViewport, playlist: elements.playlist }) ?? supported();
+        },
+
+        fullscreenVideo: ({ clientViewport, elements, fullscreen, stage }) => {
+            if (fullscreen.state === 'NONE') return result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE');
+            if (ABSENT.includes(elements.nativeChat.status)) {
+                return result(CAPABILITY.UNSUPPORTED, `nativeChat:${elements.nativeChat.status}`);
+            }
+            return firstUnmeasured({
+                fullscreen, clientViewport, player: elements.player, video: elements.video,
+                nativeChat: elements.nativeChat, videoStyle: stage?.video
+            }) ?? supported();
+        },
+
+        // The column is read only where a feature needs it, not in the product.
+        watchColumn: ({ clientViewport, scroll, elements, overflow, column }) => firstUnmeasured({
+            column, clientViewport, scroll, documentOverflow: overflow.document,
+            watchRootOverflow: overflow.watchRoot, player: elements.player, video: elements.video
+        }) ?? supported(),
+
+        // The same for the space around the chat.
+        chatFit: ({ clientViewport, visualViewport, scroll, elements, chatStack, stage }) => {
+            if (ABSENT.includes(elements.nativeChat.status)) {
+                return result(CAPABILITY.UNSUPPORTED, `nativeChat:${elements.nativeChat.status}`);
+            }
+            return firstUnmeasured({
+                chatStack, clientViewport, visualViewport, scroll,
+                player: elements.player, nativeChat: elements.nativeChat, chatVisible: stage?.chatVisible
+            }) ?? supported();
+        },
+
+        // The same for the parts of the details and of the closed chat.
+        titleText: (snapshot) => requirePart(snapshot, 'title'),
+        channelRow: (snapshot) => requirePart(snapshot, 'channel'),
+        detailsCard: (snapshot) => requirePart(snapshot, 'detailsBox'),
+        descriptionToggle: (snapshot) => requirePart(snapshot, 'descriptionToggle'),
+        chatCard: (snapshot) => requirePart(snapshot, 'chatFrame'),
+        chatToggle: (snapshot) => requirePart(snapshot, 'chatToggle'),
+        entryWait: (snapshot) => requirePart(snapshot, 'chatEntry'),
+        landscapeCards: (snapshot) => requirePart(snapshot, 'description')
+    };
+
+    // Not there is normal: not every video has a chat, a long description or both.
+    function requirePart({ clientViewport, scroll, column, parts }, name) {
+        const part = parts?.[name];
+        if (ABSENT.includes(part?.status)) return result(CAPABILITY.UNSUPPORTED, `${name}:${part.status}`);
+        return firstUnmeasured({ [name]: part, clientViewport, scroll, column }) ?? supported();
+    }
+
+    function evaluateFeature(evaluate, snapshot) {
+        try {
+            if (snapshot.targetBinding === 'MISMATCH') return result(CAPABILITY.UNKNOWN, 'dom-target-mismatch');
+            if (snapshot.watchRoot.status !== 'MEASURED') {
+                return result(CAPABILITY.UNKNOWN, `watchRoot:${snapshot.watchRoot.status}`);
+            }
+            return evaluate(snapshot);
+        } catch (error) {
+            // One broken evaluator must not take the other features down.
+            return result(CAPABILITY.UNKNOWN, `evaluation-error:${error?.message ?? error}`);
+        }
+    }
+
+    function evaluateCapabilities(snapshot) {
+        return Object.freeze(Object.fromEntries(Object.entries(EVALUATORS).map(
+            ([name, evaluate]) => [name, Object.freeze(evaluateFeature(evaluate, snapshot))]
+        )));
+    }
+
+    // Each feature follows either the normal page or fullscreen, never both.
+    function resolveApplicability({ page, watch, fullscreen }) {
+        return Object.freeze(Object.fromEntries(Object.keys(EVALUATORS).map((name) => [name,
+            FULLSCREEN_FEATURES.includes(name) ? fullscreen : WATCH_FEATURES.includes(name) ? watch : page])));
+    }
+
+    // policy(snapshot) returns a reason to stay away, or null when it agrees.
+    function askPolicy(policy, snapshot) {
+        if (!policy) return result(ELIGIBILITY.NOT_IMPLEMENTED, 'policy-not-implemented');
+        try {
+            const reason = policy(snapshot);
+            return reason ? result(ELIGIBILITY.BLOCKED, reason) : result(ELIGIBILITY.ELIGIBLE, 'policy-agreed');
+        } catch {
+            // Reported as a fixed code: the raw error may contain page data.
+            return result(ELIGIBILITY.BLOCKED, 'policy-error');
+        }
+    }
+
+    // Preconditions every policy must pass. Anything other than a confirmed
+    // target, geometry and situation blocks the feature.
+    function evaluateEligibility({
+        snapshot, capabilities, featureApplicability, viewportReason, policies = {}
+    }) {
+        const blockedBy = (name, { state, reason }) => {
+            if (snapshot.targetBinding !== 'MATCH') return `target-binding:${snapshot.targetBinding}`;
+            if (state !== CAPABILITY.SUPPORTED) return `capability:${reason}`;
+            if (featureApplicability[name] === 'APPLICABLE') return null;
+            if (FULLSCREEN_FEATURES.includes(name) || snapshot.fullscreen.state !== 'NONE') {
+                return `applicability:fullscreen-${snapshot.fullscreen.state ?? 'UNKNOWN'}`;
+            }
+            return `applicability:${viewportReason}`;
+        };
+        return Object.freeze(Object.fromEntries(Object.entries(capabilities).map(([name, capability]) => {
+            const reason = blockedBy(name, capability);
+            return [name, Object.freeze(reason
+                ? result(ELIGIBILITY.BLOCKED, reason)
+                : askPolicy(policies[name], snapshot))];
+        })));
+    }
+
+    const api = {
+        CAPABILITY, ELIGIBILITY, FEATURES: Object.freeze(Object.keys(EVALUATORS)),
+        evaluateCapabilities, resolveApplicability, evaluateEligibility
+    };
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    global.YouTubeNarrowViewFeatureCapability = api;
+})(typeof window !== 'undefined' ? window : globalThis);

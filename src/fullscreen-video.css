@@ -1,0 +1,14 @@
+/*
+ * Places the fullscreen picture where the native chat does not cover it. The
+ * values are measured at run time (src/fullscreen-video.js). Outside document
+ * fullscreen and in portrait the rule does not match, so leaving either one
+ * takes effect at once, before the marker is removed.
+ */
+@media (orientation: landscape) {
+    :root:fullscreen video[data-ynv-fullscreen-fit="active"] {
+        left: var(--ynv-fit-left) !important;
+        top: var(--ynv-fit-top) !important;
+        width: var(--ynv-fit-width) !important;
+        height: var(--ynv-fit-height) !important;
+    }
+}

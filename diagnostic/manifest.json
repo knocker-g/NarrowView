@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Narrow View Diagnostic D3",
+  "version": "0.1.0.3",
+  "version_name": "0.1.0 D3",
+  "description": "Diagnostic build for local testing only. Shows sanitized layout measurements. Not for distribution.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["diagnostic/build-info.js", "diagnostic/panel.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": [
+        "src/page-target.js",
+        "src/youtube-adapter.js",
+        "src/adapter-diagnostics.js",
+        "src/layout-snapshot.js",
+        "src/feature-capability.js",
+        "src/lifecycle.js",
+        "src/video-content.js",
+        "src/chat-state.js",
+        "src/overflow-analysis.js",
+        "src/diagnostic-recorders.js",
+        "src/compact-export.js",
+        "src/diagnostics.js",
+        "src/page-signals.js",
+        "diagnostic/delayed-sample.js",
+        "diagnostic/boot.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

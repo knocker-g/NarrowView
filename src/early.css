@@ -1,0 +1,8 @@
+/*
+ * Early CSS baseline. No visual rule exists yet.
+ * Every rule must be scoped to the marker below, and must not hide, cover,
+ * disable or collapse anything. test/early-style.test.js enforces this.
+ */
+html[data-ynv-early="active"] {
+    --ynv-early-loaded: 1;
+}

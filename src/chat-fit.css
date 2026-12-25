@@ -1,0 +1,60 @@
+/*
+ * Shows the video and the native chat, down to its input, at once in portrait.
+ * The values are measured at run time (src/chat-fit-policy.js). Nothing is
+ * hidden. The scroll position changes only at the end of typing, back to where it
+ * was, by the browser itself. A chat that is closed and
+ * fullscreen are left alone at once, before the markers are removed.
+ */
+:root:not(:fullscreen) [data-ynv-chat-fit="active"]:not([collapsed]) {
+    box-sizing: border-box !important;
+    flex: 0 0 auto !important;
+    height: var(--ynv-chat-height) !important;
+    min-height: 0 !important;
+    max-height: var(--ynv-chat-height) !important;
+    transition: none !important; /* what is measured has to be the result */
+}
+/* The outer size of the frame only. */
+:root:not(:fullscreen) [data-ynv-chat-fit="active"]:not([collapsed]) > iframe {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+}
+:root:not(:fullscreen) [data-ynv-chat-lift="active"] {
+    margin-top: var(--ynv-chat-margin) !important;
+    transition: none !important;
+}
+/* While the chat follows the visible bottom, its height depends on the scroll
+ * position. The browser must not answer that with scrolling of its own. */
+:root:not(:fullscreen) [data-ynv-chat-follow="active"] {
+    overflow-anchor: none !important;
+}
+/* While typing: the whole player with its controls, smaller. Its box keeps its
+ * height in the layout; the boxes of the chat are moved up into it. */
+:root:not(:fullscreen) [data-ynv-chat-shrink="active"] {
+    scale: var(--ynv-chat-scale) !important;
+    transform-origin: 50% 0 !important;
+    transition: none !important;
+}
+/* For an instant when the keyboard closes, never painted: takes the place of the
+ * hold below. When it goes, the browser keeps in place what is visible. */
+:root:not(:fullscreen) [data-ynv-chat-spacer="active"]::before {
+    content: "" !important;
+    display: block !important;
+    height: var(--ynv-chat-spacer) !important;
+}
+/* Until it is in place, not because of the boxes around the watch page either:
+ * they move when a margin at its top no longer goes through to them. */
+:root:not(:fullscreen):has([data-ynv-chat-spacer="active"][data-ynv-chat-follow="active"]) {
+    overflow-anchor: none !important;
+}
+/* The browser scrolls the page when the input gets a keyboard. The watch page is
+ * moved down along with that, by the browser itself and without a scroll event. */
+@keyframes ynv-chat-hold {
+    from { translate: 0 0; }
+    to { translate: 0 var(--ynv-chat-hold-size); }
+}
+:root:not(:fullscreen) [data-ynv-chat-hold="active"] {
+    animation: ynv-chat-hold linear both !important;
+    animation-timeline: scroll(root block) !important;
+    animation-range: var(--ynv-chat-hold-from) calc(var(--ynv-chat-hold-from) + var(--ynv-chat-hold-size)) !important;
+}

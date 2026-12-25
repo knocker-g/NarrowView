@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Narrow View Trial P4-3",
+  "version": "0.1.0.27",
+  "version_name": "0.1.0 P4-3",
+  "description": "Local trial build. Keeps video and chat visible together, and tidies up the details. Not for distribution.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["diagnostic/build-info.js", "diagnostic/panel.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "css": ["src/fullscreen-video.css", "src/watch-column.css", "src/chat-fit.css", "src/watch-details.css", "src/entry-wait.css"],
+      "js": [
+        "src/page-target.js",
+        "src/youtube-adapter.js",
+        "src/adapter-diagnostics.js",
+        "src/layout-snapshot.js",
+        "src/feature-capability.js",
+        "src/lifecycle.js",
+        "src/video-content.js",
+        "src/chat-state.js",
+        "src/overflow-analysis.js",
+        "src/diagnostic-recorders.js",
+        "src/compact-export.js",
+        "src/diagnostics.js",
+        "src/mutation-ledger.js",
+        "src/mutation-controller.js",
+        "src/settled-correction.js",
+        "src/fullscreen-video-policy.js",
+        "src/fullscreen-video.js",
+        "src/watch-column-policy.js",
+        "src/native-chat-layout-core.js",
+        "src/chat-fit-policy.js",
+        "src/chat-fit.js",
+        "src/surface-color.js",
+        "src/watch-details-policy.js",
+        "src/landscape-cards-policy.js",
+        "src/entry-wait.js",
+        "src/page-signals.js",
+        "src/corrections.js",
+        "trial/page-compare.js",
+        "trial/trial.js",
+        "diagnostic/boot.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

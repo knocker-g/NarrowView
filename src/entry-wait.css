@@ -1,0 +1,73 @@
+/*
+ * How the entry of the closed chat tells that a tap may not work yet
+ * (src/entry-wait.js): a blue line at its lower edge that gets shorter, and a few
+ * words in the free space beside its heading. Both are painted within the box of the
+ * entry, so nothing changes its size or place, and nothing of the page is covered.
+ *
+ * Everything is only visible while its animation runs. Without one, or when it is
+ * over, nothing is seen, even if the markers are still there. Two names of each are
+ * needed to start again.
+ */
+:root:not(:fullscreen) [data-ynv-wait-base="active"] {
+    position: relative !important;
+}
+:root:not(:fullscreen) [data-ynv-wait-line] {
+    --ynv-wait-place: 12px calc(100% - var(--ynv-wait-lift)); /* beside the round corner */
+    --ynv-wait-track: color-mix(in srgb, var(--ynv-wait-accent) 28%, transparent);
+    /* What is left, and the whole way behind it. */
+    background-image: linear-gradient(var(--ynv-wait-accent), var(--ynv-wait-accent)),
+        linear-gradient(var(--ynv-wait-track), var(--ynv-wait-track)) !important;
+    background-repeat: no-repeat !important;
+    background-position: var(--ynv-wait-place), var(--ynv-wait-place) !important;
+    background-size: 0 3px;
+}
+:root:not(:fullscreen) [data-ynv-wait-line="a"] {
+    animation: ynv-wait-line-a var(--ynv-wait-time) linear !important;
+}
+:root:not(:fullscreen) [data-ynv-wait-line="b"] {
+    animation: ynv-wait-line-b var(--ynv-wait-time) linear !important;
+}
+:root:not(:fullscreen) [data-ynv-wait-text]::after {
+    content: "少し待ってからタップ" !important;
+    content: "少し待ってからタップ" / "" !important; /* the name of the button stays as it is */
+    position: absolute !important;
+    top: var(--ynv-wait-top) !important;
+    right: var(--ynv-wait-right) !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    line-height: var(--ynv-wait-height) !important;
+    letter-spacing: normal !important;
+    white-space: nowrap !important;
+    -webkit-text-size-adjust: none !important;
+    text-size-adjust: none !important;
+    color: transparent;
+}
+:root:not(:fullscreen) [data-ynv-wait-text="a"]::after {
+    animation: ynv-wait-text-a var(--ynv-wait-time) linear !important;
+}
+:root:not(:fullscreen) [data-ynv-wait-text="b"]::after {
+    animation: ynv-wait-text-b var(--ynv-wait-time) linear !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    :root:not(:fullscreen) [data-ynv-wait-line] {
+        animation: none !important;
+    }
+}
+@keyframes ynv-wait-line-a {
+    from { background-size: calc((100% - 24px) * var(--ynv-wait-share)) 3px, calc(100% - 24px) 3px; }
+    to { background-size: 0 3px, calc(100% - 24px) 3px; }
+}
+@keyframes ynv-wait-line-b {
+    from { background-size: calc((100% - 24px) * var(--ynv-wait-share)) 3px, calc(100% - 24px) 3px; }
+    to { background-size: 0 3px, calc(100% - 24px) 3px; }
+}
+@keyframes ynv-wait-text-a {
+    from, to { color: var(--ynv-wait-color); }
+}
+@keyframes ynv-wait-text-b {
+    from, to { color: var(--ynv-wait-color); }
+}

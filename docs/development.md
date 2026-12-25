@@ -1,0 +1,13 @@
+# Maintaining Narrow View
+
+The root manifest is the shipping allowlist. It injects only in the top frame on www.youtube.com at document_idle. The URL classifier accepts standard watch pages. Each layout policy checks its own measurements and eligibility. Never use the viewport classifier alone to enable a change.
+
+1. Observe transitions and resizes in lifecycle.js and page-signals.js.
+2. Keep site selectors and outer-frame measurements in youtube-adapter.js. Do not inspect the chat document.
+3. Decide in feature policies. Connect once through content.js and corrections.js.
+4. Apply scoped markers through the mutation ledger. Yield when another owner changes them. Release on navigation, orientation changes or loss of eligibility.
+5. Keep the product free of analytics, network calls, persistence, simulated input and automatic chat actions. See [native chat provenance](liveflow-handoff.md).
+
+Run the Node test suite and build described in the [README](../README.md). Development-only diagnostic and trial sources support regression tests. Do not ship those builds, paste diagnostic dumps in public issues, or enable two builds together.
+
+For each release, check the packaged files against the manifest. On an Android phone with a compatible browser in desktop mode, reload a watch page, test title and details, chat open/close and typing without posting, landscape cards, fullscreen with and without chat, rotation back, video navigation and home. Return to the watch page for three reloads and three minutes of stability. Verify normal controls, then disable and reload. Record the browser version and package digest separately. Synthetic tests cannot establish coverage of site variations.

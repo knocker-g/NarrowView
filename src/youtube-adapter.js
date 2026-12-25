@@ -1,0 +1,1374 @@
+// The only file that knows YouTube DOM structure. Read-only: it never writes
+// to the page and never reaches inside the chat iframe.
+(function (global) {
+    // UNCONFIRMED on real devices. watchRoot / nativeChat / chatIframe come from
+    // the LiveFlow handoff; the others are candidates to verify by diagnosis.
+    // Use compound selectors only. Earlier candidates take precedence.
+    const SELECTORS = Object.freeze({
+        watchRoot: Object.freeze(['ytd-watch-flexy']),
+        pageManager: Object.freeze(['ytd-page-manager']),
+        app: Object.freeze(['ytd-app']),
+        player: Object.freeze(['#movie_player', 'ytd-player']),
+        video: Object.freeze(['video.html5-main-video']),
+        details: Object.freeze(['ytd-watch-metadata']),
+        nativeChat: Object.freeze(['ytd-live-chat-frame#chat', 'ytd-live-chat-frame']),
+        chatIframe: Object.freeze(['iframe#chatframe']),
+        playlist: Object.freeze(['ytd-playlist-panel-renderer#playlist', 'ytd-playlist-panel-renderer'])
+    });
+    // The main column of a watch page, and the container it is laid out in.
+    // Confirmed on a device; the ids are common, so the parent has to match too.
+    const COLUMN = Object.freeze({ selector: '#primary', parentId: 'columns' });
+    const MAX_CONTROLS = 60;
+    const MAX_CONTROL_BOXES = 60;
+    const CONTROLS = 'button, a';
+    const HEADER = '#masthead-container';
+    // The line of the details that tells views, date and tags. The structure is that of
+    // the style sheet served in December 2026: one line that never breaks, in a box that
+    // cuts it off. Seen on a device: a link at its end.
+    const INFO_ROW = 'ytd-watch-info-text';
+    const INFO_BOX = '#info-container';
+    // Boxes of one line can be a little lower than what is in them; a line that is cut
+    // off is missing more.
+    const LINE_TOLERANCE_PX = 4;
+    const MAX_BETWEEN = 300;
+    const MAX_VIEWPORTS = 8;
+    const STACK_BOXES = Object.freeze(['chatStack', 'chatBlock', 'playerBlock']);
+    // Parts of the details and of the closed chat. Candidates, not confirmed on a
+    // device: a part that is not found, or found twice, is left alone.
+    // chatEntry is what the details show for a chat that is closed and has no box of
+    // its own; entryToggle is the page's own control in it.
+    const PARTS = Object.freeze({
+        title: 'h1',
+        description: '#description',
+        descriptionToggle: '#expand, #collapse',
+        chatToggle: 'button, a, tp-yt-paper-button',
+        chatEntry: 'yt-video-metadata-carousel-view-model',
+        entryToggle: '*',
+        channel: '#owner'
+    });
+    const PART_NAMES = Object.freeze(Object.keys(PARTS));
+    const CHAT_TOGGLE_BOX = '#show-hide-button';
+    const ENTRY_BOX = '#teaser-carousel';
+    // The row of the channel: the names, and the box between them and the row.
+    const CHANNEL_BOX = 'ytd-video-owner-renderer';
+    const CHANNEL_NAMES = '#upload-info';
+    const MAX_NAME_BOXES = 24;
+    const MAX_LAYERS = 4;
+    const ENTRY_HEADING = 'yt-carousel-title-view-model';
+    const SIDE_DRAWER = 'tp-yt-app-drawer';
+    const MAX_TITLE_BOXES = 12;
+    const MAX_TEXTS = 300;
+    const NO_NEIGHBOUR = 1000; // room when nothing follows
+    const HOLD_MARKER = 'data-ynv-chat-hold';
+    const FOLLOW_MARKER = 'data-ynv-chat-follow';
+    const DOM_VIDEO_ID_ATTRIBUTE = 'video-id';
+    const THEME_ATTRIBUTE = 'dark'; // of the document
+    const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
+    const RELEVANT_SELECTOR = Object.values(SELECTORS).flat().join(', ');
+
+    const STATUS = Object.freeze({
+        MEASURED: 'MEASURED', // valid numbers, which may be 0
+        MISSING: 'MISSING', // looked for, not in the DOM
+        NOT_RENDERED: 'NOT_RENDERED', // in the DOM without a layout box
+        AMBIGUOUS: 'AMBIGUOUS', // several rendered matches
+        UNAVAILABLE: 'UNAVAILABLE', // API or parent scope not available
+        INVALID: 'INVALID', // non-finite or impossible numbers
+        ERROR: 'ERROR' // the read threw; message is retained
+    });
+
+    const allFinite = (values) => values.every((value) => Number.isFinite(value));
+
+    // Isolates one failed read from the others. The failure is reported, not hidden.
+    function attempt(read) {
+        try {
+            return read();
+        } catch (error) {
+            return {
+                status: STATUS.ERROR,
+                error: String(error?.message ?? error),
+                errorType: String(error?.name ?? 'unknown')
+            };
+        }
+    }
+
+    // diagnose is createDiagnosticReads of adapter-diagnostics.js: more reads for a
+    // report, which the product does not have. trace, which needs it, adds them and
+    // per-selector match counts to every reading.
+    // isOwnOverlay names UI of this extension, which never counts as covering.
+    // readsColumn adds the watch column, for a feature that changes it, and
+    // readsChat what is between the player and the chat, and readsDetails the parts
+    // of the details and of the closed chat.
+    function createAdapter({
+        window, document, diagnose = null, trace = false, isOwnOverlay = () => false, readsColumn = false, readsChat = false,
+        readsDetails = false
+    }) {
+        const relevantSelector = readsColumn ? `${RELEVANT_SELECTOR}, ${COLUMN.selector}` : RELEVANT_SELECTOR;
+        let diagnosis = null; // what diagnose() has made
+        const nodeIds = new WeakMap();
+        let nextNodeId = 1;
+
+        function idOf(node) {
+            if (!nodeIds.has(node)) nodeIds.set(node, nextNodeId++);
+            return nodeIds.get(node);
+        }
+
+        const isRendered = (element) => element.getClientRects().length > 0;
+
+        function locate(scope, selectors, accepts = () => true) {
+            const candidates = trace ? { candidates: [] } : {};
+            if (!scope) return { status: STATUS.UNAVAILABLE, element: null, selector: null, ...candidates };
+            let unrendered = null;
+            for (const selector of selectors) {
+                const matches = [...scope.querySelectorAll(selector)].filter(accepts);
+                const rendered = matches.filter(isRendered);
+                candidates.candidates?.push({ selector, matches: matches.length, rendered: rendered.length });
+                if (rendered.length > 1) {
+                    return { status: STATUS.AMBIGUOUS, element: null, selector, ...candidates };
+                }
+                if (rendered.length === 1) {
+                    return { status: STATUS.MEASURED, element: rendered[0], selector, ...candidates };
+                }
+                if (matches.length && !unrendered) {
+                    unrendered = { status: STATUS.NOT_RENDERED, element: matches[0], selector, ...candidates };
+                }
+            }
+            return unrendered ?? { status: STATUS.MISSING, element: null, selector: null, ...candidates };
+        }
+
+        const locateRoot = () => locate(document, SELECTORS.watchRoot);
+        const locateColumn = (root) => locate(root, [COLUMN.selector],
+            ({ parentNode }) => parentNode?.id === COLUMN.parentId);
+
+        function measure(found) {
+            const base = {
+                status: found.status,
+                selector: found.selector,
+                nodeId: found.element ? idOf(found.element) : null,
+                rect: null,
+                ...(found.candidates && { candidates: found.candidates })
+            };
+            if (found.status !== STATUS.MEASURED) return base;
+            const { top, left, width, height } = found.element.getBoundingClientRect();
+            if (!allFinite([top, left, width, height]) || width < 0 || height < 0) {
+                return { ...base, status: STATUS.INVALID };
+            }
+            return { ...base, rect: { top, left, width, height } };
+        }
+
+        function measureOverflow(element) {
+            if (!element) return { status: STATUS.UNAVAILABLE };
+            const { scrollWidth, clientWidth } = element;
+            if (!allFinite([scrollWidth, clientWidth]) || scrollWidth < 0 || clientWidth < 0) {
+                return { status: STATUS.INVALID };
+            }
+            return {
+                status: STATUS.MEASURED,
+                scrollWidth,
+                clientWidth,
+                overflowX: Math.max(0, scrollWidth - clientWidth)
+            };
+        }
+
+        function readLayoutViewport() {
+            return attempt(() => {
+                const { innerWidth: width, innerHeight: height } = window;
+                if (width === undefined || height === undefined) return { status: STATUS.UNAVAILABLE };
+                if (!allFinite([width, height]) || width <= 0 || height <= 0) return { status: STATUS.INVALID };
+                return { status: STATUS.MEASURED, width, height };
+            });
+        }
+
+        // The width the page is laid out for. Unlike innerWidth, overflowing
+        // content does not enlarge it.
+        function readClientViewport() {
+            return attempt(() => {
+                const { clientWidth: width, clientHeight: height } = document.documentElement;
+                if (width === undefined || height === undefined) return { status: STATUS.UNAVAILABLE };
+                if (!allFinite([width, height]) || width <= 0 || height <= 0) return { status: STATUS.INVALID };
+                return { status: STATUS.MEASURED, width, height };
+            });
+        }
+
+        function readFullscreenKind() {
+            const element = document.fullscreenElement;
+            if (element === undefined) return 'UNKNOWN'; // API not available
+            if (!element) return 'NONE';
+            return element === document.documentElement ? 'DOCUMENT' : 'ELEMENT';
+        }
+
+        function readVisualViewport() {
+            return attempt(() => {
+                const viewport = window.visualViewport;
+                if (!viewport) return { status: STATUS.UNAVAILABLE };
+                const { width, height, offsetTop, offsetLeft, scale } = viewport;
+                if (!allFinite([width, height, offsetTop, offsetLeft, scale]) ||
+                    width <= 0 || height <= 0 || scale <= 0) {
+                    return { status: STATUS.INVALID };
+                }
+                return { status: STATUS.MEASURED, width, height, offsetTop, offsetLeft, scale };
+            });
+        }
+
+        function readScroll() {
+            return attempt(() => {
+                const { scrollX: x, scrollY: y } = window;
+                if (x === undefined || y === undefined) return { status: STATUS.UNAVAILABLE };
+                return allFinite([x, y]) ? { status: STATUS.MEASURED, x, y } : { status: STATUS.INVALID };
+            });
+        }
+
+        function readDomVideoId(root) {
+            return attempt(() => {
+                const value = root.element?.getAttribute(DOM_VIDEO_ID_ATTRIBUTE);
+                return value ? { status: STATUS.MEASURED, value } : { status: STATUS.UNAVAILABLE };
+            });
+        }
+
+        // Identity of the objects a snapshot was measured from. Always re-read
+        // from the live DOM so a replacement is noticed before observers run.
+        function readIdentity() {
+            const root = attempt(locateRoot);
+            const chat = attempt(() => locate(root.element, SELECTORS.nativeChat));
+            const iframe = attempt(() => chat.element?.querySelector(SELECTORS.chatIframe[0]) ?? null);
+            const iframeKey = iframe?.status === STATUS.ERROR ? STATUS.ERROR : iframe ? idOf(iframe) : 'none';
+            const domVideoId = readDomVideoId(root);
+            return {
+                rootKey: root.element ? `node:${idOf(root.element)}` : root.status,
+                frameKey: chat.element ? `node:${idOf(chat.element)}/iframe:${iframeKey}` : chat.status,
+                // The page can reuse the same nodes for another video.
+                domVideoKey: domVideoId.status === STATUS.MEASURED ? `id:${domVideoId.value}` : domVideoId.status
+            };
+        }
+
+        // --- fullscreen: what a correction has to know ---
+
+        // Which part of the page is fullscreen, never the element itself.
+        function readFullscreen(player, video, chat) {
+            const element = document.fullscreenElement;
+            if (element === undefined) return { status: STATUS.UNAVAILABLE };
+            const holds = (node) => Boolean(element && node && element.contains(node));
+            const state = !element ? 'NONE'
+                : element === document.documentElement ? 'DOCUMENT'
+                    : element === video ? 'VIDEO'
+                        : element === player ? 'PLAYER'
+                            : holds(video) ? 'VIDEO_CONTAINER' : 'OTHER';
+            return { status: STATUS.MEASURED, state, containsVideo: holds(video), containsChat: holds(chat) };
+        }
+
+        function readVideoStyle(video) {
+            if (!video) return { status: STATUS.UNAVAILABLE };
+            const style = window.getComputedStyle(video);
+            const { clientWidth, clientHeight, offsetWidth, offsetHeight } = video;
+            return {
+                status: STATUS.MEASURED,
+                intrinsicWidth: video.videoWidth,
+                intrinsicHeight: video.videoHeight,
+                clientWidth,
+                clientHeight,
+                objectFit: style.objectFit,
+                objectPosition: style.objectPosition,
+                // Used values in px for a positioned element.
+                position: style.position,
+                left: Number.parseFloat(style.left),
+                top: Number.parseFloat(style.top),
+                decorated: offsetWidth !== clientWidth || offsetHeight !== clientHeight ||
+                    ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']
+                        .some((side) => Number.parseFloat(style[side]) > 0) ||
+                    (style.objectViewBox ?? 'none') !== 'none',
+                transformed: ['transform', 'rotate', 'scale'].some((name) => (style[name] ?? 'none') !== 'none')
+            };
+        }
+
+        // What is on top where the video and chat boxes meet.
+        function readTopmost(player, video, chat) {
+            if (!video || !chat) return { status: STATUS.UNAVAILABLE };
+            const a = video.getBoundingClientRect();
+            const b = chat.getBoundingClientRect();
+            const left = Math.max(a.left, b.left);
+            const top = Math.max(a.top, b.top);
+            const right = Math.min(a.left + a.width, b.left + b.width);
+            const bottom = Math.min(a.top + a.height, b.top + b.height);
+            if (!(right > left && bottom > top)) return { status: STATUS.UNAVAILABLE };
+            const element = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2)
+                .find((candidate) => !isOwnOverlay(candidate));
+            if (!element) return { status: STATUS.UNAVAILABLE }; // outside the viewport
+            const owner = chat.contains(element) ? 'CHAT'
+                : video.contains(element) || player?.contains(element) ? 'PLAYER' : 'OTHER';
+            return { status: STATUS.MEASURED, owner };
+        }
+
+        // null outside fullscreen, where nothing needs it.
+        function readStage(root, isNeeded) {
+            if (!isNeeded) return null;
+            const player = find(root, 'player');
+            const video = find(root, 'video');
+            const chat = find(root, 'nativeChat');
+            return {
+                // Outer box only; the chat document is never inspected.
+                chatIframe: {
+                    rect: null, ...attempt(() => measure(locate(chat, SELECTORS.chatIframe)))
+                },
+                // false: visibility or opacity hides it although it has a box.
+                chatVisible: attempt(() => ({ status: STATUS.MEASURED, value: isShown(chat) })),
+                video: attempt(() => readVideoStyle(video)),
+                topmost: attempt(() => readTopmost(player, video, chat))
+            };
+        }
+
+        // --- watch column: what a correction of its width has to know ---
+
+        const px = (style, names) => names.map((name) => Number.parseFloat(style[name]));
+
+        // Widths of borders and padding, left and right.
+        const readFrame = (style) =>
+            px(style, ['borderLeftWidth', 'paddingLeft', 'paddingRight', 'borderRightWidth']);
+
+        // Lists with arrows are moved by a transform instead of being scrolled.
+        const readShift = ({ transform }) => {
+            const [, kind, values] = /^matrix(3d)?\((.*)\)$/.exec(transform ?? '') ?? [];
+            return values ? Number.parseFloat(values.split(',')[kind ? 12 : 4]) || 0 : 0;
+        };
+
+        // Which controls of the details can be reached: their middle is inside the
+        // page and inside every box that cuts off its content. Ids of nodes only;
+        // nothing is read from the controls or operated.
+        function readControls(column, details) {
+            // places: of all of them, in page coordinates: the middle, the edges that
+            // cut it off, and how far the boxes around it are scrolled.
+            const controls = { reachable: [], unreachable: [], places: {}, ...(trace && { boxes: {} }) };
+            const view = {
+                left: -window.scrollX, right: document.documentElement.clientWidth - window.scrollX,
+                leftBy: null, rightBy: null, // the box that sets the limit; null is the page
+                scroll: 0
+            };
+            const limits = new Map([[column.parentNode, view]]);
+            const limitOf = (box) => {
+                if (!box) return view;
+                if (!limits.has(box)) {
+                    const outer = limitOf(box.parentNode);
+                    const { left, width } = box.getBoundingClientRect();
+                    const style = window.getComputedStyle(box);
+                    const scroll = outer.scroll + (box.scrollLeft || 0) - readShift(style);
+                    limits.set(box, ['hidden', 'clip'].includes(style.overflowX) ? {
+                        scroll, left: Math.max(outer.left, left), right: Math.min(outer.right, left + width),
+                        leftBy: left > outer.left ? box : outer.leftBy,
+                        rightBy: left + width < outer.right ? box : outer.rightBy
+                    } : { ...outer, scroll });
+                }
+                return limits.get(box);
+            };
+            const all = details ? [...details.querySelectorAll(CONTROLS)].filter(isRendered) : [];
+            for (const control of all.slice(0, MAX_CONTROLS)) {
+                const { left, width } = control.getBoundingClientRect();
+                if (!(width > 0)) continue;
+                const limit = limitOf(control.parentNode);
+                const middle = left + width / 2;
+                controls.places[idOf(control)] = {
+                    middle: middle + window.scrollX, left: limit.left + window.scrollX, right: limit.right + window.scrollX,
+                    scroll: limit.scroll
+                };
+                controls[middle > limit.left && middle < limit.right ? 'reachable' : 'unreachable'].push(idOf(control));
+                if (!trace) continue;
+                controls.boxes[idOf(control)] = diagnosis.describeControlBox(control, { left, width, limit });
+            }
+            return controls;
+        }
+
+        const locateInfoRow = (root) => locate(find(root, 'details'), [INFO_ROW]);
+
+        // The links of that line: how far they and the room for the line reach to the
+        // right, in the coordinates of a rect, and whether any part is cut off. In
+        // both directions, since a second line needs more height.
+        function readInfoRow(root) {
+            const { status, element: row } = locateInfoRow(root);
+            if (status !== STATUS.MEASURED) return { status };
+            const box = locate(row, [INFO_BOX]).element;
+            if (!box) return { status: STATUS.UNAVAILABLE };
+            const details = find(root, 'details');
+            const page = document.documentElement.clientWidth - window.scrollX;
+            const links = [...row.querySelectorAll('a')].filter(isRendered).slice(0, MAX_CONTROLS).map((link) => {
+                const { left, top, width, height } = link.getBoundingClientRect();
+                let limit = page;
+                let isCut = left < -window.scrollX - 1;
+                let isWithin = true; // in a box that is only as wide as what is in it
+                for (let around = link.parentNode; around; around = around.parentNode) {
+                    const { overflowX, overflowY } = window.getComputedStyle(around);
+                    const edge = around.getBoundingClientRect();
+                    if (around === box) isWithin = false;
+                    if (['hidden', 'clip'].includes(overflowX)) {
+                        if (!isWithin) limit = Math.min(limit, edge.left + edge.width);
+                        isCut ||= left < edge.left - 1 || left + width > edge.left + edge.width + 1;
+                    }
+                    if (['hidden', 'clip'].includes(overflowY)) {
+                        isCut ||= top < edge.top - LINE_TOLERANCE_PX ||
+                            top + height > edge.top + edge.height + LINE_TOLERANCE_PX;
+                    }
+                    if (around === details) break;
+                }
+                return { right: left + width, limit, isCut: isCut || left + width > limit + 1 };
+            });
+            return { status: STATUS.MEASURED, links };
+        }
+
+        function readColumn(root) {
+            const { status, element } = locateColumn(root);
+            if (status !== STATUS.MEASURED) return { status };
+            const container = element.parentNode;
+            const style = window.getComputedStyle(element);
+            const own = element.getBoundingClientRect();
+            const outer = container.getBoundingClientRect();
+            const frame = readFrame(window.getComputedStyle(container));
+            const margin = px(style, ['marginLeft', 'marginRight']);
+            const inner = readFrame(style);
+            const minWidth = /^[\d.]+px$/.test(style.minWidth) ? Number.parseFloat(style.minWidth) : null;
+            if (!allFinite([...frame, ...margin, ...inner, own.width, outer.left, outer.width])) {
+                return { status: STATUS.INVALID };
+            }
+            const isBeside = (sibling) => {
+                if (sibling === element || !isRendered(sibling)) return false;
+                const { top, width, height } = sibling.getBoundingClientRect();
+                return width > 0 && height > 0 && top < own.top + own.height && top + height > own.top;
+            };
+            // Content that sticks out of a box widens the page only through boxes
+            // that do not cut it off. A page from right to left grows the other way.
+            const isPassingOn = () => {
+                if (style.direction === 'rtl') return false;
+                for (let box = element; box?.nodeType === 1; box = box.parentNode) {
+                    if (window.getComputedStyle(box).overflowX !== 'visible') return false;
+                    if (box === root) return true;
+                }
+                return false;
+            };
+            const { width: screenWidth, height: screenHeight } = window.screen ?? {};
+            return {
+                status: STATUS.MEASURED,
+                // Content box of the container, in the coordinates of a rect.
+                container: {
+                    left: outer.left + frame[0] + frame[1],
+                    width: outer.width - frame.reduce((sum, value) => sum + value, 0)
+                },
+                minWidth, // null: not a plain length
+                margin,
+                padding: [inner[1], inner[2]],
+                border: inner[0] + inner[3], // both sides together
+                isBorderBox: style.boxSizing === 'border-box',
+                controls: readControls(element, find(root, 'details')),
+                infoRow: attempt(() => readInfoRow(root)),
+                isSingle: ![...container.children].some(isBeside),
+                isScreenPortrait: allFinite([screenWidth, screenHeight]) ? screenWidth < screenHeight : null,
+                screen: allFinite([screenWidth, screenHeight]) ? { width: screenWidth, height: screenHeight } : null,
+                contentExcess: element.scrollWidth - element.clientWidth,
+                // In the coordinates of a rect: how far the content reaches, which
+                // the browser rounds, and where the room for it ends.
+                contentRight: own.left + inner[0] + element.scrollWidth,
+                innerRight: own.left + own.width - inner[3] - inner[2],
+                passesOn: isPassingOn()
+            };
+        }
+
+        // --- what is between the player and the chat ---
+
+        const tallestSeen = new Map(); // width -> tallest visible height
+        const unanchored = new WeakSet(); // watch roots that scroll anchoring is off for
+        let stackNodes = null; // { player, chat, stack, block } of the last reading
+
+        // Visible height without a keyboard, as far as it has been seen in this
+        // width. A pinch zoom changes the width too, so it has an entry of its own.
+        function readTallest() {
+            const viewport = window.visualViewport;
+            if (!viewport || !allFinite([viewport.width, viewport.height])) return null;
+            const { clientWidth } = document.documentElement;
+            const key = `${clientWidth}|${Math.round(Math.min(viewport.width, clientWidth))}`;
+            // A page that is wider than the screen is shown smaller.
+            const height = viewport.height * Math.min(1, clientWidth / viewport.width);
+            const tallest = Math.max(tallestSeen.get(key) ?? 0, height);
+            tallestSeen.delete(key); // the latest one goes last
+            tallestSeen.set(key, tallest);
+            if (tallestSeen.size > MAX_VIEWPORTS) tallestSeen.delete(tallestSeen.keys().next().value);
+            return tallest;
+        }
+
+        const childOnPath = (ancestor, node) => [...ancestor.children].find((child) => child.contains(node)) ?? null;
+
+        // The box holds something, or might. Only that is asked: text is tested
+        // for being blank and never kept.
+        function isContent(element, style) {
+            const nodes = [...(element.childNodes ?? element.children)];
+            if (!nodes.some(({ nodeType }) => nodeType === 1)) return true; // also an empty one: it may draw itself
+            if (nodes.some(({ nodeType, data }) => nodeType === 3 && /\S/.test(data))) return true;
+            if (element.shadowRoot) return true;
+            return isPainted(style);
+        }
+
+        const isPainted = (styles) => {
+            const { backgroundColor = '', backgroundImage = 'none', borderTopWidth, borderBottomWidth } = styles;
+            const isTransparent = ['', 'transparent'].includes(backgroundColor) ||
+                /^rgba\(.*,\s*0\)$/.test(backgroundColor);
+            return !isTransparent || !['', 'none'].includes(backgroundImage) ||
+                [borderTopWidth, borderBottomWidth].some((width) => Number.parseFloat(width) > 0);
+        };
+
+        // Boxes with content between two heights, below one ancestor of both the
+        // player and the chat. Boxes around either of them are looked into; one
+        // around the player that is painted counts, because it could cover the chat.
+        function findBetween(ancestor, player, chat, top, end) {
+            const found = [];
+            let visited = 0;
+            const visit = (element) => {
+                visited += 1;
+                if (visited > MAX_BETWEEN || element === player || element === chat || isOwnOverlay(element)) return;
+                const style = window.getComputedStyle(element);
+                if (!isRendered(element)) {
+                    if (style.display === 'contents') [...element.children].forEach(visit);
+                    return;
+                }
+                if (style.position === 'fixed' || isShown(element) === false) return;
+                const { top: from, width, height } = element.getBoundingClientRect();
+                const box = { element, top: from, bottom: from + height };
+                const isWithin = box.bottom > top + 0.5 && box.top < end - 0.5;
+                const isEmpty = !(width > 0 && height > 0);
+                if (element.contains(chat) || isEmpty) {
+                    [...element.children].forEach(visit);
+                    return;
+                }
+                if (!isWithin) return;
+                if (element.contains(player)) {
+                    if (isPainted(style)) found.push(box);
+                    [...element.children].forEach(visit);
+                } else if (isContent(element, style)) found.push(box);
+                else [...element.children].forEach(visit);
+            };
+            [...ancestor.children].forEach(visit);
+            return { found, truncated: visited > MAX_BETWEEN };
+        }
+
+        // Which box can be moved up to close the space below the player (stack),
+        // and which one to close the space between the chat and what is above it
+        // (block). Never a box that does not contain the chat.
+        function readChatStack(root) {
+            stackNodes = null;
+            const tallest = readTallest();
+            const player = find(root, 'player');
+            const chat = find(root, 'nativeChat');
+            if (!player || !chat || !isRendered(player) || !isRendered(chat)) return { status: STATUS.UNAVAILABLE };
+            let ancestor = chat.parentNode;
+            while (ancestor && !ancestor.contains(player)) ancestor = ancestor.parentNode;
+            const stack = ancestor && childOnPath(ancestor, chat);
+            if (!stack || stack.contains(player)) return { status: STATUS.UNAVAILABLE };
+
+            const box = player.getBoundingClientRect();
+            const own = chat.getBoundingClientRect();
+            const playerBottom = box.top + box.height;
+            const { found, truncated } = findBetween(ancestor, player, chat, playerBottom, own.top);
+            const inside = found.filter(({ element }) => stack.contains(element));
+            const outside = found.filter(({ element }) => !stack.contains(element));
+            const floor = Math.max(playerBottom, ...outside.map(({ bottom }) => bottom));
+            const firstTop = Math.min(own.top, ...inside.map(({ top }) => top));
+            const last = inside.reduce((a, b) => (a && a.bottom >= b.bottom ? a : b), null);
+            // Something beside the chat, or boxes in an order this does not know.
+            const isClear = !truncated && found.every(({ bottom }) => bottom <= own.top + 1) && floor <= firstTop + 1;
+
+            let block = chat;
+            if (last) {
+                let shared = chat.parentNode;
+                while (!shared.contains(last.element)) shared = shared.parentNode;
+                block = childOnPath(shared, chat);
+            }
+            const playerBlock = childOnPath(ancestor, player);
+            stackNodes = { player, chat, stack, block, playerBlock };
+            const describe = (element, gap) => {
+                const margin = Number.parseFloat(window.getComputedStyle(element).marginTop);
+                return { nodeId: idOf(element), margin: Number.isFinite(margin) ? margin : null, gap };
+            };
+            const bottoms = [...chat.children].filter(isRendered)
+                .map((child) => child.getBoundingClientRect()).map(({ top, height }) => top + height);
+            const { width: screenWidth, height: screenHeight } = window.screen ?? {};
+            return {
+                status: STATUS.MEASURED,
+                stack: describe(stack, firstTop - floor),
+                // Without anything above it, the first one closes all of the space.
+                block: last ? describe(block, own.top - last.bottom) : { nodeId: null, margin: null, gap: null },
+                isClear,
+                playerBlock: describePlayerBlock(playerBlock, floor, outside),
+                ...readHold(root),
+                // Space above something that is not in a box of the chat stays.
+                remaining: outside.length ? Math.max(0, Math.min(...outside.map(({ top }) => top)) - playerBottom) : 0,
+                contentBottom: Math.max(own.top, ...bottoms),
+                bottomInset: readBottomInset(own),
+                focusedFrame: readFocusedFrame(chat),
+                isChatCovered: isCoveredWithin(ancestor, chat, own),
+                isScreenPortrait: allFinite([screenWidth, screenHeight]) ? screenWidth < screenHeight : null,
+                tallest
+            };
+        }
+
+        // The box around the player that a correction may show smaller. Its layout
+        // height does not change with that, only its rect. reach: how far down it is
+        // taken, unscaled. isAlone: nothing outside of it is above the chat's boxes.
+        function describePlayerBlock(block, floor, outside) {
+            const { top, height } = block.getBoundingClientRect();
+            const full = block.offsetHeight;
+            if (!(height > 0 && full > 0)) return null;
+            // Rounding of the layout height is not a scale.
+            const scale = Math.abs(height - full) <= 1 ? 1 : height / full;
+            return {
+                nodeId: idOf(block), top, scale, reach: (floor - top) / scale,
+                isAlone: outside.every(({ element }) => block.contains(element))
+            };
+        }
+
+        // Whether the watch page can be held in place by a scroll-linked animation,
+        // and how far it is moved down by that now.
+        function readHold(root) {
+            const isOurs = root.getAttribute(HOLD_MARKER) !== null;
+            const style = window.getComputedStyle(root);
+            const { translate = 'none', animationName = 'none' } = style;
+            const [, y = '0'] = isOurs ? translate.split(' ') : [];
+            const isSupported = Boolean(window.CSS?.supports?.('animation-timeline: scroll()') &&
+                window.CSS.supports('animation-range: 0px 1px') && canReturn(root, style));
+            return {
+                shift: Number.parseFloat(y) || 0,
+                canHold: isSupported && (isOurs || (animationName === 'none' && translate === 'none'))
+            };
+        }
+
+        // Whether the browser would keep the page in place when a box at its top goes:
+        // nobody has turned that off, and the place for the box is free. Whether it
+        // really does is checked when it happens.
+        function canReturn(root, style) {
+            const { display = 'block' } = style;
+            if (!window.CSS.supports('overflow-anchor: auto') || !['block', 'flow-root'].includes(display)) return false;
+            const { content = 'none' } = window.getComputedStyle(root, '::before');
+            if (!['none', 'normal'].includes(content)) return false;
+            // Its own value cannot be read while ours is in effect.
+            if (root.getAttribute(FOLLOW_MARKER) === null) {
+                if (style.overflowAnchor === 'none') unanchored.add(root);
+                else unanchored.delete(root);
+            }
+            if (unanchored.has(root)) return false;
+            for (let node = root.parentNode; node?.nodeType === 1; node = node.parentNode) {
+                if (window.getComputedStyle(node).overflowAnchor === 'none') return false;
+            }
+            return true;
+        }
+
+        // Where the page is scrolled to, and where the player and the chat are seen.
+        // Throws when one of them is gone. Makes the browser lay out the page.
+        function readPositions() {
+            const root = locateRoot().element;
+            const [player, chat] = ['player', 'nativeChat'].map((name) => find(root, name).getBoundingClientRect());
+            return { tops: [player.top, chat.top, chat.top + chat.height], scrollY: window.scrollY };
+        }
+
+        // The frame of this chat, if it has the focus. Only the frame element is
+        // compared; what has the focus inside of it is not read.
+        function readFocusedFrame(chat) {
+            const iframe = find(chat, 'chatIframe');
+            return iframe && document.activeElement === iframe ? idOf(iframe) : null;
+        }
+
+        // How much of the visible bottom a fixed bar of the page takes, which spans
+        // the page. A dialog or its backdrop reaches further up and does not count.
+        function readBottomInset({ left, width }) {
+            const { offsetTop = 0, height = window.innerHeight } = window.visualViewport ?? {};
+            const visibleBottom = offsetTop + height;
+            let node = document.elementsFromPoint(left + width / 2, visibleBottom - 2)
+                .find((candidate) => !isOwnOverlay(candidate)) ?? null;
+            while (node?.nodeType === 1 && window.getComputedStyle(node).position !== 'fixed') node = node.parentNode;
+            if (node?.nodeType !== 1) return 0;
+            const box = node.getBoundingClientRect();
+            const isBar = box.width >= document.documentElement.clientWidth * 0.9 &&
+                box.top > offsetTop + height / 2 && box.top + box.height >= visibleBottom - 2;
+            return isBar ? visibleBottom - box.top : 0;
+        }
+
+        // Whether another part of the watch page lies on top of the chat. The
+        // header or a dialog, which are elsewhere, do not count.
+        function isCoveredWithin(ancestor, chat, { left, top, width, height }) {
+            return [top + Math.min(8, height / 2), top + height / 2].some((y) => {
+                const topmost = document.elementsFromPoint(left + width / 2, y)
+                    .find((candidate) => !isOwnOverlay(candidate));
+                return Boolean(topmost) && ancestor.contains(topmost) && !chat.contains(topmost) &&
+                    !topmost.contains(chat);
+            });
+        }
+
+        // The boxes of the last reading, as long as they still belong together.
+        function resolveStack(root, name) {
+            const { player, chat, stack, block, playerBlock } = stackNodes ?? {};
+            const isValid = Boolean(root && stack) && root.contains(stack) &&
+                find(root, 'player') === player && find(root, 'nativeChat') === chat &&
+                stack.contains(block) && block.contains(chat) &&
+                !stack.contains(player) && playerBlock.parentNode === stack.parentNode && playerBlock.contains(player);
+            return isValid ? { status: STATUS.MEASURED, element: { chatStack: stack, chatBlock: block, playerBlock }[name] }
+                : { status: STATUS.MISSING, element: null };
+        }
+
+        // --- the details and the closed chat, for how they look and are operated ---
+
+        function locatePart(root, name) {
+            const scope = find(root, name === 'chatToggle' ? 'nativeChat' : 'details');
+            const accepts = (element) => isShown(element) !== false;
+            if (name === 'descriptionToggle') {
+                return locate(scope?.querySelector(PARTS.description) ?? scope, [PARTS[name]], accepts);
+            }
+            if (name === 'chatEntry' || name === 'entryToggle') {
+                const box = locate(scope, [ENTRY_BOX], accepts);
+                const entry = box.element && box.status === STATUS.MEASURED ? locate(box.element, [PARTS.chatEntry], accepts) : box;
+                if (name === 'chatEntry' || entry.status !== STATUS.MEASURED) return entry;
+                if (isControl(entry.element)) return { ...entry, selector: PARTS[name] };
+                return locate(entry.element, [PARTS[name]], (element) => accepts(element) && isControl(element) &&
+                    isOutermost(element, entry.element));
+            }
+            if (name !== 'chatToggle') return locate(scope, [PARTS[name]], accepts);
+            const box = scope?.querySelector(CHAT_TOGGLE_BOX) ?? scope;
+            return locate(box, [PARTS[name]], (element) => accepts(element) && isOutermost(element, box));
+        }
+
+        const isControl = (element) => element.matches(PARTS.chatToggle) || element.getAttribute('role') === 'button';
+        const isDisabled = (element) => Boolean(element.disabled) || element.getAttribute('aria-disabled') === 'true';
+
+        // A button inside of a link is one control.
+        function isOutermost(control, scope) {
+            for (let box = control.parentNode; box && box !== scope; box = box.parentNode) {
+                if (isControl(box)) return false;
+            }
+            return true;
+        }
+
+        // The page's own controls within a box, without those inside of another one.
+        const listControls = (box) => [...box.querySelectorAll('*')].filter((element) => isControl(element) &&
+            isRendered(element) && isShown(element) !== false && isOutermost(element, box));
+
+        const isClipping = (value) => ['hidden', 'clip', 'auto', 'scroll'].includes(value);
+
+        // Whether a box has more content than room, and cuts it off.
+        function readFit(box) {
+            if (!box.clientWidth || !box.clientHeight) return { fit: 'EMPTY', line: 0 }; // or inline
+            const style = window.getComputedStyle(box);
+            const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 || 0;
+            // Letters that are higher than their line are not another line.
+            const isMore = box.scrollHeight - box.clientHeight > Math.max(2, line * 0.4);
+            // A link that is made wider than its text, and pulled back by its margin,
+            // hides nothing.
+            const last = [...box.children].at(-1);
+            const pulled = last ? Math.max(0, -Number.parseFloat(window.getComputedStyle(last).marginRight) || 0) : 0;
+            const isWider = box.scrollWidth - box.clientWidth > 1 + Math.ceil(pulled);
+            const isCut = (isMore && isClipping(style.overflowY)) || (isWider && isClipping(style.overflowX));
+            return { fit: isCut ? 'CUT' : isMore || isWider ? 'SPILLING' : 'FITS', line };
+        }
+
+        // The row with the name of the channel and its buttons: whether one of the names
+        // is cut off, and how much of the line is used before them. No text is read.
+        function readChannel(root) {
+            const { status, element: row } = locatePart(root, 'channel');
+            if (status !== STATUS.MEASURED) return { status };
+            const names = row.querySelector(CHANNEL_NAMES);
+            const box = names?.parentNode;
+            const isKnown = Boolean(names) && box.localName === CHANNEL_BOX && box.parentNode === row &&
+                window.getComputedStyle(row).display === 'flex' && isRendered(names);
+            if (!isKnown) return { status, isKnown, isCut: false, lead: 0 };
+            const own = names.getBoundingClientRect();
+            const boxes = [names, ...names.querySelectorAll('*')].filter((inner) => isRendered(inner) && isShown(inner) !== false);
+            return {
+                status, isKnown,
+                // Without any width there is nothing to compare.
+                isCut: own.width < 1 || boxes.slice(0, MAX_NAME_BOXES).some((inner) => readFit(inner).fit === 'CUT'),
+                lead: Math.max(0, own.left - row.getBoundingClientRect().left)
+            };
+        }
+
+        // Whether text of the title is cut off by its own boxes, by one around it, or
+        // sticks out. Only sizes are compared; the text is not read.
+        function readTitle(root) {
+            const { status, element: title } = locatePart(root, 'title');
+            if (status !== STATUS.MEASURED) return { status };
+            const details = find(root, 'details');
+            const reading = { status, isCut: false, isCutAround: false, isSpilling: false, lines: null };
+            for (const box of [title, ...title.querySelectorAll('*')].slice(0, MAX_TITLE_BOXES)) {
+                const { fit, line } = readFit(box);
+                if (fit === 'CUT') reading.isCut = true;
+                if (fit === 'SPILLING') reading.isSpilling = true;
+                if (box === title && line) reading.lines = Math.round(box.clientHeight / line);
+            }
+            const own = title.getBoundingClientRect();
+            for (let box = title.parentNode; box && box !== details.parentNode; box = box.parentNode) {
+                if (isCutBy(box, own)) reading.isCutAround = true;
+            }
+            return reading;
+        }
+
+        // Whether a box cuts off a part of the given rect.
+        function isCutBy(box, { left, top, width, height }) {
+            const { overflowX, overflowY } = window.getComputedStyle(box);
+            const outer = box.getBoundingClientRect();
+            return (isClipping(overflowX) && (left < outer.left - 1 || left + width > outer.left + outer.width + 1)) ||
+                (isClipping(overflowY) && (top < outer.top - 1 || top + height > outer.top + outer.height + 1));
+        }
+
+        const flatten = (element) => (isRendered(element) ? [element]
+            : window.getComputedStyle(element).display === 'contents' ? [...element.children].flatMap(flatten) : []);
+
+        // Free space between an element and what comes before (-1) or after it (1).
+        function readGap(element, end, direction) {
+            const own = element.getBoundingClientRect();
+            for (let node = element; node && node !== end; node = node.parentNode) {
+                const siblings = [...node.parentNode.children];
+                const at = siblings.indexOf(node);
+                const others = direction < 0 ? siblings.slice(0, at).reverse() : siblings.slice(at + 1);
+                const gaps = others.flatMap(flatten)
+                    .filter((other) => window.getComputedStyle(other).position !== 'fixed' && !isOwnOverlay(other))
+                    .map((other) => other.getBoundingClientRect())
+                    .filter(({ width, height }) => width > 0 && height > 0)
+                    .map(({ top, height }) => (direction < 0 ? own.top - top - height : top - own.top - own.height));
+                if (gaps.length) return Math.max(0, Math.min(...gaps));
+            }
+            return NO_NEIGHBOUR;
+        }
+
+        function readFace(element) {
+            const style = window.getComputedStyle(element);
+            return {
+                isPainted: isPainted(style),
+                hasShadow: !['', 'none', undefined].includes(style.boxShadow),
+                radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
+                border: Number.parseFloat(style.borderTopWidth) || 0
+            };
+        }
+
+        // The background of an element, and what is painted around it: the nearest
+        // first, up to the first colour that covers all others.
+        function readGround(element) {
+            const { backgroundColor: fill = '', color: text = '' } = window.getComputedStyle(element);
+            const behind = [];
+            for (let box = element.parentNode; box?.nodeType === 1 && behind.length < MAX_LAYERS; box = box.parentNode) {
+                const style = window.getComputedStyle(box);
+                if (isPainted(style)) behind.push(style.backgroundColor);
+                if (/^rgb\(/.test(style.backgroundColor ?? '')) break;
+            }
+            return { fill, behind, text };
+        }
+
+        // The room around the details, within the page, that nothing else uses.
+        function readDetailsBox(root) {
+            const details = find(root, 'details');
+            const column = locateColumn(root).element;
+            if (!details || !column || !isRendered(details)) return { status: STATUS.UNAVAILABLE };
+            const { left, width } = details.getBoundingClientRect();
+            const pageLeft = left + window.scrollX;
+            const style = window.getComputedStyle(details);
+            const { content = 'none', boxShadow = 'none' } = window.getComputedStyle(details, '::before');
+            return {
+                status: STATUS.MEASURED,
+                ...readFace(details), ...readGround(details),
+                isStatic: style.position === 'static',
+                hasPseudo: !['none', 'normal'].includes(content),
+                hasPseudoShadow: !['none', 'normal'].includes(content) && !['', 'none'].includes(boxShadow),
+                room: {
+                    left: pageLeft, right: document.documentElement.clientWidth - pageLeft - width,
+                    top: readGap(details, column.parentNode, -1), bottom: readGap(details, column.parentNode, 1)
+                },
+                // How far content sticks out to the right.
+                excess: style.overflowX === 'visible'
+                    ? Math.max(0, details.scrollWidth - details.clientWidth) : 0
+            };
+        }
+
+        function readDescription(root) {
+            const { status, element } = locatePart(root, 'description');
+            return status === STATUS.MEASURED
+                ? { status, ...readFace(element), ...readGround(element), inset: readInset(element) } : { status };
+        }
+
+        // From the edge of a box to the text, picture or button in it that is nearest,
+        // as far as it is not cut off. Null without any, and on a screen that is held
+        // upright, where nothing asks for it.
+        function readInset(element) {
+            const { width, height } = window.screen ?? {};
+            if (!(width > height)) return null;
+            const own = element.getBoundingClientRect();
+            const toEdges = ({ left, top, width: w, height: h }) => [left, top, left + w, top + h];
+            const cut = (edges, limits) => edges.map((edge, index) => Math[index < 2 ? 'max' : 'min'](edge, limits[index]));
+            const seen = [];
+            let left = MAX_TEXTS;
+            const visit = (box, limits) => {
+                if (left <= 0 || !isRendered(box) || isShown(box) === false) return;
+                const { overflowX, overflowY } = window.getComputedStyle(box);
+                const [x, y] = [isClipping(overflowX), isClipping(overflowY)];
+                const edges = toEdges(box.getBoundingClientRect());
+                const inner = cut(edges.map((edge, index) => ((index % 2 ? y : x) ? edge : limits[index])), limits);
+                if (box !== element && (isControl(box) || box.matches('img, svg'))) seen.push(cut(edges, limits));
+                for (const node of box.childNodes ?? []) {
+                    if (node.nodeType === 1) visit(node, inner);
+                    if (node.nodeType !== 3 || !/\S/.test(node.data)) continue;
+                    left -= 1;
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    seen.push(...[...range.getClientRects()].map((rect) => cut(toEdges(rect), inner)));
+                }
+            };
+            visit(element, [-Infinity, -Infinity, Infinity, Infinity]);
+            const [start, top, end, bottom] = toEdges(own);
+            const insets = seen.filter(([a, b, c, d]) => c > a && d > b)
+                .map(([a, b, c, d]) => Math.min(a - start, b - top, end - c, bottom - d));
+            return insets.length ? Math.round(Math.min(...insets) * 10) / 10 : null;
+        }
+
+        // Rects of the text in an element, where it is not cut off. Text is only
+        // tested for being blank and never kept.
+        function listTextRects(element) {
+            const rects = [];
+            let left = MAX_TEXTS;
+            const visit = (box, limit) => {
+                if (!isRendered(box) || isShown(box) === false) return;
+                const { overflowY } = window.getComputedStyle(box);
+                const { top, height } = box.getBoundingClientRect();
+                const bottom = isClipping(overflowY) ? Math.min(limit, top + height) : limit;
+                for (const node of box.childNodes ?? []) {
+                    if (left <= 0) return;
+                    if (node.nodeType === 1) visit(node, bottom);
+                    if (node.nodeType !== 3 || !/\S/.test(node.data)) continue;
+                    left -= 1;
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    rects.push(...[...range.getClientRects()].filter((rect) => rect.top < bottom - 1));
+                }
+            };
+            visit(element, Infinity);
+            return rects;
+        }
+
+        // Whether the control that shows more or less of the description is cut off,
+        // or lies on text. One with a background of its own hides that text on purpose.
+        function readDescriptionToggle(root) {
+            const { status, element: toggle } = locatePart(root, 'descriptionToggle');
+            if (status !== STATUS.MEASURED) return { status };
+            const details = find(root, 'details');
+            const own = toggle.getBoundingClientRect();
+            const style = window.getComputedStyle(toggle);
+            const right = document.documentElement.clientWidth - window.scrollX;
+            let isCut = own.left < -window.scrollX - 1 || own.left + own.width > right + 1 ||
+                (isClipping(style.overflowX) && toggle.scrollWidth - toggle.clientWidth > 1);
+            for (let box = toggle.parentNode; box && box !== details.parentNode; box = box.parentNode) {
+                if (isCutBy(box, own)) isCut = true;
+            }
+            const isMasking = /^rgb\(/.test(style.backgroundColor ?? '');
+            const isOnText = !isMasking && [...toggle.parentNode.children].filter((other) => other !== toggle)
+                .flatMap(listTextRects).some(({ left, top, width, height }) =>
+                    Math.min(left + width, own.left + own.width) - Math.max(left, own.left) > 2 &&
+                    Math.min(top + height, own.top + own.height) - Math.max(top, own.top) > 2);
+            return { status, isCut, isOnText };
+        }
+
+        function readChatFrame(root) {
+            const chat = find(root, 'nativeChat');
+            if (!chat || !isRendered(chat)) return { status: chat ? STATUS.NOT_RENDERED : STATUS.MISSING };
+            return { status: STATUS.MEASURED, ...readFace(chat), ...readGround(chat), isCollapsed: chat.getAttribute('collapsed') !== null };
+        }
+
+        // The control that opens the closed chat, compared with the frame that looks
+        // like one button with it. hits: what a finger would reach near the edges of the
+        // frame and in its middle. Nothing is operated.
+        function readChatToggle(root) {
+            const { status, element: toggle } = locatePart(root, 'chatToggle');
+            if (status !== STATUS.MEASURED) return { status };
+            const chat = find(root, 'nativeChat');
+            const own = toggle.getBoundingClientRect();
+            const outer = chat.getBoundingClientRect();
+            const style = window.getComputedStyle(toggle);
+            const { content = 'none' } = window.getComputedStyle(toggle, '::after');
+            const others = [...chat.querySelectorAll(PARTS.chatToggle)].filter((control) => control !== toggle &&
+                !toggle.contains(control) && !control.contains(toggle) && isRendered(control) && isShown(control) !== false);
+            const hits = { TOGGLE: 0, FRAME: 0, COVERED: 0, OWN_OVERLAY: 0, OUTSIDE: 0 };
+            const [middleX, middleY] = [outer.left + outer.width / 2, outer.top + outer.height / 2];
+            for (const [x, y] of [
+                [middleX, middleY], [outer.left + 16, middleY], [outer.left + outer.width - 16, middleY],
+                [middleX, outer.top + 4], [middleX, outer.top + outer.height - 4]
+            ]) hits[describeHit(document.elementsFromPoint(x, y)[0], toggle, chat)] += 1;
+            return {
+                status,
+                height: outer.height,
+                sides: [
+                    own.top - outer.top, outer.left + outer.width - own.left - own.width,
+                    outer.top + outer.height - own.top - own.height, own.left - outer.left
+                ],
+                borders: px(style, ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'])
+                    .map((value) => value || 0),
+                isStatic: style.position === 'static',
+                hasPseudo: !['none', 'normal'].includes(content),
+                others: others.length,
+                hits
+            };
+        }
+
+        // What the details show for a closed chat, for its looks and for diagnosis only.
+        // It is not certain that a control in it opens the chat. Texts are not compared.
+        function readChatEntry(root) {
+            const { status, element: entry } = locatePart(root, 'chatEntry');
+            if (status !== STATUS.MEASURED) return { status };
+            const details = find(root, 'details');
+            const inner = listControls(entry);
+            const chats = [...root.querySelectorAll(SELECTORS.nativeChat[1])];
+            return {
+                status, toggleStatus: locatePart(root, 'entryToggle').status, ...readFace(entry), ...readGround(entry),
+                inset: readInset(entry),
+                chats: chats.length,
+                isChatCollapsed: chats.length === 1 && chats[0].getAttribute('collapsed') !== null,
+                isWhole: entry.getAttribute('role') === 'button',
+                controls: inner.length,
+                isDisabled: [entry, ...inner].some(isDisabled),
+                gapAbove: readGap(entry, details, -1),
+                isLast: readGap(entry, details, 1) === NO_NEIGHBOUR
+            };
+        }
+
+        // What the end of a touch has to do with the entry. path: where the event has
+        // been, from its target on. Nothing of it is kept.
+        function relateToEntry(path) {
+            const { status, element: entry } = locatePart(locateRoot().element, 'chatEntry');
+            if (status !== STATUS.MEASURED || !path.length) return { relation: 'UNKNOWN', entryId: null };
+            const [target] = path;
+            const relation = path.includes(entry) ? 'INSIDE' : target.contains?.(entry) ? 'AROUND' : 'ELSEWHERE';
+            return { relation, entryId: idOf(entry) };
+        }
+
+        // Where the entry has room for a short text beside its heading, and what it
+        // already uses itself. Only boxes are told, not the texts.
+        function readEntryPlace() {
+            return attempt(() => {
+                const { status, element: entry } = locatePart(locateRoot().element, 'chatEntry');
+                if (status !== STATUS.MEASURED) return { status };
+                const own = entry.getBoundingClientRect();
+                const style = window.getComputedStyle(entry);
+                const used = ['::before', '::after'].map((name) => window.getComputedStyle(entry, name).content ?? 'none');
+                const positionOf = (element) => window.getComputedStyle(element).position ?? 'static';
+                const inner = [...entry.querySelectorAll('*')].filter(isRendered);
+                // A box that is placed from something around the entry would move with it.
+                const isLoose = (element) => {
+                    if (positionOf(element) !== 'absolute') return false;
+                    for (let box = element.parentNode; box !== entry; box = box.parentNode) {
+                        if (positionOf(box) !== 'static') return false;
+                    }
+                    return true;
+                };
+                const isStatic = style.position === undefined || style.position === 'static';
+                const title = inner.find(({ localName }) => localName === ENTRY_HEADING);
+                const right = own.left + own.width;
+                return {
+                    status, isStatic, right: right - own.left,
+                    hasBackground: ![undefined, '', 'none'].includes(style.backgroundImage),
+                    isAnimated: ![undefined, '', 'none'].includes(style.animationName),
+                    hasPseudo: used.some((content) => !['none', 'normal'].includes(content)),
+                    hasLoose: isStatic && inner.some(isLoose),
+                    color: (title && window.getComputedStyle(title).color) || 'currentcolor',
+                    ...readGround(entry), ...readRoomBelow(entry, inner, own),
+                    heading: title ? readHeadingRoom(entry, title, own) : null
+                };
+            });
+        }
+
+        // What is free at the lower edge of the entry, and how much of it is out of
+        // sight because a box around it ends before.
+        function readRoomBelow(entry, inner, own) {
+            const end = own.top + own.height;
+            const used = [...listTextRects(entry), ...inner.filter((box) => isControl(box) ||
+                isPainted(window.getComputedStyle(box))).map((box) => box.getBoundingClientRect())]
+                .map((box) => box.top + box.height);
+            let visible = end;
+            for (let box = entry.parentNode; box?.nodeType === 1; box = box.parentNode) {
+                if (!isClipping(window.getComputedStyle(box).overflowY) || box === document.documentElement || box === document.body) continue;
+                const { top, height } = box.getBoundingClientRect();
+                visible = Math.min(visible, top + height);
+            }
+            return { roomBelow: Math.max(0, end - Math.max(own.top, ...used)), cutBelow: Math.max(0, end - visible) };
+        }
+
+        // The free part of the line of the heading, from the edge of the entry.
+        function readHeadingRoom(entry, title, own) {
+            const lines = listTextRects(title);
+            if (!lines.length) return null;
+            const top = Math.min(...lines.map((line) => line.top));
+            const bottom = Math.max(...lines.map((line) => line.top + line.height));
+            const boxes = [...entry.querySelectorAll('*')]
+                .filter((box) => (isControl(box) || box.matches('img, svg, yt-icon')) && isRendered(box) && isShown(box) !== false).map((box) => box.getBoundingClientRect());
+            const beside = [...lines, ...listTextRects(entry), ...boxes].filter((box) => box.width > 0 && box.top < bottom && box.top + box.height > top);
+            const visible = document.documentElement.clientWidth - window.scrollX;
+            const round = (value) => Math.round(value * 10) / 10;
+            return {
+                top: round(top - own.top), height: round(bottom - top),
+                start: round(Math.max(...beside.map((box) => box.left + box.width)) - own.left),
+                end: round(Math.min(own.left + own.width, visible) - own.left)
+            };
+        }
+
+        const describeHit = (topmost, toggle, frame) => (!topmost ? 'OUTSIDE' : isOwnOverlay(topmost) ? 'OWN_OVERLAY'
+            : toggle?.contains(topmost) ? 'TOGGLE' : frame.contains(topmost) ? 'FRAME' : 'COVERED');
+
+        function readParts(root) {
+            const readers = {
+                title: readTitle, detailsBox: readDetailsBox, description: readDescription,
+                descriptionToggle: readDescriptionToggle, chatFrame: readChatFrame, chatToggle: readChatToggle,
+                chatEntry: readChatEntry, channel: readChannel
+            };
+            return Object.fromEntries(Object.entries(readers).map(([name, readPart]) => [name, attempt(() => readPart(root))]));
+        }
+
+        // What an event of the user has met: one word, and where in the closed chat or
+        // its entry, in percent. Neither the event nor its target is kept.
+        function describeTap({ target, clientX, clientY }) {
+            const root = locateRoot().element;
+            const place = (box) => {
+                const { left, top, width, height } = box.getBoundingClientRect();
+                const at = [(clientX - left) / width, (clientY - top) / height];
+                return at.every((part) => part >= 0 && part <= 1) ? at.map((part) => Math.round(part * 100)) : null;
+            };
+            const chat = find(root, 'nativeChat');
+            if (chat && isRendered(chat)) {
+                const hit = describeHit(target, locatePart(root, 'chatToggle').element, chat);
+                const at = place(chat);
+                if (at || hit === 'TOGGLE' || hit === 'FRAME') return { on: hit, at };
+            }
+            const { status, element: entry } = locatePart(root, 'chatEntry');
+            const at = status === STATUS.MEASURED ? place(entry) : null;
+            if (at || (status === STATUS.MEASURED && entry.contains(target))) return { on: describeEntryHit(root, entry, target), at };
+            // Not known to be the entry, but it could be one.
+            return { on: isIn(target, ENTRY_BOX) ? 'CANDIDATE' : isInDetails(target) ? 'DETAILS' : 'OTHER', at: null };
+        }
+
+        function describeEntryHit(root, entry, target) {
+            const hit = describeHit(target, locatePart(root, 'entryToggle').element, entry);
+            if (hit === 'COVERED') return isIn(target, SIDE_DRAWER) ? 'ENTRY_SIDE_DRAWER' : 'ENTRY_COVERED';
+            if (hit === 'OWN_OVERLAY') return 'ENTRY_OWN_OVERLAY';
+            const button = listControls(entry).find((control) => control.contains(target));
+            if (button?.localName === 'a') return 'ENTRY_LINK';
+            if (button && !isControl(entry)) return 'ENTRY_OTHER_CONTROL';
+            if (button) return isDisabled(button) ? 'ENTRY_DISABLED_BUTTON' : 'ENTRY_BUTTON';
+            return hit === 'TOGGLE' ? 'ENTRY_CARD' : 'ENTRY_NO_CONTROL';
+        }
+
+        const find = (root, name) => attempt(() => locate(root, SELECTORS[name])).element ?? null;
+
+        const isShown = (element) =>
+            element?.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? null;
+
+        // True for the player, video or chat and for anything that contains them.
+        function affectsGeometry(node) {
+            const root = attempt(locateRoot).element;
+            return ['player', 'video', 'nativeChat'].map((name) => find(root, name))
+                .some((element) => element && node?.nodeType === 1 && node.contains(element));
+        }
+
+        function read() {
+            const root = attempt(locateRoot);
+            const elements = {};
+            for (const name of ELEMENTS) {
+                elements[name] = {
+                    selector: null,
+                    nodeId: null,
+                    rect: null,
+                    ...attempt(() => measure(locate(root.element, SELECTORS[name])))
+                };
+            }
+            const fullscreen = attempt(() => readFullscreen(
+                ...['player', 'video', 'nativeChat'].map((name) => find(root.element, name))));
+            const stage = readStage(root.element, trace || readsChat || fullscreen.state !== 'NONE');
+            if (readsColumn) {
+                elements.column = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateColumn(root.element)))
+                };
+                elements.infoRow = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateInfoRow(root.element)))
+                };
+            }
+            const chatStack = readsChat ? attempt(() => readChatStack(root.element)) : null;
+            if (readsChat) {
+                for (const [name, element] of [
+                    ['chatStack', stackNodes?.stack], ['chatBlock', stackNodes?.block], ['playerBlock', stackNodes?.playerBlock]
+                ]) {
+                    elements[name] = {
+                        selector: null, nodeId: null, rect: null, ...attempt(() => measure({
+                            status: element ? STATUS.MEASURED : STATUS.MISSING, element: element ?? null, selector: null
+                        }))
+                    };
+                }
+            }
+            if (readsDetails) {
+                for (const name of PART_NAMES) {
+                    elements[name] = {
+                        selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePart(root.element, name)))
+                    };
+                }
+            }
+            return {
+                identity: readIdentity(),
+                watchRoot: {
+                    selector: null,
+                    nodeId: null,
+                    rect: null,
+                    ...(root.status === STATUS.ERROR ? root : attempt(() => measure(root)))
+                },
+                domVideoId: readDomVideoId(root),
+                layoutViewport: readLayoutViewport(),
+                clientViewport: readClientViewport(),
+                visualViewport: readVisualViewport(),
+                scroll: readScroll(),
+                elements,
+                fullscreen,
+                stage,
+                ...(readsColumn && { column: attempt(() => readColumn(root.element)) }),
+                ...(readsChat && { chatStack }),
+                ...(readsDetails && { parts: readParts(root.element) }),
+                overflow: {
+                    document: attempt(() =>
+                        measureOverflow(document.scrollingElement ?? document.documentElement)),
+                    watchRoot: attempt(() => measureOverflow(root.element)),
+                    details: attempt(() =>
+                        measureOverflow(locate(root.element, SELECTORS.details).element))
+                },
+                ...(trace && { trace: diagnosis.readTrace(root.element, fullscreen, stage) })
+            };
+        }
+
+        // The live element behind a snapshot entry, or null when it is not measurable.
+        function resolve(name) {
+            const { status, element } = attempt(() => {
+                const root = locateRoot();
+                if (name === 'watchRoot') return root;
+                if (STACK_BOXES.includes(name)) return resolveStack(root.element, name);
+                if (PART_NAMES.includes(name)) return locatePart(root.element, name);
+                if (name === 'infoRow') return locateInfoRow(root.element);
+                return name === 'column' ? locateColumn(root.element) : locate(root.element, SELECTORS[name]);
+            });
+            return status === STATUS.MEASURED ? { element, nodeId: idOf(element) } : null;
+        }
+
+        // Runs callback once, after the next layout and before that is painted. The
+        // page's own resize observers are older and run first. Returns a function
+        // that cancels it, or null when it is not possible.
+        function beforeNextPaint(name, callback) {
+            const target = resolve(name)?.element;
+            if (!target || !window.ResizeObserver) return null;
+            // A new observation of a box with a size always reports once.
+            const observer = new window.ResizeObserver(() => {
+                observer.disconnect();
+                callback();
+            });
+            observer.observe(target);
+            return () => observer.disconnect();
+        }
+
+        const first = (selectors) => document.querySelector(selectors.join(', '));
+
+        // What to watch for structural change. Until a watch root exists, the
+        // narrowest available container is watched; afterwards only the root
+        // and the child list of its parent.
+        function getMutationTargets() {
+            const roots = [...document.querySelectorAll(SELECTORS.watchRoot.join(', '))];
+            if (!roots.length) {
+                const anchor = first(SELECTORS.pageManager) ?? first(SELECTORS.app) ??
+                    document.body ?? document.documentElement;
+                return anchor ? [{ target: anchor, options: { childList: true, subtree: true } }] : [];
+            }
+            const parents = new Set(roots.map((root) => root.parentNode).filter(Boolean));
+            return [
+                // The theme can change while the page stays.
+                ...(readsDetails ? [{
+                    target: document.documentElement, options: { attributes: true, attributeFilter: [THEME_ATTRIBUTE] }
+                }] : []),
+                ...roots.flatMap((target) => [
+                    { target, options: { childList: true, subtree: true } },
+                    { target, options: { attributes: true, attributeFilter: [DOM_VIDEO_ID_ATTRIBUTE, 'hidden'] } }
+                ]),
+                ...[...parents].map((target) => ({ target, options: { childList: true } })),
+                // The chat can be toggled without a size change. The playlist is of
+                // interest for diagnosis only.
+                ...roots.flatMap((root) => {
+                    const toggled = [
+                        ...(trace || readsChat || readFullscreenKind() !== 'NONE' ? SELECTORS.nativeChat : []),
+                        ...(trace ? SELECTORS.playlist : [])
+                    ];
+                    return toggled.length ? [...root.querySelectorAll(toggled.join(', '))].map((target) => ({
+                        target,
+                        options: { attributes: true, attributeFilter: ['collapsed', 'hidden', 'class', 'style'] }
+                    })) : [];
+                })
+            ];
+        }
+
+        function getResizeTargets() {
+            const roots = [...document.querySelectorAll(SELECTORS.watchRoot.join(', '))];
+            return [...new Set(roots.flatMap((root) => [
+                root,
+                ...(readsColumn ? [locateColumn(root).element, ...findControlBoxes(root)].filter(Boolean) : []),
+                ...(readsDetails ? PART_NAMES.map((name) => locatePart(root, name).element).filter(Boolean) : []),
+                ...[...ELEMENTS, ...(trace ? ['chatIframe'] : [])]
+                    .flatMap((name) => [...root.querySelectorAll(SELECTORS[name].join(', '))])
+                // No event tells that content has made the page wider. A phone then
+                // lays out what is fixed as wide as the page.
+            ]).concat(readsColumn && roots.length ? [document.querySelector(HEADER)].filter(Boolean) : []))];
+        }
+
+        // The controls of the details and the boxes around them. A row that cuts off
+        // what does not fit keeps its own size when its content changes.
+        function findControlBoxes(root) {
+            const details = find(root, 'details');
+            const boxes = new Set();
+            for (const control of [...(details?.querySelectorAll(CONTROLS) ?? [])].slice(0, MAX_CONTROLS)) {
+                boxes.add(control);
+                for (let box = control.parentNode; box !== details && boxes.size < MAX_CONTROLS + MAX_CONTROL_BOXES; box = box.parentNode) {
+                    boxes.add(box);
+                }
+            }
+            // What is beside a control moves it when it grows.
+            const beside = [...boxes].flatMap(({ parentNode }) => (parentNode === details ? [] : [...parentNode.children]));
+            for (const box of beside) {
+                if (boxes.size >= MAX_CONTROLS + MAX_CONTROL_BOXES) break;
+                boxes.add(box);
+            }
+            return boxes;
+        }
+
+        const isIn = (node, selector) => {
+            for (let box = node; box?.nodeType === 1; box = box.parentNode) {
+                if (box.matches(selector)) return true;
+            }
+            return false;
+        };
+        const isInDetails = (node) => isIn(node, SELECTORS.details[0]);
+
+        // Another title or name can have the same size as the last one, as long as it is
+        // cut off. The boxes around the chat change only when it is opened or closed.
+        const isPartMutation = ({ target }) => isIn(target, SELECTORS.nativeChat[1]) ||
+            ((isIn(target, PARTS.title) || isIn(target, CHANNEL_NAMES)) && isInDetails(target));
+
+        function isRelevantMutation(record) {
+            if (record.type === 'attributes') return true;
+            if (readsDetails && isPartMutation(record)) return true;
+            return [...record.addedNodes, ...record.removedNodes].some((node) =>
+                node.nodeType === 1 &&
+                (node.matches(relevantSelector) || node.querySelector(relevantSelector) !== null ||
+                    // Controls that come or go. Text that is updated is not of interest.
+                    (readsColumn && isInDetails(record.target) &&
+                        (node.matches(CONTROLS) || node.querySelector(CONTROLS) !== null))));
+        }
+
+        diagnosis = diagnose?.({
+            window, document, STATUS, SELECTORS, PARTS, PART_NAMES, ENTRY_BOX, CHAT_TOGGLE_BOX,
+            attempt, idOf, isRendered, isShown, isOwnOverlay, isControl, isDisabled, isClipping, isIn,
+            find, first, locate, locateRoot, locateColumn, locatePart,
+            measureOverflow, readIdentity, readFullscreen, readVideoStyle, readParts, describeTap,
+            getStackNodes: () => stackNodes
+        }) ?? null;
+
+        return {
+            ...diagnosis?.reads,
+            read, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
+            getMutationTargets, getResizeTargets, isRelevantMutation,
+            affectsGeometry, readPositions, describeTap, relateToEntry, readEntryPlace
+        };
+    }
+
+    const api = { SELECTORS, STATUS, createAdapter };
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    global.YouTubeNarrowViewAdapter = api;
+})(typeof window !== 'undefined' ? window : globalThis);

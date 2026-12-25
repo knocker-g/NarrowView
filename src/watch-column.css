@@ -1,0 +1,32 @@
+/*
+ * Lowers the minimum width of the watch column to the width its container
+ * offers, and makes the gutters beside it smaller. The values are measured at
+ * run time (src/watch-column-policy.js); the column still grows and wraps by
+ * itself. Nothing is hidden, clipped or scaled, and fullscreen is left alone at
+ * once, before the marker is removed.
+ */
+:root:not(:fullscreen) [data-ynv-column-fit="active"] {
+    min-width: var(--ynv-column-min) !important;
+    margin-left: var(--ynv-column-margin-left) !important;
+    margin-right: var(--ynv-column-margin-right) !important;
+    padding-left: var(--ynv-column-padding-left) !important;
+    padding-right: var(--ynv-column-padding-right) !important;
+}
+/*
+ * The line that tells views, date and tags may break, so that a link at its end stays
+ * whole in the narrower column. A link goes to the next line as one piece. The page
+ * keeps such lines from breaking (white-space: pre); spaces stay as they are.
+ */
+:root:not(:fullscreen) [data-ynv-info-lines="active"] #info-container,
+:root:not(:fullscreen) [data-ynv-info-lines="active"] #info {
+    flex-wrap: wrap !important;
+}
+:root:not(:fullscreen) [data-ynv-info-lines="active"] #info-container :not(img, svg, svg *) {
+    max-width: 100% !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+}
+:root:not(:fullscreen) [data-ynv-info-lines="active"] #info-container a {
+    display: inline-block !important;
+    vertical-align: top !important;
+}
