@@ -174,7 +174,7 @@ test('failures are reported by code and kind only', () => {
     assert.deepEqual(context.logged.slice(0, 2), [
         'YouTubeNarrowView: SUBSCRIBER_FAILED:release', 'YouTubeNarrowView: SUBSCRIBER_FAILED:result'
     ]);
-    assert.deepEqual(context.lifecycle.getStatus().failures, { context: 0, result: 1, release: 2, report: 0 });
+    assert.deepEqual(context.lifecycle.getStatus().failures, { context: 0, result: 1, release: 2, callback: 0, report: 0 });
     assert.doesNotMatch(JSON.stringify([probed, context.logged]), /SECRET|AAAAAAAAAAA/);
 });
 
@@ -298,4 +298,47 @@ test('destroying from a release does not revive the page state', () => {
     armed = true;
     context.browser.navigate(B);
     assert.equal(context.lifecycle.getStatus().pageState, null);
+});
+
+// --- the lifecycle as one feature gets it ---
+
+const VIDEOS = ['B', 'C', 'D', 'E'].map((id) => id.repeat(11));
+const showVideo = (context, id) => context.moveTo(`https://www.youtube.com/watch?v=${id}`, id);
+
+test('a subscriber without a feature is tried again on every video', () => {
+    const context = session();
+    const broken = subscriber(['result']);
+    context.lifecycle.subscribe(broken);
+    context.lifecycle.start();
+    VIDEOS.forEach((id) => showVideo(context, id));
+    assert.equal(broken.calls.result, VIDEOS.length);
+    assert.deepEqual({ ...context.lifecycle.getStatus().features }, {});
+});
+
+test('a failure that a feature tells itself ends in one release after its work, and is told once', () => {
+    const context = session();
+    const steps = [];
+    const scope = context.lifecycle.createScope('some', { undo: () => steps.push('undo') });
+    scope.subscribe({
+        result() {
+            scope.noteFailure();
+            scope.noteFailure();
+            steps.push('worked');
+        },
+        release: () => steps.push('release')
+    });
+    const other = subscriber();
+    context.lifecycle.subscribe(other);
+    context.lifecycle.start();
+    VIDEOS.slice(0, 2).forEach((id) => showVideo(context, id));
+    steps.length = 0;
+    showVideo(context, VIDEOS[2]);
+    assert.deepEqual(steps, ['release', 'worked', 'release', 'undo'], 'of the video before, and of itself');
+    scope.noteFailure();
+    showVideo(context, VIDEOS[3]);
+    context.step();
+    context.lifecycle.destroy();
+    assert.equal(steps.length, 4, 'it hears of nothing any more');
+    assert.equal(context.logged.filter((line) => line.includes('FEATURE_RETIRED:some')).length, 1);
+    assert.equal(other.calls.result, 5);
 });

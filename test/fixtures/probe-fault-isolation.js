@@ -1,7 +1,6 @@
 // Run with node test/fixtures/probe-fault-isolation.js.
-// Diagnostic experiment for the fault isolation design: one fault at a time, and whether
-// the fullscreen correction, which has nothing to do with it, still works. It reports how
-// it is; the required behaviour belongs in a test once it has been decided.
+// One fault at a time, and whether the fullscreen correction still works. It only reports,
+// to compare versions; what is required is in test/fault-isolation.test.js.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');

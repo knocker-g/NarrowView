@@ -64,6 +64,7 @@
     const DOM_VIDEO_ID_ATTRIBUTE = 'video-id';
     const THEME_ATTRIBUTE = 'dark'; // of the document
     const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
+    const BASE_ELEMENTS = Object.freeze(['player', 'video', 'nativeChat']);
     const RELEVANT_SELECTOR = Object.values(SELECTORS).flat().join(', ');
 
     const STATUS = Object.freeze({
@@ -1220,6 +1221,7 @@
                 ...(readsColumn && { column: attempt(() => readColumn(root.element)) }),
                 ...(readsChat && { chatStack }),
                 ...(readsDetails && { parts: readParts(root.element) }),
+                ...(unwatched.size > 0 && { unwatched: [...unwatched] }),
                 overflow: {
                     document: attempt(() =>
                         measureOverflow(document.scrollingElement ?? document.documentElement)),
@@ -1261,6 +1263,18 @@
 
         const first = (selectors) => document.querySelector(selectors.join(', '));
 
+        // What only some features need observed: the names that could not be found. The
+        // others go on; what depends on it is not corrected, because its changes would
+        // not be noticed (feature-capability.js).
+        const unwatched = new Set();
+        function findOptional(name, find) {
+            unwatched.delete(name);
+            const found = attempt(find);
+            if (Array.isArray(found)) return found.filter(Boolean);
+            unwatched.add(name);
+            return [];
+        }
+
         // What to watch for structural change. Until a watch root exists, the
         // narrowest available container is watched; afterwards only the root
         // and the child list of its parent.
@@ -1299,15 +1313,24 @@
 
         function getResizeTargets() {
             const roots = [...document.querySelectorAll(SELECTORS.watchRoot.join(', '))];
-            return [...new Set(roots.flatMap((root) => [
-                root,
-                ...(readsColumn ? [locateColumn(root).element, ...findControlBoxes(root)].filter(Boolean) : []),
-                ...(readsDetails ? PART_NAMES.map((name) => locatePart(root, name).element).filter(Boolean) : []),
-                ...[...ELEMENTS, ...(watchesMore ? ['chatIframe'] : [])]
-                    .flatMap((name) => [...root.querySelectorAll(SELECTORS[name].join(', '))])
+            const inRoots = (find) => () => roots.flatMap(find);
+            const findElements = (name) => (root) => [...root.querySelectorAll(SELECTORS[name].join(', '))];
+            return [...new Set([
+                ...roots,
+                ...(readsColumn ? [
+                    ...findOptional('column', inRoots((root) => [locateColumn(root).element])),
+                    ...findOptional('controls', inRoots((root) => [...findControlBoxes(root)]))
+                ] : []),
+                ...(readsDetails ? PART_NAMES.flatMap((name) =>
+                    findOptional(name, inRoots((root) => [locatePart(root, name).element]))) : []),
+                // Without these nothing can be corrected safely, so a failure is one of all.
+                ...BASE_ELEMENTS.flatMap((name) => roots.flatMap(findElements(name))),
+                ...[...ELEMENTS.filter((name) => !BASE_ELEMENTS.includes(name)), ...(watchesMore ? ['chatIframe'] : [])]
+                    .flatMap((name) => findOptional(name, inRoots(findElements(name)))),
                 // No event tells that content has made the page wider. A phone then
                 // lays out what is fixed as wide as the page.
-            ]).concat(readsColumn && roots.length ? [document.querySelector(HEADER)].filter(Boolean) : []))];
+                ...(readsColumn && roots.length ? findOptional('header', () => [document.querySelector(HEADER)]) : [])
+            ])];
         }
 
         // The controls of the details and the boxes around them. A row that cuts off
@@ -1345,13 +1368,13 @@
 
         function isRelevantMutation(record) {
             if (record.type === 'attributes') return true;
-            if (readsDetails && isPartMutation(record)) return true;
-            return [...record.addedNodes, ...record.removedNodes].some((node) =>
-                node.nodeType === 1 &&
-                (node.matches(relevantSelector) || node.querySelector(relevantSelector) !== null ||
-                    // Controls that come or go. Text that is updated is not of interest.
-                    (readsColumn && isInDetails(record.target) &&
-                        (node.matches(CONTROLS) || node.querySelector(CONTROLS) !== null))));
+            const nodes = [...record.addedNodes, ...record.removedNodes].filter(({ nodeType }) => nodeType === 1);
+            const isAnyOf = (selector) => nodes.some((node) => node.matches(selector) || node.querySelector(selector) !== null);
+            if (isAnyOf(relevantSelector)) return true;
+            // Where this cannot be told it counts as relevant: one measurement more.
+            return attempt(() => (readsDetails && isPartMutation(record)) ||
+                // Controls that come or go. Text that is updated is not of interest.
+                (readsColumn && isInDetails(record.target) && isAnyOf(CONTROLS))) !== false;
         }
 
         diagnosis = diagnose?.({

@@ -1,0 +1,536 @@
+// One fault at a time in the product as it is loaded: what fails is left out as a whole,
+// and the others go on. That is judged by what they do to the page, on three pages: the
+// width of the column, the frame of the chat, and the picture in fullscreen.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { FILES, loadProduct, insertAfter } = require('./fixtures/product-page.js');
+const { FakeElement, allowWrites } = require('./fixtures/fake-browser.js');
+const { createColumnPage } = require('./fixtures/column-page.js');
+const { createChatPage } = require('./fixtures/chat-page.js');
+const { createFullscreenPage, DEVICE } = require('./fixtures/fullscreen-page.js');
+
+const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle'];
+const FEATURES = ['fullscreenVideo', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const HOME = 'https://www.youtube.com/';
+const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
+
+const PAGES = {
+    watchColumn: {
+        create: () => createColumnPage({ connect: false, readsColumn: false }),
+        isCorrected: (page) => page.isApplied() && page.excess() === 0,
+        isUntouched: (page) => Object.keys(page.primary.attributes).length === 0,
+        wait: (page) => page.wait(10, 9) // one timer for each correction outside of fullscreen
+    },
+    chatFit: {
+        create: () => createChatPage({ connect: false }),
+        isCorrected: (page) => page.isApplied() && page.view().below >= 0 && page.view().below < 20,
+        isUntouched: (page) => !page.isApplied() && !/ynv/.test(JSON.stringify(page.chat.attributes)),
+        wait: (page) => page.wait()
+    },
+    fullscreenVideo: {
+        create: () => createFullscreenPage({ connect: false }),
+        prepare: (page) => page.enter(),
+        isCorrected: (page) => page.isApplied() && JSON.stringify(page.box()) === JSON.stringify(DEVICE.candidate),
+        isUntouched: (page) => Object.keys(page.video.attributes).length === 0,
+        wait: (page) => page.wait()
+    }
+};
+
+// faults(place, feature): whether that place throws now. edit: of single files.
+function open(kind, { missing, edit = {}, faults = () => false, before = null } = {}) {
+    const { create, prepare, isCorrected, isUntouched, wait } = PAGES[kind];
+    const page = create();
+    page.lifecycle.destroy(); // of the fixture
+    const listeners = page.browser.listenerCount();
+    page.window.faults = faults;
+    // The fixtures let only one correction write; here all of them can.
+    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    const fault = (place) => `if (window.faults('${place}', feature)) throw new Error('injected');`;
+    before?.(page);
+    const told = loadProduct(page.window, {
+        missing,
+        edit: {
+            'src/settled-correction.js': (code) => [
+                ['function onResult({ snapshot, featureApplicability, eligibility }) {', 'result'],
+                ['const live = adapter.readIdentity();', 'timer'],
+                ["release() { stop('released');", 'release'],
+                ['const reason = findOutOfScope(status);', 'context']
+            ].reduce((text, [place, name]) => insertAfter(place, fault(name))(text), code),
+            ...edit
+        }
+    });
+    const runtime = page.window.YouTubeNarrowViewRuntime;
+    prepare?.(page);
+    if (runtime) wait(page);
+    return {
+        page, told, runtime, listeners,
+        wait: () => wait(page),
+        states: () => Object.fromEntries(Object.entries(runtime.getStatus().features).map(([name, { state }]) => [name, state])),
+        failedVideos: (name) => runtime.getStatus().features[name].failedVideos,
+        isCorrected: () => isCorrected(page),
+        isUntouched: () => isUntouched(page),
+        // As the page goes on to another video, or back to one.
+        visit(id) {
+            page.browser.navigate(urlOf(id));
+            page.root.attributes['video-id'] = id.repeat(11);
+            page.window.emit('resize');
+            wait(page);
+        },
+        change() {
+            page.window.emit('resize');
+            wait(page);
+        }
+    };
+}
+const others = (session, ...names) => FEATURES.filter((name) => !names.includes(name) && session.states()[name] !== 'CONNECTED');
+
+test('without a fault each page is corrected, and nothing is told', () => {
+    for (const kind of Object.keys(PAGES)) {
+        const session = open(kind);
+        assert.equal(session.isCorrected(), true, kind);
+        session.visit('B');
+        assert.equal(session.isCorrected(), true, kind);
+        assert.deepEqual([session.told, others(session)], [[], []], kind);
+        assert.deepEqual(Object.keys(session.states()), FEATURES);
+        assert.deepEqual({ ...session.runtime.getStatus().failures }, { context: 0, result: 0, release: 0, callback: 0, report: 0 });
+    }
+});
+
+// --- loading and connecting ---
+
+const REQUIRED = ['page-target', 'youtube-adapter', 'layout-snapshot', 'feature-capability', 'lifecycle', 'page-signals',
+    'mutation-ledger', 'mutation-controller', 'corrections'].map((name) => `src/${name}.js`);
+const NEEDED_BY = {
+    'src/fullscreen-video-policy.js': ['fullscreenVideo'],
+    'src/fullscreen-video.js': ['fullscreenVideo'],
+    'src/watch-column-policy.js': ['watchColumn'],
+    'src/chat-fit-policy.js': ['chatFit'],
+    'src/chat-fit.js': ['chatFit'],
+    'src/entry-wait.js': ['entryWait'],
+    'src/landscape-cards-policy.js': ['landscapeCards', 'entryWait'],
+    'src/watch-details-policy.js': [...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/chat-state.js': ['fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/video-content.js': ['fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
+};
+
+test('every file is either required or known to be needed by certain features', () => {
+    assert.deepEqual([...REQUIRED, ...Object.keys(NEEDED_BY), 'src/content.js'].sort(), [...FILES].sort());
+});
+
+for (const [file, lost] of Object.entries(NEEDED_BY)) {
+    test(`without ${file} only what needs it is missing`, () => {
+        for (const kind of Object.keys(PAGES)) {
+            const edit = file === 'src/settled-correction.js' ? { [file]: undefined } : {};
+            const session = open(kind, { missing: [file], edit });
+            for (const name of FEATURES) {
+                assert.equal(session.states()[name], lost.includes(name) ? 'NOT_CONNECTED' : 'CONNECTED', name);
+                assert.equal(session.told.includes(`YouTubeNarrowView: FEATURE_NOT_CONNECTED:${name}`), lost.includes(name), name);
+            }
+            for (const id of ['A', 'B']) {
+                session.visit(id);
+                session.page.browser.emitDocument('scroll');
+                session.wait();
+                assert.equal(lost.includes(kind) ? session.isUntouched() : session.isCorrected(), true, `${kind} ${id}`);
+            }
+        }
+    });
+}
+
+test('without a required part it does not start, says which, and touches nothing', () => {
+    for (const file of REQUIRED) {
+        for (const kind of Object.keys(PAGES)) {
+            const { page, told, runtime, listeners, isUntouched } = open(kind, { missing: [file] });
+            assert.equal(runtime, undefined, file);
+            const [reason] = told.filter((line) => line.startsWith('YouTubeNarrowView: '));
+            const name = file.slice(4, -3).split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join('');
+            assert.ok(reason.startsWith('YouTubeNarrowView: NOT_STARTED:missing:'), reason);
+            assert.ok(reason.split(':').at(-1).split(',').includes(name.replace('YoutubeAdapter', 'Adapter')), reason);
+            assert.equal(isUntouched(), true, file);
+            assert.deepEqual([page.browser.listenerCount(), page.browser.timers.size, page.browser.frames.size], [listeners, 0, 0], file);
+        }
+    }
+});
+
+test('what fails halfway through its connection leaves no listener and hears of nothing', () => {
+    const halfway = {
+        chatFit: ['src/chat-fit.js', 'getStatus: correction.getStatus,', "x: (() => { throw new Error('injected'); })(),"],
+        entryWait: ['src/entry-wait.js', 'return {\n            tapped,', "x: (() => { throw new Error('injected'); })(),"]
+    };
+    for (const [name, [file, place, code]] of Object.entries(halfway)) {
+        const absent = open('watchColumn', { missing: [file] });
+        const session = open('watchColumn', { edit: { [file]: insertAfter(place, code) } });
+        assert.equal(session.states()[name], 'NOT_CONNECTED');
+        assert.equal(session.page.browser.listenerCount(), absent.page.browser.listenerCount(), name);
+        assert.deepEqual(others(session, name), []);
+        session.visit('B');
+        assert.equal(session.isCorrected(), true, name);
+        assert.deepEqual(session.told, [`YouTubeNarrowView: FEATURE_NOT_CONNECTED:${name}`]);
+        if (PAGES[name]) assert.equal(open(name, { edit: { [file]: insertAfter(place, code) } }).isUntouched(), true, 'nor does it work on');
+    }
+});
+
+// --- finding what to observe ---
+
+const throwFor = (name) => `if (name === '${name}' && window.faults('watch')) throw new Error('injected');`;
+
+test('what one feature needs observed cannot be found: only that one waits, and it comes back', () => {
+    const cases = [
+        ['function findControlBoxes(root) {', "if (window.faults('watch')) throw new Error('injected');", ['watchColumn', 'channelRow'], 'controls'],
+        ['function locatePart(root, name) {', throwFor('title'), ['titleText'], 'title'],
+        ['function locatePart(root, name) {', throwFor('chatEntry'), ['entryWait', 'landscapeCards'], 'chatEntry']
+    ];
+    for (const [place, code, blind, part] of cases) {
+        for (const kind of Object.keys(PAGES)) {
+            let isBroken = true;
+            const session = open(kind, {
+                edit: { 'src/youtube-adapter.js': insertAfter(place, code) }, faults: (name) => name === 'watch' && isBroken
+            });
+            const capabilities = () => session.runtime.getCurrent().capabilities;
+            for (const name of blind) assert.deepEqual({ ...capabilities()[name] }, { state: 'UNKNOWN', reason: `unwatched:${part}` });
+            const isOther = FEATURES.filter((name) => !blind.includes(name))
+                .some((name) => capabilities()[name].reason.startsWith('unwatched'));
+            assert.equal(isOther, false, part);
+            assert.equal(blind.includes(kind) ? session.isUntouched() : session.isCorrected(), true, `${kind} without ${part}`);
+            assert.deepEqual([session.told, others(session)], [[], []], 'which is no failure of a feature');
+            isBroken = false;
+            session.change();
+            assert.equal(session.isCorrected(), true, `${kind} again with ${part}`);
+        }
+    }
+});
+
+test('an observation that is lost later takes the correction back', () => {
+    let isBroken = false;
+    const session = open('watchColumn', {
+        edit: { 'src/youtube-adapter.js': insertAfter('function findControlBoxes(root) {', "if (window.faults('watch')) throw new Error('injected');") },
+        faults: (name) => name === 'watch' && isBroken
+    });
+    assert.equal(session.isCorrected(), true);
+    isBroken = true;
+    session.change();
+    assert.equal(session.isUntouched(), true);
+});
+
+test('without the player, the picture and the chat nothing stays corrected, until they are found', () => {
+    for (const kind of Object.keys(PAGES)) {
+        const session = open(kind);
+        const { root } = session.page;
+        const { querySelectorAll } = root;
+        root.querySelectorAll = () => { throw new Error('injected'); };
+        assert.throws(() => session.change(), /injected/);
+        assert.equal(session.isUntouched(), true, kind);
+        root.querySelectorAll = querySelectorAll;
+        session.change();
+        assert.equal(session.isCorrected(), true, kind);
+        assert.ok(FEATURES.every((name) => session.failedVideos(name) === 0));
+    }
+});
+
+test('a box of the player that cannot be observed is a failure of all, as nothing would tell its changes', () => {
+    let isBroken = false;
+    const session = open('watchColumn', {
+        edit: { 'src/youtube-adapter.js': insertAfter('const findElements = (name) => (root) =>',
+            "name === 'player' && window.faults('box') ? (() => { throw new Error('injected'); })() :") },
+        faults: (name) => name === 'box' && isBroken
+    });
+    isBroken = true;
+    assert.throws(() => session.change(), /injected/);
+    assert.equal(session.isUntouched(), true);
+    isBroken = false;
+    session.change();
+    assert.equal(session.isCorrected(), true);
+});
+
+test('a change that cannot be judged is measured, and one of the player is noticed anyway', () => {
+    const session = open('watchColumn', {
+        edit: { 'src/youtube-adapter.js': insertAfter('const isInDetails = (node) =>', "window.faults('judge') ? (() => { throw new Error('injected'); })() :") },
+        faults: (name) => name === 'judge'
+    });
+    const { page } = session;
+    const before = session.runtime.getStatus().revision;
+    page.browser.mutate(page.details, { added: [new FakeElement('span')] });
+    assert.ok(session.runtime.getStatus().revision > before);
+    session.wait();
+    assert.equal(session.isCorrected(), true);
+});
+
+// --- notifications, timers and events ---
+
+for (const place of ['context', 'result', 'timer', 'release']) {
+    test(`a ${place} that throws takes back that feature only, and the next video is tried again`, () => {
+        for (const kind of Object.keys(PAGES)) {
+            for (const broken of FEATURES.filter((name) => name !== 'entryWait')) {
+                let isBroken = false;
+                let thrown = 0;
+                const session = open(kind, {
+                    faults: (name, feature) => name === place && feature === broken && isBroken && (thrown += 1) > 0
+                });
+                assert.equal(session.isCorrected(), true);
+                isBroken = true;
+                session.visit('B');
+                if (place === 'release') session.visit('A');
+                // Only what has something to do has a timer.
+                if (place !== 'timer' || broken === kind) assert.equal(thrown > 0, true, `${broken} on ${kind} has run`);
+                const isLeftOut = broken === kind && place !== 'release';
+                assert.equal(isLeftOut ? session.isUntouched() : session.isCorrected(), true, `${broken} on ${kind}`);
+                assert.equal(session.told.every((line) => line.endsWith(`:${broken}`)), true);
+                isBroken = false;
+                session.visit('C');
+                assert.equal(session.isCorrected(), true, `${broken} on ${kind}, afterwards`);
+                assert.ok(FEATURES.every((name) => name === broken || session.failedVideos(name) === 0));
+            }
+        }
+    });
+}
+
+test('a listener that throws holds up no event and no other feature', () => {
+    const cases = [
+        ['chatFit', 'src/chat-fit.js', 'function noteScroll() {', ({ window }) => window.emit('scroll')],
+        ['chatFit', 'src/chat-fit.js', 'function noteFocus() {', ({ window }) => window.emit('blur')],
+        ['entryWait', 'src/entry-wait.js', 'function touchEnded(path) {', touch],
+        ['entryWait', 'src/entry-wait.js', "function animationEnded({ animationName = '' }) {", ({ browser }) => browser.emitDocument('animationend')],
+        ['entryWait', 'src/entry-wait.js', 'function tapped(type, on, { pointerId, isTouch }) {', ({ browser }) => browser.emitDocument('click')]
+    ];
+    function touch({ browser }) {
+        browser.emitDocument('touchend', undefined, {
+            isTrusted: true, composedPath: () => [],
+            preventDefault() { throw new Error('held up'); }, stopPropagation() { throw new Error('held up'); }
+        });
+    }
+    for (const [broken, file, place, emit] of cases) {
+        for (const kind of Object.keys(PAGES)) {
+            const session = open(kind, { edit: { [file]: insertAfter(place, "throw new Error('injected');") } });
+            emit(session.page);
+            session.change();
+            assert.deepEqual([session.states()[broken], others(session, broken)], ['FAILED_HERE', []], place);
+            assert.equal(broken === kind ? session.isUntouched() : session.isCorrected(), true, `${place} on ${kind}`);
+            assert.equal(session.runtime.getStatus().failures.callback, 1, 'and is not asked again here');
+            emit(session.page);
+            assert.equal(session.runtime.getStatus().failures.callback, 1);
+        }
+    }
+});
+
+test('a feature whose own release fails as well is taken back all the same', () => {
+    for (const kind of Object.keys(PAGES)) {
+        let isBroken = false;
+        const session = open(kind, { faults: (name, feature) => ['result', 'release'].includes(name) && feature === kind && isBroken });
+        assert.equal(session.isCorrected(), true);
+        isBroken = true;
+        session.change();
+        assert.deepEqual([session.isUntouched(), others(session, kind)], [true, []], kind);
+    }
+});
+
+// --- writing and restoring ---
+
+// An empty style attribute can stay when taking that away is what has failed.
+const isOurs = (element) => /ynv/.test(JSON.stringify(element.attributes));
+const TARGET = { watchColumn: 'primary', chatFit: 'chat', fullscreenVideo: 'video' };
+
+test('a write that throws leaves nothing of it on the page, and counts as a failure', () => {
+    for (const [kind, name] of Object.entries(TARGET)) {
+        let isBroken = true;
+        const session = open(kind, {
+            before(page) {
+                const { setAttribute } = page[name];
+                page[name].setAttribute = (...args) => {
+                    if (isBroken) throw new Error('injected');
+                    setAttribute(...args);
+                };
+            }
+        });
+        assert.deepEqual([session.isUntouched(), session.failedVideos(kind)], [true, 1], kind);
+        assert.ok(FEATURES.every((other) => other === kind || session.failedVideos(other) === 0));
+        isBroken = false;
+        session.visit('B');
+        assert.equal(session.isCorrected(), true, kind);
+    }
+});
+
+test('what cannot be restored now is restored later, and the rest at once', () => {
+    for (const [kind, name] of Object.entries(TARGET)) {
+        const session = open(kind);
+        const element = session.page[name];
+        const { removeAttribute } = element;
+        const marks = () => Object.keys(element.attributes).filter((key) => key.startsWith('data-ynv')).length;
+        element.removeAttribute = () => { throw new Error('injected'); };
+        session.page.browser.navigate(HOME);
+        assert.ok(marks() > 0, kind);
+        assert.doesNotMatch(element.attributes.style ?? '', /ynv/, 'one failure does not keep the rest');
+        assert.equal(session.failedVideos(kind), 1, kind);
+        element.removeAttribute = removeAttribute;
+        session.visit('B');
+        assert.equal(session.isCorrected(), true, kind);
+        session.page.browser.navigate(HOME);
+        assert.equal(isOurs(element), false, kind);
+    }
+});
+
+// --- three videos ---
+
+test('after three videos a feature stays away until the page is loaded again, and the others go on', () => {
+    for (const kind of Object.keys(PAGES)) {
+        for (const broken of ['fullscreenVideo', 'watchColumn', 'chatFit', 'titleText']) {
+            for (const place of broken === kind ? ['result', 'timer'] : ['result']) {
+                let isBroken = true;
+                const session = open(kind, { faults: (name, feature) => name === place && feature === broken && isBroken });
+                const seen = [];
+                for (const id of ['A', 'B', 'C', 'D', 'E']) {
+                    session.visit(id);
+                    if (id === 'C') isBroken = false; // it would work again
+                    seen.push(session.failedVideos(broken));
+                    assert.equal(broken === kind ? session.isUntouched() : session.isCorrected(), true, `${broken} on ${kind} ${id}`);
+                }
+                assert.deepEqual([seen, session.states()[broken], others(session, broken)], [[1, 2, 3, 3, 3], 'RETIRED', []]);
+                assert.equal(session.told.filter((line) => line === `YouTubeNarrowView: FEATURE_RETIRED:${broken}`).length, 1);
+                assert.equal(open(kind).isCorrected(), true, 'a new page starts anew');
+            }
+        }
+    }
+});
+
+test('writes that throw on three videos end in the same, and are not tried on a fourth', () => {
+    for (const [kind, name] of Object.entries(TARGET)) {
+        let attempts = 0;
+        const session = open(kind, { before(page) { page[name].setAttribute = () => { attempts += 1; throw new Error('injected'); }; } });
+        ['B', 'C'].forEach(session.visit);
+        assert.equal(session.states()[kind], 'RETIRED');
+        const before = attempts;
+        session.visit('D');
+        assert.deepEqual([attempts, session.isUntouched()], [before, true], kind);
+    }
+});
+
+test('retired by a value it could not take back, it has taken back all the rest', () => {
+    const session = open('watchColumn', { faults: () => false });
+    const { primary } = session.page;
+    const { removeAttribute } = primary;
+    for (const id of ['B', 'C', 'D']) {
+        primary.removeAttribute = () => { throw new Error('injected'); };
+        session.page.browser.navigate(HOME);
+        primary.removeAttribute = removeAttribute;
+        session.visit(id);
+    }
+    assert.deepEqual([session.states().watchColumn, isOurs(primary)], ['RETIRED', false]);
+});
+
+test('one video counts once, also when it is returned to or played from another list', () => {
+    let isBroken = true;
+    const session = open('watchColumn', { faults: (name, feature) => name === 'result' && feature === 'watchColumn' && isBroken });
+    for (const id of ['A', 'B', 'A', 'B', 'A']) {
+        session.visit(id);
+        session.page.window.emit('resize');
+        session.wait();
+    }
+    session.page.browser.navigate(`${urlOf('A')}&list=PLother`);
+    session.wait();
+    assert.deepEqual([session.failedVideos('watchColumn'), session.states().watchColumn], [2, 'FAILED_HERE']);
+    isBroken = false;
+    session.visit('B');
+    assert.equal(session.isCorrected(), true, 'two are not enough');
+});
+
+test('what fails where no video is shown counts for none', () => {
+    let isBroken = false;
+    const session = open('watchColumn', { faults: (name, feature) => name === 'context' && feature === 'watchColumn' && isBroken });
+    for (const path of ['', 'feed/subscriptions', 'feed/history', 'results', 'shorts/x']) {
+        isBroken = true;
+        session.page.browser.navigate(HOME + path);
+        isBroken = false;
+        session.visit('A');
+    }
+    assert.equal(session.runtime.getStatus().failures.context, 5);
+    assert.deepEqual([session.failedVideos('watchColumn'), session.isCorrected()], [0, true]);
+});
+
+test('what is not there, not ready, not measured or not applicable is no failure', () => {
+    const session = open('watchColumn');
+    const { page } = session;
+    const count = () => FEATURES.reduce((sum, name) => sum + session.failedVideos(name), 0);
+    for (const id of ['B', 'C', 'D', 'E']) {
+        page.browser.navigate(HOME); // not a watch page
+        session.wait();
+        page.browser.navigate(urlOf(id)); // the page still shows the last video
+        session.wait();
+        page.root.detach(); // and is built anew
+        page.window.emit('resize');
+        session.wait();
+        page.browser.manager.append(page.root);
+        const { getBoundingClientRect } = page.columns;
+        page.columns.getBoundingClientRect = () => { throw new Error('not now'); };
+        session.visit(id);
+        page.columns.getBoundingClientRect = getBoundingClientRect;
+        page.change(page.LANDSCAPE); // another layout
+        session.wait();
+        page.browser.setFullscreen(page.document);
+        session.wait();
+        page.browser.setFullscreen(null);
+        page.change(page.PORTRAIT);
+        session.wait();
+        assert.equal(session.isCorrected(), true, id);
+    }
+    assert.deepEqual([count(), session.told, others(session)], [0, [], []]);
+});
+
+test('a page that cannot be read in the middle of the work is no failure either', () => {
+    for (const kind of Object.keys(PAGES)) {
+        let left = 0;
+        const session = open(kind, {
+            edit: { 'src/youtube-adapter.js': insertAfter('function readIdentity() {', "if (window.faults('identity')) throw new Error('injected');") },
+            faults: (name) => name === 'identity' && left > 0 && (left -= 1) >= 0
+        });
+        for (const id of ['B', 'C', 'D', 'E']) {
+            session.page.browser.navigate(urlOf(id));
+            session.page.root.attributes['video-id'] = id.repeat(11);
+            session.page.window.emit('resize');
+            session.page.settle();
+            left = 1; // for the first timer
+            session.page.browser.runTimers();
+            session.change();
+            assert.equal(session.isCorrected(), true, `${kind} ${id}`);
+        }
+        assert.ok(session.runtime.getStatus().failures.callback > 0, 'it was met');
+        assert.ok(FEATURES.every((name) => session.failedVideos(name) === 0), kind);
+        assert.equal(session.runtime.getStatus().failures.result, 0);
+    }
+});
+
+// --- leaving ---
+
+test('with a feature left out, turning, fullscreen and another page still undo the others', () => {
+    const faults = (name, feature) => name === 'result' && feature === 'titleText';
+    const session = open('watchColumn', { faults });
+    const { page } = session;
+    const steps = [
+        [() => page.change(page.LANDSCAPE), () => page.change(page.PORTRAIT)],
+        [() => page.browser.setFullscreen(page.document), () => page.browser.setFullscreen(null)],
+        [() => page.browser.navigate(HOME), () => session.visit('B')],
+        [() => page.window.emit('pagehide'), () => page.window.emit('pageshow')]
+    ];
+    for (const [leave, back] of steps) {
+        assert.equal(session.isCorrected(), true);
+        leave();
+        session.wait();
+        assert.equal(session.isUntouched(), true);
+        back();
+        session.wait();
+    }
+    assert.equal(session.isCorrected(), true);
+    const picture = open('fullscreenVideo', { faults });
+    picture.page.exit();
+    assert.equal(picture.isUntouched(), true, 'at once');
+    picture.wait();
+    picture.page.enter();
+    picture.wait();
+    assert.equal(picture.isCorrected(), true);
+});
+
+test('the state tells names, codes and numbers, and nothing of the page or of the error', () => {
+    const session = open('watchColumn', { faults: (name, feature) => name === 'result' && feature === 'chatFit' });
+    ['B', 'C'].forEach(session.visit);
+    assert.doesNotMatch(JSON.stringify([session.runtime.getStatus().features, session.told]), /AAAA|BBBB|CCCC|injected|youtube\.com/);
+});

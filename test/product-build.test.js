@@ -100,26 +100,6 @@ test('the product fits the picture in fullscreen beside the chat, and restores i
     assert.deepEqual(video.attributes, {});
 });
 
-test('with a part missing it does not start, and the page stays as it is', () => {
-    // These two are first used by a measurement, which then fails before any feature hears of it.
-    const later = ['src/layout-snapshot.js', 'src/feature-capability.js'];
-    for (const missing of js.filter((file) => file !== 'src/content.js' && !later.includes(file))) {
-        const browser = createBrowser({ href: 'https://www.youtube.com/watch?v=AAAAAAAAAAA', root: watchRoot('AAAAAAAAAAA') });
-        assert.throws(() => start(browser.window, { skip: [missing] }), { name: 'TypeError' }, missing);
-        assert.equal(browser.window.YouTubeNarrowViewRuntime, undefined, missing);
-        assert.equal(browser.frames.size, 0, missing);
-    }
-    for (const missing of later) {
-        const page = createColumnPage({ connect: false, readsColumn: false });
-        page.lifecycle.destroy();
-        assert.throws(() => {
-            start(page.window, { skip: [missing] });
-            page.wait(10, 9);
-        }, { name: 'TypeError' }, missing);
-        assert.deepEqual(page.primary.attributes, {}, missing);
-    }
-});
-
 test('the product ZIP is reproducible, named after its content and has nothing else in it', () => {
     const { files, zip, hash, name } = build();
     assert.ok(zip.equals(build().zip));

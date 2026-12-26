@@ -18,6 +18,22 @@
     const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
 
+    // What a feature needs observed besides the player, the picture and the chat. When it
+    // could not be found out what to observe, its changes would go unnoticed.
+    const IN_COLUMN = ['column', 'details'];
+    const WATCHED = Object.freeze({
+        watchColumn: [...IN_COLUMN, 'controls', 'header'],
+        chatFit: ['playlist'],
+        titleText: [...IN_COLUMN, 'title'],
+        channelRow: [...IN_COLUMN, 'channel', 'controls'],
+        detailsCard: [...IN_COLUMN, 'description'],
+        descriptionToggle: [...IN_COLUMN, 'description', 'descriptionToggle'],
+        chatCard: [...IN_COLUMN, 'chatToggle'],
+        chatToggle: [...IN_COLUMN, 'chatToggle'],
+        entryWait: [...IN_COLUMN, 'chatEntry', 'entryToggle'],
+        landscapeCards: [...IN_COLUMN, 'description', 'chatEntry', 'entryToggle']
+    });
+
     const result = (state, reason) => ({ state, reason });
     const supported = () => result(CAPABILITY.SUPPORTED, 'geometry-available');
 
@@ -104,13 +120,14 @@
         return firstUnmeasured({ [name]: part, clientViewport, scroll, column }) ?? supported();
     }
 
-    function evaluateFeature(evaluate, snapshot) {
+    function evaluateFeature(name, evaluate, snapshot) {
         try {
             if (snapshot.targetBinding === 'MISMATCH') return result(CAPABILITY.UNKNOWN, 'dom-target-mismatch');
             if (snapshot.watchRoot.status !== 'MEASURED') {
                 return result(CAPABILITY.UNKNOWN, `watchRoot:${snapshot.watchRoot.status}`);
             }
-            return evaluate(snapshot);
+            const blind = snapshot.unwatched?.find((part) => WATCHED[name]?.includes(part));
+            return blind ? result(CAPABILITY.UNKNOWN, `unwatched:${blind}`) : evaluate(snapshot);
         } catch (error) {
             // One broken evaluator must not take the other features down.
             return result(CAPABILITY.UNKNOWN, `evaluation-error:${error?.message ?? error}`);
@@ -119,7 +136,7 @@
 
     function evaluateCapabilities(snapshot) {
         return Object.freeze(Object.fromEntries(Object.entries(EVALUATORS).map(
-            ([name, evaluate]) => [name, Object.freeze(evaluateFeature(evaluate, snapshot))]
+            ([name, evaluate]) => [name, Object.freeze(evaluateFeature(name, evaluate, snapshot))]
         )));
     }
 

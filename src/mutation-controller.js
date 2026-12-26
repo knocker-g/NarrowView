@@ -4,7 +4,8 @@
     // Only a policy of the feature leads to this state.
     const REQUIRED_ELIGIBILITY = 'ELIGIBLE';
 
-    function createMutationController({ lifecycle, adapter, createLedger, probe = null }) {
+    // onFailure(feature): writing or undoing has thrown. The ledger has dealt with it.
+    function createMutationController({ lifecycle, adapter, createLedger, probe = null, onFailure = null }) {
         const ledgers = new Map(); // feature -> ledger
         const writtenFor = new Map(); // feature -> targetKey its ledger was written for
         // feature -> targetKey on which it yielded to someone else. Kept until a
@@ -18,6 +19,7 @@
         // report is only counted: reporting it could fail the same way, and its
         // message may contain page data.
         function report(feature, outcome) {
+            if (outcome.state === 'FAILED') onFailure?.(feature);
             const detail = { state: outcome.state, applied: appliedCount() };
             try {
                 probe?.('mutation', detail);
@@ -50,6 +52,7 @@
             const ledger = ledgers.get(feature);
             if (!ledger) return { restored: 0, protected: 0, failed: 0 };
             const summary = ledger.undo();
+            if (summary.failed) onFailure?.(feature);
             if (summary.protected) yieldedOn.set(feature, writtenFor.get(feature));
             if (ledger.size() === 0) ledgers.delete(feature);
             return summary;

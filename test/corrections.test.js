@@ -47,6 +47,14 @@ test('a tap is listened to without a way to hold it up, and told as one word', (
     assert.deepEqual(told, taps.map((type) => [type, 'TOGGLE']));
 });
 
+test('a report of a tap that fails is counted as a report, not as a feature', () => {
+    const { window, document, lifecycle, adapter, browser } = createColumnPage({ connect: false });
+    connectCorrections({ window, lifecycle, adapter, report: { onTap() { throw new Error('report'); } } });
+    browser.emitDocument('click', document);
+    const { failures, features } = lifecycle.getStatus();
+    assert.deepEqual([failures.report, failures.callback, features.entryWait.state], [1, 0, 'CONNECTED']);
+});
+
 test('the entry of the product hands everything to the runtime and starts it last', () => {
     const steps = [];
     let isFollowing = false;
@@ -58,6 +66,7 @@ test('the entry of the product hands everything to the runtime and starts it las
     const window = {
         document,
         YouTubeNarrowViewPageTarget: {}, YouTubeNarrowViewLayoutSnapshot: {}, YouTubeNarrowViewFeatureCapability: {},
+        YouTubeNarrowViewMutationLedger: {}, YouTubeNarrowViewMutationController: {},
         YouTubeNarrowViewAdapter: {
             createAdapter: ({ window: page, document: own, ...options }) => {
                 assert.deepEqual([page === window, own === document, { ...options }], [true, true, { ...ADAPTER_OPTIONS }]);

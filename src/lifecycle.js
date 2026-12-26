@@ -4,6 +4,17 @@
 // ({ target, type, name, accepts }) add re-measure triggers. policies maps a
 // feature to policy(snapshot). The product passes no probe.
 (function (global) {
+    // Videos on which a feature may fail before it is left out until the page is reloaded.
+    const MAX_FAILED_VIDEOS = 3;
+
+    // Whatever fails together is released together: a subscriber on its own, or
+    // everything of one feature (createScope).
+    // isReadingError(error): the page could not be read, which is not its fault.
+    const createOwner = (name = null, undo = null, isReadingError = () => false) => ({
+        name, undo, isReadingError, members: new Set(), removers: new Set(), failedIn: null, failedVideos: new Set(),
+        isConnected: true, isRetired: false, isWithdrawn: false
+    });
+
     function createLifecycle({
         window, adapter, pageTarget, layoutSnapshot, featureCapability,
         narrowMaxWidthPx = pageTarget.NARROW_MAX_WIDTH_PX, probe = null, signals = [], policies = {}
@@ -21,11 +32,9 @@
         let mutationTargets = [];
         let resizeObserver = null;
         const resizeTargets = new Set();
-        const subscribers = new Set();
-        // subscriber -> generation in which it failed. It is left out until the
-        // next one, so that a broken feature cannot apply and undo in a loop.
-        const failedIn = new Map();
-        const failures = { context: 0, result: 0, release: 0, report: 0 };
+        const owners = new Map(); // subscriber -> its owner, in the order they came
+        const scopes = new Map(); // name of a feature -> its owner
+        const failures = { context: 0, result: 0, release: 0, callback: 0, report: 0 };
         let releaseQueue = null; // subscribers of the release that is running
 
         const isActive = () => running && !suspended;
@@ -41,16 +50,42 @@
             }
         }
 
+        // After a failure it is left out until the next generation, so that a broken
+        // feature cannot apply and undo in a loop.
+        const isOut = (owner) => owner.isRetired || owner.failedIn === generation;
+
+        // One video counts once, however often it fails there or is returned to. Only
+        // what has thrown gets here: not applicable, not there yet or not measured is
+        // an answer, not a failure.
+        function countFailure(owner) {
+            const videoId = context?.page.videoId;
+            if (!owner.name || !videoId || owner.isRetired) return;
+            owner.failedVideos.add(videoId);
+            if (owner.failedVideos.size < MAX_FAILED_VIDEOS) return;
+            owner.isRetired = true;
+            report(() => window.console?.error(`YouTubeNarrowView: FEATURE_RETIRED:${owner.name}`));
+        }
+
         // Fixed codes only: a raw error may contain page data.
+        function fail(owner, name, error) {
+            failures[name] += 1;
+            const feature = owner.name ? { feature: owner.name } : {};
+            report(() => probe?.('subscriber-failure', { code: 'SUBSCRIBER_FAILED', notification: name, ...feature }));
+            report(() => window.console?.error(`YouTubeNarrowView: SUBSCRIBER_FAILED:${[name, ...Object.values(feature)].join(':')}`));
+            // A page that cannot be read now can be at the next change.
+            if (owner.isReadingError(error)) return;
+            owner.failedIn = generation;
+            countFailure(owner);
+        }
+
         function deliver(subscriber, name, detail) {
+            // One that was removed meanwhile is still told of the release that runs.
+            const owner = owners.get(subscriber) ?? createOwner();
             try {
                 subscriber[name]?.(detail);
                 return true;
-            } catch {
-                failures[name] += 1;
-                failedIn.set(subscriber, generation);
-                report(() => probe?.('subscriber-failure', { code: 'SUBSCRIBER_FAILED', notification: name }));
-                report(() => window.console?.error(`YouTubeNarrowView: SUBSCRIBER_FAILED:${name}`));
+            } catch (error) {
+                fail(owner, name, error);
                 return false;
             }
         }
@@ -68,14 +103,33 @@
             releaseQueue = null;
         }
 
+        // Takes back all of one owner, also when its own release is what fails.
+        function withdraw(owner) {
+            if (owner.isRetired) owner.isWithdrawn = true;
+            release([...owner.members]);
+            report(() => owner.undo?.());
+        }
+
+        // Retired by a failure that was told from inside its own work, or by the
+        // controller: at the end of the next notification at the latest.
+        function withdrawRetired() {
+            for (const owner of scopes.values()) {
+                if (owner.isRetired && !owner.isWithdrawn) withdraw(owner);
+            }
+        }
+
+        const releaseAll = () => release([...owners.keys()].filter((subscriber) => !owners.get(subscriber).isWithdrawn));
+
         function notify(name, detail) {
             const startedIn = generation;
-            for (const subscriber of [...subscribers]) {
+            for (const subscriber of [...owners.keys()]) {
                 // A subscriber may have ended this target or removed another one.
                 if (!isActive() || generation !== startedIn) return;
-                if (!subscribers.has(subscriber) || failedIn.get(subscriber) === generation) continue;
-                if (!deliver(subscriber, name, detail)) release([subscriber]);
+                const owner = owners.get(subscriber);
+                if (!owner || isOut(owner)) continue;
+                if (!deliver(subscriber, name, detail)) withdraw(owner);
             }
+            withdrawRetired();
         }
 
         // --- generation tokens for asynchronous work ---
@@ -113,7 +167,7 @@
             resizeObserver = null;
             resizeTargets.clear();
             latest = null;
-            release([...subscribers]);
+            releaseAll();
         }
 
         function syncMutationObservers() {
@@ -222,7 +276,7 @@
                 report(() => probe?.('failure', error));
                 // Without a valid measurement nothing may stay applied.
                 latest = null;
-                release([...subscribers]);
+                releaseAll();
                 throw error;
             }
         }
@@ -298,13 +352,69 @@
         // context(status): page / viewport evaluated. result(latest): new measurement.
         // release(): the target is gone; undo everything that depends on it.
         // One that throws gets its own release() and is left out until the next target.
-        function subscribe(subscriber) {
-            subscribers.add(subscriber);
+        function subscribeFor(owner, subscriber) {
+            owners.set(subscriber, owner);
+            owner.members.add(subscriber);
             return () => {
-                failedIn.delete(subscriber);
-                return subscribers.delete(subscriber);
+                owner.members.delete(subscriber);
+                return owners.delete(subscriber);
             };
         }
+
+        const subscribe = (subscriber) => subscribeFor(createOwner(), subscriber);
+
+        // Returns a function that takes the listener away.
+        function attach(target, type, listener, options) {
+            target.addEventListener(type, listener, options);
+            return () => target.removeEventListener(type, listener, options);
+        }
+
+        // The lifecycle as one feature gets it. What throws in its notifications, timers
+        // and listeners ends in here: it is told as a code, the feature is released as a
+        // whole, and the others and the event go on. undo() takes back what it has written.
+        function createScope(name, { undo, isReadingError } = {}) {
+            const owner = createOwner(name, undo, isReadingError);
+            scopes.set(name, owner);
+            const protect = (callback) => (...args) => {
+                if (isOut(owner)) return undefined;
+                try {
+                    return callback(...args);
+                } catch (error) {
+                    fail(owner, 'callback', error);
+                    withdraw(owner);
+                    return undefined;
+                }
+            };
+            return {
+                getCurrent, findStaleField, getStatus, requestMeasure, report,
+                guard: (callback) => guard(protect(callback)),
+                subscribe: (subscriber) => subscribeFor(owner, subscriber),
+                listen(target, type, listener, options) {
+                    const detach = attach(target, type, protect(listener), options);
+                    const remove = () => {
+                        owner.removers.delete(remove);
+                        detach();
+                    };
+                    owner.removers.add(remove);
+                    return remove;
+                },
+                // For a failure that was dealt with, but is one, as a write that threw.
+                noteFailure: () => countFailure(owner),
+                // It could not be connected: nothing of the attempt stays.
+                abandon() {
+                    owner.isConnected = false;
+                    [...owner.removers].reverse().forEach((remove) => remove());
+                    owner.members.forEach((subscriber) => owners.delete(subscriber));
+                    owner.members.clear();
+                    report(() => window.console?.error(`YouTubeNarrowView: FEATURE_NOT_CONNECTED:${name}`));
+                }
+            };
+        }
+
+        const describeScopes = () => Object.freeze(Object.fromEntries([...scopes].map(([name, owner]) => [name, Object.freeze({
+            state: !owner.isConnected ? 'NOT_CONNECTED' : owner.isRetired ? 'RETIRED' : isOut(owner) ? 'FAILED_HERE' : 'CONNECTED',
+            failedVideos: owner.failedVideos.size
+        })])));
 
         const getStatus = () => Object.freeze({
             running,
@@ -312,6 +422,7 @@
             ...describeContext(),
             pageInSync: isPageInSync(),
             failures: Object.freeze({ ...failures }),
+            features: describeScopes(),
             framePending: pendingFrame !== null,
             staleField: latest ? findStaleField(latest.snapshot) : null,
             navigationSource: window.navigation ? 'navigation-api' : 'popstate-only'
@@ -381,10 +492,13 @@
             return true;
         }
 
-        return { start, destroy, guard, getCurrent, findStaleField, getStatus, subscribe, requestMeasure };
+        return {
+            start, destroy, guard, getCurrent, findStaleField, getStatus, subscribe, requestMeasure,
+            listen: attach, createScope
+        };
     }
 
-    const api = { createLifecycle };
+    const api = { MAX_FAILED_VIDEOS, createLifecycle };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewLifecycle = api;
 })(typeof window !== 'undefined' ? window : globalThis);
