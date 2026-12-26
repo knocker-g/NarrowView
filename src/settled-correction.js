@@ -3,7 +3,8 @@
 //
 // A correction starts only from a settled measurement: one taken SETTLE_MS after
 // the last observed change. There is one timer at most, and a change allows one
-// settled measurement, so nothing repeats while the page stays as it is.
+// settled measurement, so nothing repeats while the page stays as it is. Only after
+// another video within its scope a policy can ask for a few more (QUIET_CHECKS_MS).
 (function (global) {
     const SETTLE_MS = 300;
     // Corrections that did not last until their own check. Then it gives up
@@ -32,6 +33,12 @@
     //   isExact(snapshot)             optional, with SETTINGS: false when a setting fits
     //                                 only within the tolerance; one that fits without
     //                                 it is preferred
+    //   QUIET_CHECKS_MS, canChangeQuietly(block)
+    //                                 optional: another video has come while the feature
+    //                                 was in its scope, and a settled page is blocked by
+    //                                 what no event tells the end of. Then it is measured
+    //                                 again after these times, each used once per video.
+    //                                 A change that is observed starts the wait anew.
     //   describeFailure, describeCause, findImprovement
     //                                 optional: where it failed, it is tried again
     //                                 when the page has improved in what was the cause
@@ -67,6 +74,8 @@
         let isRechecking = false; // its result has not been told yet
         let ignored = null; // told already
         let isUndone = false; // withdrawn, and not yet measured without it
+        let target = { key: null, isInScope: false };
+        let quietChecks = []; // the times that are left for this target
         let reportFailures = 0;
         let last = { state: 'INACTIVE', reason: 'not-started' };
 
@@ -101,7 +110,7 @@
             timer = null;
         }
 
-        function arm({ identity }) {
+        function arm({ identity }, delay = SETTLE_MS, name = 'settle-check') {
             disarm();
             // guard() drops the callback once the target or generation is gone.
             timer = window.setTimeout(lifecycle.guard(() => {
@@ -109,9 +118,25 @@
                 const live = adapter.readIdentity();
                 // The replacement is reported by an observer and measured then.
                 if (live.rootKey !== identity.rootKey || live.frameKey !== identity.frameKey) return;
+                if (name === 'quiet-check') quietChecks = quietChecks.slice(1);
                 beforeSettle?.();
-                isSettled = lifecycle.requestMeasure('settle-check');
-            }), SETTLE_MS);
+                isSettled = lifecycle.requestMeasure(name);
+            }), delay);
+        }
+
+        // Without this, a page that finishes its move without a word stays uncorrected
+        // until something else happens. It only measures; the rules stay the same.
+        function checkQuietly(snapshot, block) {
+            if (!quietChecks.length || timer !== null || !block || !policy.canChangeQuietly(block)) return;
+            arm(snapshot, quietChecks[0], 'quiet-check');
+        }
+
+        function followTarget({ targetKey }, isInScope) {
+            if (targetKey !== target.key) {
+                const hasStayed = target.key !== null && targetKey !== null && target.isInScope && isInScope;
+                quietChecks = hasStayed ? policy.QUIET_CHECKS_MS ?? [] : [];
+            } else if (!isInScope) quietChecks = [];
+            target = { key: targetKey, isInScope };
         }
 
         function endTrial(reason, isFailure = !trial.confirmed) {
@@ -532,6 +557,7 @@
             situation = next;
             detail = more;
             react(snapshot, settled, block, startBlock);
+            if (settled) checkQuietly(snapshot, block ?? startBlock);
             // From here on it is compared, beginning with this measurement.
             if (detail === null && trial?.confirmed) detail = policy.describeDetail?.(snapshot) ?? null;
         }
@@ -583,6 +609,7 @@
             // Leaving the scope does not wait for the next measurement.
             context(status) {
                 const reason = findOutOfScope(status);
+                followTarget(status, !reason);
                 if (reason) stop(reason);
             },
             result: onResult,

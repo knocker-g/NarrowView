@@ -16,6 +16,15 @@
     const MIN_SHARE = 0.2;
     // Smaller differences than this do not rewrite an applied value.
     const REWRITE_PX = 0.5;
+    // After another video has come in fullscreen: how long to wait for what no event
+    // tells, counted from the last measurement. Not confirmed on a device yet.
+    const QUIET_CHECKS_MS = Object.freeze([600, 900]);
+    // These depend on where a box is or what is on top, which can change alone. A size,
+    // a closed or replaced chat and the data of the picture are told by the page.
+    const QUIET_BLOCKS = Object.freeze([
+        'chat:OFFSCREEN', 'player-outside-viewport', 'chat-not-beside-player', 'chat-outside-viewport',
+        'candidate-not-visible', 'no-overlap', 'topmost-unknown', 'topmost:PLAYER', 'topmost:OTHER'
+    ]);
     const CLOSED_CHAT = ['ABSENT', 'NOT_DISPLAYED', 'HIDDEN', 'COLLAPSED', 'OFFSCREEN'];
 
     const right = ({ left, width }) => left + width;
@@ -75,6 +84,8 @@
         return block === 'candidate-not-visible' || CLOSED_CHAT.includes(classifyChatState(snapshot));
     }
 
+    const canChangeQuietly = (block) => QUIET_BLOCKS.includes(block);
+
     // Offsets in the video's own containing block, whose origin is the measured
     // position minus the used offset. This holds before and after correcting.
     function plan(snapshot, applied = null) {
@@ -110,7 +121,10 @@
         ]);
     }
 
-    const api = { FEATURE, findBlock, findStartBlock, isOrdinaryPause, plan, isEffective, describeSituation };
+    const api = {
+        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isOrdinaryPause, canChangeQuietly, plan, isEffective,
+        describeSituation
+    };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewFullscreenVideoPolicy = api;
 })(typeof window !== 'undefined' ? window : globalThis);

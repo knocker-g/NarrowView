@@ -1,5 +1,8 @@
 // Run with node test/fixtures/probe-fullscreen-playlist.js.
 // Diagnostic experiment. A missed recovery is reported, never required to persist.
+// automatic: corrected without help. afterProbe: after one more measurement from outside.
+// -late: the page is ready only after the last check. interrupted-twice and
+// style-rewritten end in a stop that another measurement does not lift.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -32,7 +35,35 @@ function updateId(page, id) {
     }
 }
 
-function run(mode) {
+function step(p) {
+    p.settle();
+    p.browser.runTimers();
+    p.settle();
+}
+
+function runStopped(mode) {
+    const p = start();
+    p.browser.navigate(url('B'));
+    updateId(p, 'B');
+    step(p);
+    if (mode === 'style-rewritten') p.video.attributes.style = 'width: 732px;';
+    for (let count = 0; mode === 'interrupted-twice' && count < 2; count += 1) {
+        p.place(p.player, [0, 36, 923.4, 411.4]);
+        p.settle();
+        p.openChat();
+        step(p);
+    }
+    p.window.emit('resize');
+    p.wait();
+    const automatic = p.isApplied();
+    p.window.YouTubeNarrowViewRuntime.requestMeasure('probe');
+    p.wait();
+    return { mode, gate: 'policy-agreed', owner: 'CHAT', automatic, afterProbe: p.isApplied() };
+}
+
+function run(name) {
+    const isLate = name.endsWith('-late');
+    const mode = name.replace(/-late$/, '');
     const p = start();
     const runtime = p.window.YouTubeNarrowViewRuntime;
     p.browser.navigate(url('B'));
@@ -43,7 +74,8 @@ function run(mode) {
     if (mode === 'position-only' || mode === 'transition-end') p.place(p.chat, [626, 60, 402, 596]);
     if (mode === 'width') p.place(p.player, [0, 36, 923, 411]);
     if (mode === 'chat-reopens' || mode === 'chat-closed') p.closeChat();
-    p.wait();
+    if (isLate || mode === 'chat-closed') p.wait();
+    else step(p);
     const first = runtime.getCurrent();
     const gate = first.eligibility.fullscreenVideo.reason;
     const owner = first.snapshot.stage.topmost.owner;
@@ -72,8 +104,9 @@ function run(mode) {
     p.wait();
     assert.equal(p.isApplied(), false);
     runtime.destroy();
-    return { mode, gate, owner, automatic, afterProbe };
+    return { mode: name, gate, owner, automatic, afterProbe };
 }
 
 console.table(['sync', 'late-id', 'width', 'chat-reopens', 'transition-end', 'position-only',
-    'transient-cover', 'wrong-id', 'persistent-cover', 'chat-closed'].map(run));
+    'position-only-late', 'transient-cover', 'transient-cover-late', 'wrong-id', 'persistent-cover', 'chat-closed'].map(run)
+    .concat(['interrupted-twice', 'style-rewritten'].map(runStopped)));
