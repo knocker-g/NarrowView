@@ -11,7 +11,10 @@
         computeVideoContent, computeOverlap, computeOutside, computeFitCandidate
     } = isNode ? require('./video-content.js') : global.YouTubeNarrowViewVideoContent;
     const { classifyChatState } = isNode ? require('./chat-state.js') : global.YouTubeNarrowViewChatState;
-    const { createInputLog, createPlaylistLog, createOverflowLog, createChatOpenLog, createBrandingLog } = isNode
+    const {
+        createInputLog, createPlaylistLog, createOverflowLog, createChatOpenLog, createBrandingLog, createTransitionLog,
+        describeTransitionView
+    } = isNode
         ? require('./diagnostic-recorders.js') : global.YouTubeNarrowViewDiagnosticRecorders;
     const { exportCompact } = isNode
         ? require('./compact-export.js') : global.YouTubeNarrowViewCompactExport;
@@ -33,7 +36,7 @@
         'visual-viewport-resize', 'visual-viewport-scroll', 'pagehide', 'pageshow',
         'mutation', 'element-resize',
         'fullscreenchange', 'layout-transition', 'video-metadata', 'video-resize',
-        'manual-refresh', 'delayed-sample', 'document-scroll', 'settle-check', 'focus-change'
+        'manual-refresh', 'delayed-sample', 'document-scroll', 'settle-check', 'quiet-check', 'focus-change'
     ]);
     const NAVIGATION_EVENTS = Object.freeze(['currententrychange', 'popstate']);
     const ERROR_TYPES = Object.freeze([
@@ -586,6 +589,7 @@
         const input = createInputLog();
         const playlist = createPlaylistLog();
         const overflow = createOverflowLog();
+        const transitions = createTransitionLog();
         let nextSource = 'EVENT';
         let latest = null; // { description, source, t }
         let readSampling = () => null;
@@ -647,6 +651,7 @@
             listener({ name, available }) { listeners[name] = available; },
             event(name) {
                 events[name] += 1;
+                transitions.event(name);
                 if (name === 'fullscreenchange') keyLog.fullscreenEvent();
             },
             'stale-callback'() { staleCallbacks += 1; },
@@ -664,7 +669,10 @@
                 mutation.applied = applied;
                 mutation.outcomes[state] = (mutation.outcomes[state] ?? 0) + 1;
             },
-            'fullscreen-video': (detail) => logCorrection('fullscreen', detail),
+            'fullscreen-video'(detail) {
+                logCorrection('fullscreen', detail);
+                transitions.decided(since(createdAt), detail.state, reasonCode(detail.reason));
+            },
             'watch-column': (detail) => logCorrection('column', detail),
             'chat-fit': (detail) => logCorrection('chat', detail),
             'watch-details'({ feature, state, reason }) {
@@ -681,6 +689,7 @@
                     navigations += 1;
                     if (!NAVIGATION_EVENTS.includes(cause)) missedNavigations += 1;
                 }
+                transitions.context(since(createdAt, at), { navigated, fullscreen: status.fullscreen });
                 current = { at, measuredAt: null, readyAt: null };
                 lastFrame = null;
                 latest = null;
@@ -825,6 +834,7 @@
                     sampling: readSampling(),
                     input: input.describe(),
                     playlist: playlist.describe(),
+                    transitions: transitions.describe(),
                     overflow: overflow.describe(),
                     widthPath,
                     columnStages: columnStages && { ...columnStages },
@@ -1039,6 +1049,12 @@
                 };
                 if (pages[slot].visual) pages[slot].visual[1] = roundRatio(frame.visual[1]);
             },
+            // gate and start: reasons of the policy, or null.
+            recordTransition: (snapshot, { binding, gate, start }) => transitions.measured(since(createdAt),
+                describeTransitionView(snapshot, { binding, gate: gate && reasonCode(gate), start })),
+            recordMedia: (name) => transitions.media(since(createdAt), name),
+            recordLive: (snapshot, { binding, gate, start }, detail) => transitions.compare(since(createdAt),
+                describeTransitionView(snapshot, { binding, gate: gate && reasonCode(gate), start }), detail),
             startInput: () => input.start(since(createdAt)),
             stopInput: () => input.stop(since(createdAt)),
             isInputRecording: input.isRecording,

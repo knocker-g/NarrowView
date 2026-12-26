@@ -605,11 +605,20 @@
             };
         }
 
+        // Whether what this extension has written to the video is still there.
+        function describeFitMarks() {
+            const video = find(locateRoot().element, 'video');
+            if (!video) return 'NO_VIDEO';
+            const hasMarker = video.getAttribute('data-ynv-fullscreen-fit') !== null;
+            const hasValues = (video.getAttribute('style') ?? '').includes('--ynv-fit-width');
+            return hasMarker && hasValues ? 'COMPLETE' : hasMarker ? 'MARKER_ONLY' : hasValues ? 'VALUES_ONLY' : 'NONE';
+        }
+
         return {
             describeControlBox, readTrace,
             reads: {
                 readBoxes, readWidthPath, readColumnPath, readFixedBoxes, readClippedRows, describeControls,
-                readChatSpacing, readPageFrame, isChatIframe, describeParts, describeBranding
+                readChatSpacing, readPageFrame, isChatIframe, describeParts, describeBranding, describeFitMarks
             }
         };
     }

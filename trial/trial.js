@@ -4,12 +4,15 @@
     const { ADAPTER_OPTIONS, POLICIES, connectCorrections } = window.YouTubeNarrowViewCorrections;
     const column = window.YouTubeNarrowViewWatchColumnPolicy;
     const chat = window.YouTubeNarrowViewChatFitPolicy;
+    const video = window.YouTubeNarrowViewFullscreenVideoPolicy;
+    const MEDIA_EVENTS = Object.freeze(['emptied', 'loadeddata', 'playing']);
     let chatFit = null;
     let readDetails = null;
     let readBeforePanel = null;
     let pageCompare = null;
     window.YouTubeNarrowViewTrial = {
-        adapterOptions: ADAPTER_OPTIONS,
+        // Observes as much as the product: more would repair what is looked for.
+        adapterOptions: { ...ADAPTER_OPTIONS, watchesMore: false },
         policies: POLICIES,
         // The chat follows the keyboard, also when the page is scrolled meanwhile.
         needsScroll: () => Boolean(chatFit?.isFollowing()),
@@ -23,6 +26,43 @@
                 page.document.addEventListener(type, () => { latest[type] = page.performance.now(); }, { capture: true, passive: true });
             }
             const since = (type, now) => (latest[type] === null ? null : now - latest[type]);
+            // Before the corrections, so that their decisions come after what they saw.
+            let measured = null;
+            const findStart = (snapshot) => (snapshot.fullscreen.state === 'DOCUMENT' ? video.findStartBlock(snapshot) : null);
+            lifecycle.subscribe({
+                result({ snapshot, eligibility }) {
+                    measured = snapshot;
+                    const { state, reason } = eligibility[video.FEATURE];
+                    const gate = state === 'ELIGIBLE' ? null : reason;
+                    diagnostics.recordTransition(snapshot, { binding: snapshot.targetBinding, gate, start: gate ? null : findStart(snapshot) });
+                },
+                release() { measured = null; }
+            });
+            for (const type of MEDIA_EVENTS) {
+                page.document.addEventListener(type, ({ target }) => {
+                    if (adapter.affectsGeometry(target)) diagnostics.recordMedia(type);
+                }, { capture: true, passive: true });
+            }
+            // Asks the rules about the page as it is, and leaves the runtime alone.
+            const compareLive = () => {
+                if (!measured) return;
+                const { domVideoId, ...readings } = adapter.read();
+                const now = { ...measured, ...readings };
+                const binding = domVideoId.status !== 'MEASURED' ? 'UNKNOWN' : domVideoId.value === measured.target.videoId ? 'MATCH' : 'MISMATCH';
+                let gate = null;
+                let start = null;
+                try {
+                    gate = binding === 'MATCH' ? video.findBlock(now) : `target-binding:${binding}`;
+                    start = gate ? null : findStart(now);
+                } catch {
+                    gate = 'unreadable'; // something the rules need is gone; shown as such
+                }
+                const { pageInSync, framePending } = lifecycle.getStatus();
+                const { state, reason, failedTrials, pending } = videoFit.getStatus();
+                diagnostics.recordLive(now, { binding, gate, start }, {
+                    pageInSync, framePending, correction: `${state}:${reason}`, failedTrials, timer: pending, marks: adapter.describeFitMarks()
+                });
+            };
             let uncorrected = null; // the page before the column was changed
             const corrections = connectCorrections({
                 window: page, lifecycle, adapter,
@@ -75,7 +115,10 @@
             diagnostics.setEntryWait(entryWait.getStatus);
             const readBranding = (when) => diagnostics.recordBranding(when, adapter.describeBranding());
             // The panel would cover what a finger can reach on the picture.
-            readBeforePanel = () => readBranding('BEFORE_PANEL');
+            readBeforePanel = () => {
+                compareLive();
+                readBranding('BEFORE_PANEL');
+            };
             readDetails = () => {
                 diagnostics.recordDetailsView(adapter.describeParts());
                 // Taken again only when the page has changed since.

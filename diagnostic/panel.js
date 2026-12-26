@@ -385,6 +385,7 @@
             action('更新', remeasure),
             recordButton,
             action('全画面コピー', copyAs(() => compactText('fullscreen'))),
+            action('動画遷移コピー', copyAs(() => compactText('transition'))),
             action('入力・キーボードコピー', copyAs(() => compactText('input'))),
             action('Playlistコピー', copyAs(() => compactText('playlist'))),
             action('横幅コピー', copyAs(() => {

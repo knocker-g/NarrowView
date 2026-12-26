@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Narrow View Trial P4-3",
-  "version": "0.1.0.27",
-  "version_name": "0.1.0 P4-3",
-  "description": "Local trial build. Keeps video and chat visible together, and tidies up the details. Not for distribution.",
+  "name": "Narrow View Trial P5-1",
+  "version": "0.1.0.28",
+  "version_name": "0.1.0 P5-1",
+  "description": "Local trial build. Corrects like the product and records what happens when the next video starts in fullscreen. Not for distribution.",
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],

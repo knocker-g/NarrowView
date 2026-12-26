@@ -98,9 +98,11 @@
     // readsColumn adds the watch column, for a feature that changes it, and
     // readsChat what is between the player and the chat, and readsDetails the parts
     // of the details and of the closed chat.
+    // watchesMore observes what only a report is about, which causes measurements that
+    // the product does not have. Without it a report shows what the product would do.
     function createAdapter({
         window, document, diagnose = null, trace = false, isOwnOverlay = () => false, readsColumn = false, readsChat = false,
-        readsDetails = false
+        readsDetails = false, watchesMore = trace
     }) {
         const relevantSelector = readsColumn ? `${RELEVANT_SELECTOR}, ${COLUMN.selector}` : RELEVANT_SELECTOR;
         let diagnosis = null; // what diagnose() has made
@@ -1284,8 +1286,8 @@
                 // interest for diagnosis only.
                 ...roots.flatMap((root) => {
                     const toggled = [
-                        ...(trace || readsChat || readFullscreenKind() !== 'NONE' ? SELECTORS.nativeChat : []),
-                        ...(trace ? SELECTORS.playlist : [])
+                        ...(watchesMore || readsChat || readFullscreenKind() !== 'NONE' ? SELECTORS.nativeChat : []),
+                        ...(watchesMore ? SELECTORS.playlist : [])
                     ];
                     return toggled.length ? [...root.querySelectorAll(toggled.join(', '))].map((target) => ({
                         target,
@@ -1301,7 +1303,7 @@
                 root,
                 ...(readsColumn ? [locateColumn(root).element, ...findControlBoxes(root)].filter(Boolean) : []),
                 ...(readsDetails ? PART_NAMES.map((name) => locatePart(root, name).element).filter(Boolean) : []),
-                ...[...ELEMENTS, ...(trace ? ['chatIframe'] : [])]
+                ...[...ELEMENTS, ...(watchesMore ? ['chatIframe'] : [])]
                     .flatMap((name) => [...root.querySelectorAll(SELECTORS[name].join(', '))])
                 // No event tells that content has made the page wider. A phone then
                 // lays out what is fixed as wide as the page.
