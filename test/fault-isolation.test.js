@@ -537,6 +537,20 @@ test('a policy that throws is a failure of its feature: told, taken back, and af
     }
 });
 
+test('the same for what decides whether the page can be judged at all', () => {
+    const places = { watchColumn: "watchColumn: ({ clientViewport, scroll, elements, overflow, column }) =>", chatFit: 'chatFit: ({ clientViewport, visualViewport, scroll, elements, chatStack, stage }) => {' };
+    for (const [kind, place] of Object.entries(places)) {
+        const code = "window.faults('evaluate') ? (() => { throw new Error('SECRET'); })() :";
+        const session = open(kind, {
+            edit: { 'src/feature-capability.js': insertAfter(place, place.endsWith('{') ? `${code} 0;` : code) }, faults: (name) => name === 'evaluate'
+        });
+        ['B', 'C'].forEach(session.visit);
+        assert.equal(session.runtime.getCurrent().capabilities[kind].reason, 'evaluation-error');
+        assert.deepEqual([session.isUntouched(), session.states()[kind], others(session, kind)], [true, 'RETIRED', []]);
+        assert.doesNotMatch(session.told.join(), /SECRET/);
+    }
+});
+
 // The other half of it: whatever cannot be read, the rules have an answer.
 test('no reading that failed makes a judgement throw, whichever it is', () => {
     const FAILED = [{ status: 'ERROR', errorType: 'TypeError' }, { status: 'INVALID' }, { status: 'MISSING' }, { status: 'UNAVAILABLE' }];

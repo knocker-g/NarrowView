@@ -36,8 +36,13 @@
     let readWidth = null;
     let readDetails = null;
     let readBeforePanel = null;
+    let toggleCorrections = null; // in a trial build only, as is the next one
+    let exportControls = null;
+    let isCorrectionOff = false;
     let awaitingMeasure = false;
     let recordButton = null;
+    let compareButton = null;
+    let controlsButton = null;
     let boot = 'NOT_STARTED';
     let zoom = 1;
     let button = null;
@@ -211,7 +216,10 @@
     function showRecording() {
         const isRecording = Boolean(collector?.isInputRecording());
         recordButton.textContent = isRecording ? '入力診断 終了' : '入力診断 開始';
-        button.textContent = isRecording ? '記録中' : '診断';
+        button.textContent = isRecording ? '記録中' : isCorrectionOff ? '補正OFF' : '診断';
+        compareButton.textContent = isCorrectionOff ? '補正をONに戻す' : '補正をOFFにして比べる';
+        compareButton.hidden = !toggleCorrections;
+        controlsButton.hidden = !exportControls;
     }
 
     function render() {
@@ -322,6 +330,13 @@
         setOpen(false);
     }
 
+    // Closes the panel, as the picture and its controls are what is compared.
+    function compare() {
+        isCorrectionOff = toggleCorrections();
+        setOpen(false);
+        showRecording();
+    }
+
     const copyAs = (createText) => async () => {
         let text;
         try {
@@ -376,8 +391,12 @@
         panel = element('div', 'panel');
         const bar = element('div', 'bar');
         recordButton = action('入力診断 開始', toggleRecording);
+        compareButton = action('', compare);
+        controlsButton = action('P6-1コピー', copyAs(() => exportControls({ build: BUILD, boot })));
         bar.append(
             action('閉じる', () => setOpen(false)),
+            controlsButton,
+            compareButton,
             action('要約コピー', copyAs(() => {
                 readDetails?.();
                 return compactText('summary');
@@ -406,6 +425,7 @@
         panel.append(bar, body);
         panel.hidden = true;
         shadow.append(button, panel);
+        showRecording();
 
         // Do not let taps inside the panel reach YouTube's document handlers.
         for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup',
@@ -428,6 +448,9 @@
             readWidth = controls.readWidth;
             readDetails = controls.readDetails;
             readBeforePanel = controls.readBeforePanel;
+            toggleCorrections = controls.toggleCorrections ?? null;
+            exportControls = controls.exportControls ?? null;
+            showRecording();
         },
         setBoot(state) { boot = state; },
         // Called for new measurements. A closed panel only updates its label.

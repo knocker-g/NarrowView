@@ -35,9 +35,9 @@ test('the trial has no more access than the product, and corrects with exactly i
 });
 
 test('the trial ZIP is reproducible, rooted at its manifest and complete', () => {
-    const { buildId, files, zip } = build('P6-0');
-    assert.ok(zip.equals(build('P6-0').zip));
-    assert.match(buildId, /^P6-0-[0-9a-f]{10}$/);
+    const { buildId, files, zip } = build('P6-1');
+    assert.ok(zip.equals(build('P6-1').zip));
+    assert.match(buildId, /^P6-1-[0-9a-f]{10}$/);
     assert.equal(files[0][0], 'manifest.json');
     assert.equal(files[0][1].toString('utf8'), read('trial/manifest.json'));
     const expected = trial.content_scripts.flatMap(({ css = [], js }) => [...css, ...js]);
@@ -173,7 +173,7 @@ test('the transition copy tells what was missed, without repairing it by looking
     page.controls.readBeforePanel();
     assert.deepEqual([page.isApplied(), page.browser.frames.size, page.browser.timers.size], [false, 0, 0]);
     assert.deepEqual(page.lifecycle.getStatus(), measured);
-    const text = page.diagnostics.exportCompact('transition', { build: 'P6-0-0123456789' });
+    const text = page.diagnostics.exportCompact('transition', { build: 'P6-1-0123456789' });
     assert.ok(text.length <= LIMIT);
     assert.doesNotMatch(text, /AAAAAAAAAAA|BBBBBBBBBBB|PLsecret|youtube\.com/);
     const { status, navigations, live, rows } = JSON.parse(text);

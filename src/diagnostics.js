@@ -566,7 +566,7 @@
                 markNext() {},
                 setSampling() {},
                 setEntryWait() {},
-                exportCompact: (kind, envelope) => exportCompact(report(), kind, envelope),
+                exportCompact: (kind, envelope, limit) => exportCompact(report(), kind, envelope, limit),
                 exportReport: report,
                 exportText: () => JSON.stringify(report())
             };
@@ -1058,7 +1058,7 @@
             startInput: () => input.start(since(createdAt)),
             stopInput: () => input.stop(since(createdAt)),
             isInputRecording: input.isRecording,
-            exportCompact: (kind, envelope) => exportCompact(exportReport(), kind, envelope),
+            exportCompact: (kind, envelope, limit) => exportCompact(exportReport(), kind, envelope, limit),
             exportReport,
             exportText: () => JSON.stringify(exportReport())
         };

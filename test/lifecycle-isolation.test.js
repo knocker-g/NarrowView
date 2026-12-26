@@ -342,3 +342,23 @@ test('a failure that a feature tells itself ends in one release after its work, 
     assert.equal(context.logged.filter((line) => line.includes('FEATURE_RETIRED:some')).length, 1);
     assert.equal(other.calls.result, 5);
 });
+
+test('a rule that throws ends what its feature has under way, before the others hear of the result', () => {
+    let isBroken = false;
+    const steps = [];
+    const context = session({ policies: { playerLayout: () => { if (isBroken) throw new Error(SECRET); return null; } } });
+    const scope = context.lifecycle.createScope('playerLayout', { undo: () => steps.push('undo') });
+    scope.subscribe({ result: () => steps.push('result'), release: () => steps.push('release') });
+    context.lifecycle.subscribe({ result: () => steps.push('other') });
+    context.lifecycle.start();
+    context.browser.runFrame();
+    steps.length = 0;
+    isBroken = true;
+    context.step();
+    assert.deepEqual(steps, ['release', 'undo', 'other']);
+    isBroken = false;
+    context.step();
+    assert.deepEqual(steps.slice(3), ['other'], 'not again on this video');
+    showVideo(context, VIDEOS[0]);
+    assert.ok(steps.includes('result'));
+});
