@@ -55,9 +55,9 @@
 
     // --- sanitized description of one lifecycle result ---
 
-    // Evaluator failures carry a raw message after the code.
+    // Faults are fixed codes. Cut all the same, should a message ever follow one.
     const reasonCode = (reason) =>
-        reason.replace(/evaluation-error:[\s\S]*$/, 'evaluation-error');
+        reason.replace(/((?:evaluation|policy)-error):[\s\S]*$/, '$1');
 
     const describeDecisions = (decisions) =>
         mapValues(decisions, ({ state, reason }) => ({ state, reason: reasonCode(reason) }));

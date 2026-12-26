@@ -34,6 +34,10 @@
         landscapeCards: [...IN_COLUMN, 'description', 'chatEntry', 'entryToggle']
     });
 
+    // A judgement that threw, as a fixed code: the raw error may contain page data. It is
+    // a fault of the program, as what could not be read has a status that is judged.
+    const FAULTS = Object.freeze({ evaluation: 'evaluation-error', policy: 'policy-error' });
+
     const result = (state, reason) => ({ state, reason });
     const supported = () => result(CAPABILITY.SUPPORTED, 'geometry-available');
 
@@ -128,9 +132,9 @@
             }
             const blind = snapshot.unwatched?.find((part) => WATCHED[name]?.includes(part));
             return blind ? result(CAPABILITY.UNKNOWN, `unwatched:${blind}`) : evaluate(snapshot);
-        } catch (error) {
+        } catch {
             // One broken evaluator must not take the other features down.
-            return result(CAPABILITY.UNKNOWN, `evaluation-error:${error?.message ?? error}`);
+            return result(CAPABILITY.UNKNOWN, FAULTS.evaluation);
         }
     }
 
@@ -153,8 +157,7 @@
             const reason = policy(snapshot);
             return reason ? result(ELIGIBILITY.BLOCKED, reason) : result(ELIGIBILITY.ELIGIBLE, 'policy-agreed');
         } catch {
-            // Reported as a fixed code: the raw error may contain page data.
-            return result(ELIGIBILITY.BLOCKED, 'policy-error');
+            return result(ELIGIBILITY.BLOCKED, FAULTS.policy);
         }
     }
 
@@ -180,8 +183,13 @@
         })));
     }
 
+    // The features whose judgement is broken. Not applicable, not there and not measured
+    // are answers, and none of these.
+    const findFaults = ({ capabilities, eligibility }) => Object.keys(capabilities)
+        .filter((name) => [capabilities[name], eligibility[name]].some(({ reason }) => Object.values(FAULTS).includes(reason)));
+
     const api = {
-        CAPABILITY, ELIGIBILITY, FEATURES: Object.freeze(Object.keys(EVALUATORS)),
+        CAPABILITY, ELIGIBILITY, FEATURES: Object.freeze(Object.keys(EVALUATORS)), findFaults,
         evaluateCapabilities, resolveApplicability, evaluateEligibility
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

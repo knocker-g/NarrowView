@@ -115,7 +115,7 @@ test('a throwing evaluator does not affect the others', () => {
     Object.defineProperty(elements, 'nativeChat', { get() { throw new Error('broken'); } });
     const capabilities = evaluateCapabilities({ ...snapshot, elements });
     assert.deepEqual(Object.keys(capabilities), [...FEATURES]);
-    assert.match(capabilities.nativeChatGeometry.reason, /broken/);
+    assert.equal(capabilities.nativeChatGeometry.reason, 'evaluation-error', 'a fixed code, not the message');
     assert.equal(capabilities.nativeChatGeometry.state, 'UNKNOWN');
     assert.equal(capabilities.playerLayout.state, 'SUPPORTED');
 });

@@ -34,7 +34,7 @@
         const resizeTargets = new Set();
         const owners = new Map(); // subscriber -> its owner, in the order they came
         const scopes = new Map(); // name of a feature -> its owner
-        const failures = { context: 0, result: 0, release: 0, callback: 0, report: 0 };
+        const failures = { context: 0, result: 0, release: 0, callback: 0, policy: 0, report: 0 };
         let releaseQueue = null; // subscribers of the release that is running
 
         const isActive = () => running && !suspended;
@@ -130,6 +130,16 @@
                 if (!deliver(subscriber, name, detail)) withdraw(owner);
             }
             withdrawRetired();
+        }
+
+        // Judging is done for a feature, not by it, but it is code of its own all the same.
+        function failFaultyPolicies() {
+            for (const name of featureCapability.findFaults(latest)) {
+                const owner = scopes.get(name);
+                if (!owner?.isConnected || isOut(owner)) continue;
+                fail(owner, 'policy');
+                withdraw(owner);
+            }
         }
 
         // --- generation tokens for asynchronous work ---
@@ -266,6 +276,7 @@
                 })
             });
             probe?.('measured', latest);
+            failFaultyPolicies();
             notify('result', latest);
         }
 

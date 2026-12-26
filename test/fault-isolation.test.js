@@ -92,7 +92,7 @@ test('without a fault each page is corrected, and nothing is told', () => {
         assert.equal(session.isCorrected(), true, kind);
         assert.deepEqual([session.told, others(session)], [[], []], kind);
         assert.deepEqual(Object.keys(session.states()), FEATURES);
-        assert.deepEqual({ ...session.runtime.getStatus().failures }, { context: 0, result: 0, release: 0, callback: 0, report: 0 });
+        assert.deepEqual({ ...session.runtime.getStatus().failures }, { context: 0, result: 0, release: 0, callback: 0, policy: 0, report: 0 });
     }
 });
 
@@ -496,6 +496,73 @@ test('a page that cannot be read in the middle of the work is no failure either'
         assert.ok(session.runtime.getStatus().failures.callback > 0, 'it was met');
         assert.ok(FEATURES.every((name) => session.failedVideos(name) === 0), kind);
         assert.equal(session.runtime.getStatus().failures.result, 0);
+    }
+});
+
+// --- judging ---
+
+const POLICY_FILES = { watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js' };
+const breakPolicy = (name) => ({
+    [POLICY_FILES[name]]: insertAfter('function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
+});
+
+test('a policy that throws is a failure of its feature: told, taken back, and after three videos retired', () => {
+    for (const kind of Object.keys(PAGES)) {
+        for (const broken of Object.keys(PAGES)) {
+            let isBroken = false;
+            const session = open(kind, { edit: breakPolicy(broken), faults: (name) => name === 'policy' && isBroken });
+            assert.equal(session.isCorrected(), true);
+            isBroken = true;
+            session.change();
+            assert.equal(broken === kind ? session.isUntouched() : session.isCorrected(), true, `${broken} on ${kind}`);
+            // The rules are only asked where the feature could work.
+            if (broken !== kind) continue;
+            const reason = () => session.runtime.getCurrent().eligibility[kind].reason;
+            assert.deepEqual([reason(), session.states()[kind], session.failedVideos(kind)], ['policy-error', 'FAILED_HERE', 1]);
+            assert.deepEqual(session.told, [`YouTubeNarrowView: SUBSCRIBER_FAILED:policy:${kind}`]);
+            session.change();
+            assert.equal(session.runtime.getStatus().failures.policy, 1, 'told once for each video');
+            isBroken = false;
+            session.visit('B');
+            assert.equal(session.isCorrected(), true, 'a success does not take the count back');
+            isBroken = true;
+            ['C', 'D'].forEach(session.visit);
+            assert.deepEqual([session.states()[kind], session.failedVideos(kind), others(session, kind)], ['RETIRED', 3, []]);
+            assert.equal(session.told.at(-1), `YouTubeNarrowView: FEATURE_RETIRED:${kind}`);
+            isBroken = false;
+            session.visit('E');
+            assert.equal(session.isUntouched(), true);
+            assert.doesNotMatch(session.told.join(), /SECRET/);
+        }
+    }
+});
+
+// The other half of it: whatever cannot be read, the rules have an answer.
+test('no reading that failed makes a judgement throw, whichever it is', () => {
+    const FAILED = [{ status: 'ERROR', errorType: 'TypeError' }, { status: 'INVALID' }, { status: 'MISSING' }, { status: 'UNAVAILABLE' }];
+    const findReadings = (value, path = []) => (!value || typeof value !== 'object' ? [] : [
+        ...(typeof value.status === 'string' ? [path] : []),
+        ...Object.entries(value).flatMap(([name, child]) => findReadings(child, [...path, name]))
+    ]);
+    for (const kind of Object.keys(PAGES)) {
+        const session = open(kind);
+        const { window } = session.page;
+        const { snapshot, featureApplicability } = session.runtime.getCurrent();
+        const readings = findReadings(snapshot);
+        assert.ok(readings.length > 20, kind);
+        for (const path of readings) {
+            for (const failed of FAILED) {
+                const changed = structuredClone(snapshot);
+                const holder = path.slice(0, -1).reduce((value, name) => value[name], changed);
+                holder[path.at(-1)] = { ...failed };
+                const capabilities = window.YouTubeNarrowViewFeatureCapability.evaluateCapabilities(changed);
+                const eligibility = window.YouTubeNarrowViewFeatureCapability.evaluateEligibility({
+                    snapshot: changed, capabilities, featureApplicability, viewportReason: '', policies: window.YouTubeNarrowViewCorrections.POLICIES
+                });
+                assert.deepEqual([...window.YouTubeNarrowViewFeatureCapability.findFaults({ capabilities, eligibility })], [],
+                    `${kind}: ${path.join('.')} ${failed.status}`);
+            }
+        }
     }
 });
 

@@ -174,7 +174,7 @@ test('failures are reported by code and kind only', () => {
     assert.deepEqual(context.logged.slice(0, 2), [
         'YouTubeNarrowView: SUBSCRIBER_FAILED:release', 'YouTubeNarrowView: SUBSCRIBER_FAILED:result'
     ]);
-    assert.deepEqual(context.lifecycle.getStatus().failures, { context: 0, result: 1, release: 2, callback: 0, report: 0 });
+    assert.deepEqual(context.lifecycle.getStatus().failures, { context: 0, result: 1, release: 2, callback: 0, policy: 0, report: 0 });
     assert.doesNotMatch(JSON.stringify([probed, context.logged]), /SECRET|AAAAAAAAAAA/);
 });
 
