@@ -139,6 +139,11 @@
         background: radial-gradient(circle closest-side, rgba(0, 0, 0, .35) 97%, transparent) !important;
     }
 
+    /* Nothing would come. Only as long as the buttons above are shown without it. */
+    :root:not(:fullscreen) #movie_player[data-ynv-open-controls][data-ynv-expand-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-expand-right-bottom-section-button {
+        display: none !important;
+    }
+
     /* While the controls are hidden, a touch there is for the picture. */
     #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode.ytp-autohide:not(.ytp-autohide-active) .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-expand-right-bottom-section-button, .ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button) {
         pointer-events: none !important;

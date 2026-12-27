@@ -5,11 +5,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadProduct } = require('./fixtures/product-page.js');
-const { allowWrites } = require('./fixtures/fake-browser.js');
+const { allowWrites, FakeElement } = require('./fixtures/fake-browser.js');
 const { UPRIGHT, TURNED, FOLDED, createTouchPage } = require('./fixtures/touch-page.js');
 const { POLICIES, findBlock } = require('../src/touch-controls-policy.js');
 
-const MARKS = ['touch-controls', 'open-controls', 'button-hints', 'theatre-button'];
+const MARKS = ['touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button'];
+const ANYWHERE = MARKS.filter((name) => name !== 'theatre-button');
 const policyOf = (name) => POLICIES.find(({ FEATURE }) => FEATURE === name);
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
@@ -54,7 +55,7 @@ test('with a mouse, or where it cannot be told, nothing is read and nothing is w
     }
 });
 
-test('a phone held upright: all four, and the height for what is at the upper edge', () => {
+test('a phone held upright: all of them, and the height for what is at the upper edge', () => {
     const session = open();
     assert.deepEqual(session.ours(), MARKS);
     assert.equal(session.value('--ynv-player-height'), '231.4px');
@@ -66,9 +67,36 @@ test('a phone held upright: all four, and the height for what is at the upper ed
     assert.equal(session.value('--ynv-player-height'), '240px');
 });
 
+test('the button that unfolds the rest is there only while something would come', () => {
+    const session = open();
+    const isGone = () => session.ours().includes('expand-button');
+    assert.equal(isGone(), true, 'nothing');
+    const right = session.player.querySelector('.ytp-right-controls');
+    const add = (name, style) => {
+        const button = right.append(new FakeElement('button', { classes: ['ytp-button', name], attributes: style ? { style } : {} }));
+        session.browser.mutate(right, { added: [button] });
+        session.wait();
+        return button;
+    };
+    const autoplay = add('ytp-autonav-toggle', 'display: none;');
+    assert.equal(isGone(), true, 'what the page does not offer does not count');
+    session.browser.changeAttribute(autoplay, 'style', '');
+    session.wait();
+    assert.deepEqual([isGone(), session.blockOf('expandButton')], [false, 'something-to-unfold'], 'and is heard of when it does');
+    session.browser.changeAttribute(autoplay, 'style', 'display: none;');
+    session.wait();
+    assert.equal(isGone(), true);
+    add('ytp-size-button');
+    assert.equal(isGone(), true, 'the theatre mode is shown or hidden by itself');
+    add('ytp-something-new');
+    session.change();
+    assert.equal(isGone(), false, 'what is not known counts');
+    assert.deepEqual(session.told, []);
+});
+
 test('on its side and in fullscreen the theatre mode is left to the page', () => {
     const session = open({ place: TURNED });
-    assert.deepEqual([session.ours(), session.blockOf('theatreButton')], [MARKS.slice(0, 3), 'not-upright']);
+    assert.deepEqual([session.ours(), session.blockOf('theatreButton')], [ANYWHERE, 'not-upright']);
     session.change({ ...TURNED, view: [800, 1280] });
     assert.equal(session.blockOf('theatreButton'), 'nothing-folded', 'a tablet has room for it');
 });
@@ -82,7 +110,7 @@ test('into fullscreen and back, through videos and turns: the marks stay, and ar
     for (let count = 0; count < 3; count += 1) {
         session.enter();
         session.wait();
-        assert.deepEqual(session.ours(), MARKS.slice(0, 3));
+        assert.deepEqual(session.ours(), ANYWHERE);
         session.leave();
         session.wait();
         assert.deepEqual(session.ours().sort(), [...MARKS].sort());
@@ -164,7 +192,7 @@ test('while the page shows an advertisement or the end of the video nothing is j
 test('without effect: those that can tell give up, not forever tried, and the way out of fullscreen is still corrected', () => {
     const session = open({ before: (page) => { page.input.isEffective = false; } });
     for (let count = 0; count < 4; count += 1) session.change();
-    assert.deepEqual(session.ours(), ['button-hints', 'theatre-button']);
+    assert.deepEqual(session.ours(), ['button-hints', 'theatre-button', 'expand-button'], 'the last one has no rule without the second');
     const { writes } = session.player;
     session.change();
     assert.equal(session.player.writes, writes);
@@ -252,7 +280,9 @@ test('the style sheet: only under a finger, only what is marked, and never what 
         assert.doesNotMatch(selector, /ytp-ad-|caption|ytp-preview(?!\))|:not\(\.ytp-tooltip\)/, selector);
     }
     const hidden = rules.filter(([, body]) => /display: none|visibility: hidden/.test(body)).map(([selector]) => selector);
-    assert.equal(hidden.length, 2, 'an explanation, and the theatre mode while it is off');
+    assert.equal(hidden.length, 3, 'a button that unfolds nothing, an explanation, and the theatre mode while it is off');
+    const unfolding = hidden.shift();
+    assert.match(unfolding, /^:root:not\(:fullscreen\) .*\[data-ynv-open-controls\]\[data-ynv-expand-button\]\.ytp-xsmall-width-mode .*\.ytp-expand-right-bottom-section-button$/);
     assert.match(hidden[1], /:is\(\[default-layout\], \[is-single-column\]\):not\(\[theater\]\):not\(\[fixed-panels\]\)/);
     // Both ways to tell an explanation leave out the picture and the time while seeking.
     assert.deepEqual([hidden[0].match(/\.ytp-tooltip(?![\w-])/g).length, hidden[0].match(/:not\(\.ytp-preview\):not\(\.ytp-tooltip-progress-bar-style\)/g).length], [2, 2]);

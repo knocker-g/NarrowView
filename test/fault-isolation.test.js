@@ -9,23 +9,25 @@ const { FakeElement, allowWrites } = require('./fixtures/fake-browser.js');
 const { createColumnPage } = require('./fixtures/column-page.js');
 const { createChatPage } = require('./fixtures/chat-page.js');
 const { createFullscreenPage, DEVICE } = require('./fixtures/fullscreen-page.js');
+const { createOrderPage } = require('./fixtures/order-page.js');
 const { createTouchPage, UPRIGHT } = require('./fixtures/touch-page.js');
 
 const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle'];
-const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton'];
+const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton'];
 const THEATRE = ['theatreChat', 'theatreVideo'];
 const PLACES = ['controlPlaces', 'panelButtons'];
-const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'volumeSlider'];
+const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider'];
 // What cannot work without another one: it is taken back with it.
 const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
-const FEATURES = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...TOUCH, ...PLACES, ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
-const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'menuColumns', 'fullscreenControls', 'fullscreenGrid'];
+const FEATURES = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'menuColumns', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
 const createFullscreen = () => createFullscreenPage({ connect: false, panel: {}, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
 const createWithPlaylist = () => createFullscreenPage({ connect: false, panel: { playlist: true }, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
+const createWithInfo = () => createFullscreenPage({ connect: false, panel: { info: true }, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
 const hasNothing = (element) => Object.keys(element.attributes).length === 0;
 const PAGES = {
     watchColumn: {
@@ -65,6 +67,19 @@ const PAGES = {
         isUntouched: ({ chatPanel }) => hasNothing(chatPanel),
         wait: (page) => page.wait()
     },
+    fullscreenPanel: {
+        create: createWithInfo,
+        prepare: (page) => { page.enter(); page.showInfo(); },
+        isCorrected: ({ chatPanel, player }) => Math.abs(chatPanel.rect[2] - 323.2) < 0.1 && chatPanel.rect[0] === player.rect[0] && chatPanel.rect[3] === player.rect[3],
+        isUntouched: ({ chatPanel }) => hasNothing(chatPanel),
+        wait: (page) => page.wait()
+    },
+    pageOrder: {
+        create: createOrderPage,
+        isCorrected: (page) => page.isOrdered(),
+        isUntouched: (page) => !page.isOrdered(),
+        wait: (page) => page.wait()
+    },
     fullscreenControls: {
         create: createFullscreen,
         prepare: (page) => page.enter(),
@@ -85,7 +100,8 @@ const PAGES = {
             create: createTouchPage,
             prepare: (page) => {
                 if (!['panelButtons', 'menuColumns'].includes(name)) return page.arrange(UPRIGHT);
-                if (name === 'panelButtons') page.player.append(page.listButton);
+                if (name === 'menuColumns') return page.enter({ player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], chat: [923.4, 0, 402, 411.4] });
+                page.player.append(page.listButton);
                 return page.enter({ player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] });
             },
             isCorrected: isMarked,
@@ -164,7 +180,9 @@ const NEEDED_BY = {
     'src/fullscreen-video.js': ['fullscreenVideo'],
     'src/fullscreen-chat-policy.js': ['fullscreenChat'],
     'src/fullscreen-playlist-policy.js': ['fullscreenPlaylist'],
-    'src/side-panel.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo'],
+    'src/fullscreen-panel-policy.js': ['fullscreenPanel'],
+    'src/page-order-policy.js': ['pageOrder'],
+    'src/side-panel.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo'],
     'src/fullscreen-controls-policy.js': ['fullscreenControls'],
     'src/fullscreen-grid-policy.js': ['fullscreenGrid'],
     'src/theatre-chat-policy.js': THEATRE,
@@ -176,12 +194,12 @@ const NEEDED_BY = {
     'src/watch-details-policy.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/chat-state.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/chat-state.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/touch-controls-policy.js': [...TOUCH, ...PLACES, ...MENU],
     'src/settings-menu-policy.js': MENU,
     'src/control-places-policy.js': PLACES,
     'src/player-room.js': [...PLACES, ...MENU, 'fullscreenControls', 'fullscreenGrid'],
-    'src/video-content.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/video-content.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
 };
 
@@ -245,7 +263,7 @@ test('what fails halfway through its connection leaves no listener and hears of 
 
 const throwFor = (name) => `if (name === '${name}' && window.faults('watch')) throw new Error('injected');`;
 
-const FULLSCREEN_PARTS = ['playerControls', 'chatPanel', 'playlistPanel'];
+const FULLSCREEN_PARTS = ['playerControls', 'chatPanel', 'playlistPanel', 'infoPanel'];
 test('what one feature needs observed cannot be found: only that one waits, and it comes back', () => {
     const cases = [
         ['function findControlBoxes(root) {', "if (window.faults('watch')) throw new Error('injected');", ['watchColumn', 'channelRow'], 'controls'],
@@ -254,7 +272,8 @@ test('what one feature needs observed cannot be found: only that one waits, and 
         ['const locatePlayerBox = (root, name) => {', "if (window.faults('watch')) throw new Error('injected');",
             ['fullscreenControls', 'fullscreenGrid', 'panelButtons'], 'playerControls', IN_FULLSCREEN],
         ['function locateChatPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenChat'], 'chatPanel', IN_FULLSCREEN],
-        ['function locatePlaylistPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenPlaylist'], 'playlistPanel', IN_FULLSCREEN]
+        ['function locatePlaylistPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenPlaylist'], 'playlistPanel', IN_FULLSCREEN],
+        ["const locateInfoPanel = (root) => once(root, 'infoPanel', () => {", "if (window.faults('watch')) throw new Error('injected');", ['fullscreenPanel'], 'infoPanel', IN_FULLSCREEN]
     ];
     for (const [place, code, blind, part, kinds = Object.keys(PAGES)] of cases) {
         for (const kind of kinds) {
@@ -411,7 +430,7 @@ test('a feature whose own release fails as well is taken back all the same', () 
 // An empty style attribute can stay when taking that away is what has failed.
 const isOurs = (element) => /ynv/.test(JSON.stringify(element.attributes));
 const TARGET = {
-    watchColumn: 'primary', chatFit: 'chat', fullscreenChat: 'chatPanel', fullscreenPlaylist: 'chatPanel', fullscreenVideo: 'video', fullscreenControls: 'controlRow', fullscreenGrid: 'gridButtons'
+    watchColumn: 'primary', chatFit: 'chat', fullscreenChat: 'chatPanel', fullscreenPlaylist: 'chatPanel', fullscreenPanel: 'chatPanel', pageOrder: 'root', fullscreenVideo: 'video', fullscreenControls: 'controlRow', fullscreenGrid: 'gridButtons'
 };
 
 test('a write that throws leaves nothing of it on the page, and counts as a failure', () => {
@@ -586,7 +605,7 @@ test('a page that cannot be read in the middle of the work is no failure either'
 
 const POLICY_FILES = {
     watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js',
-    fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenPlaylist: 'src/fullscreen-playlist-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
+    fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenPlaylist: 'src/side-panel.js', fullscreenPanel: 'src/side-panel.js', pageOrder: 'src/page-order-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
     ...Object.fromEntries(TOUCH.map((name) => [name, 'src/touch-controls-policy.js'])),
     ...Object.fromEntries(PLACES.map((name) => [name, 'src/control-places-policy.js'])),
     ...Object.fromEntries(MENU.map((name) => [name, 'src/settings-menu-policy.js']))
@@ -594,6 +613,8 @@ const POLICY_FILES = {
 const breakPolicy = (name) => ({
     [POLICY_FILES[name]]: [...TOUCH, ...MENU].includes(name)
         ? insertAfter('findBlock: (snapshot) =>', "window.faults('policy', FEATURE) ? (() => { throw new Error('SECRET'); })() :")
+        : name === 'fullscreenPlaylist' || name === 'fullscreenPanel' // the rules of both are written once
+            ? insertAfter('function findBlock(snapshot) {', "if (window.faults('policy', feature)) throw new Error('SECRET');")
         : insertAfter(name === 'panelButtons' ? 'function findPanelBlock(snapshot) {' : 'function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
 });
 

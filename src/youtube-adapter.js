@@ -116,6 +116,13 @@
     const TOUCH_BUTTONS = Object.freeze({
         play: '.ytp-play-button', settings: '.ytp-settings-button', fullscreen: '.ytp-fullscreen-button'
     });
+    // What the page unfolds with the button for the rest, besides those that are always shown. One
+    // that it does not offer now is hidden on the button itself. Others that are not known count.
+    const UNFOLDS = '.ytp-expand-right-bottom-section-button';
+    const UNFOLDED = '.ytp-right-controls .ytp-button:not(.ytp-subtitles-button):not(.ytp-settings-button):not(.ytp-fullscreen-button)';
+    const UNFOLDED_NODES = '.ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button';
+    const THEATRE_BUTTON = '.ytp-size-button';
+    const THEATRE_BUTTON_MARKER = 'data-ynv-theatre-button'; // it is shown or not without unfolding then
     const PLACED_PARTS = '.ytp-chrome-controls .ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
     const SEEK_BAR = '.ytp-progress-bar-container';
     // What the page shows in fullscreen for the video (likes, share, …). The button of the
@@ -129,7 +136,7 @@
     // list is in settings-menu.css.
     const MENU = '.ytp-settings-menu';
     const MENU_OPEN = 'aria-expanded';
-    const MENU_MARKERS = Object.freeze(['data-ynv-menu-look', 'data-ynv-menu-order', 'data-ynv-menu-columns', 'data-ynv-menu-sheet']);
+    const MENU_MARKERS = Object.freeze(['data-ynv-menu-look', 'data-ynv-menu-order', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', 'data-ynv-menu-outside', 'data-ynv-menu-close']);
     const KEYBOARD = '.ytp-probably-keyboard-focus';
     const MENU_CLASSES = Object.freeze({ audio: '.ytp-audio-menu-item, .ytp-audio-settings-menu-item', volume: '.ytp-drc-menu-item' });
     const MENU_PICTURES = Object.freeze({
@@ -137,6 +144,9 @@
         sleep: 'M12.33 1.00C12.22 1.00', boost: 'M11.48 2.14 3.91 6.68A6', cinematic: 'M12 .5C11.73 .5 11.48'
     });
     const MAX_MENU_ITEMS = 30;
+    // How the page names what it has put into its player. Anything else there is not its own.
+    const PAGE_PART = /(?:^| )(?:ytp|yt|ytd|html5|iv|video|annotation|caption)-/;
+    const OTHER_CONTROLS = 'button, a, input, select';
 
     const STATUS = Object.freeze({
         MEASURED: 'MEASURED', // valid numbers, which may be 0
@@ -585,10 +595,37 @@
             if (isFirst) checkedMenu = describeMenu(player);
             return {
                 isOpen: true, isKeyboard: player.matches(KEYBOARD), box: panels.length === 1 ? boxOf(menu) : null,
+                ...(isFirst && { closing: readClosing(player, button) }),
                 items: isFirst ? [...panels[0].querySelectorAll('.ytp-menuitem')].slice(0, MAX_MENU_ITEMS).map((item) => {
                     const label = item.querySelector('.ytp-menuitem-label');
                     return { kind: findItemKind(item), ...boxOf(item), isCut: Boolean(label) && label.scrollWidth > label.clientWidth + 1 };
                 }) : null
+            };
+        }
+
+        // Whether a touch beside the player would meet the button of the menu, whose place to touch
+        // is as large as the player meanwhile (settings-menu.css), or whether one of a control that
+        // is not the page's own does. Such a control is known by where it is only.
+        function readClosing(player, button) {
+            const { left, top, width, height } = player.getBoundingClientRect();
+            const listAt = (x, y) => document.elementsFromPoint(x, y).filter((candidate) => !isOwnOverlay(candidate));
+            const isButton = (x, y) => {
+                const [topmost] = listAt(x, y);
+                return Boolean(topmost) && button.contains(topmost);
+            };
+            const others = [...player.children].filter((child) => !PAGE_PART.test(`${child.id ?? ''} ${child.getAttribute('class') ?? ''}`) && !isOwnOverlay(child))
+                .flatMap((child) => [child, ...child.querySelectorAll(OTHER_CONTROLS)]).filter((control) => control.matches(OTHER_CONTROLS) && isRendered(control))
+                .slice(0, MAX_PLAYER_PARTS);
+            const isUnder = (control) => {
+                const box = control.getBoundingClientRect();
+                const [topmost, next] = listAt(box.left + box.width / 2, box.top + box.height / 2);
+                return Boolean(topmost && next) && button.contains(topmost) && control.contains(next);
+            };
+            const middle = [left + width / 2, top + height / 2];
+            return {
+                isOnOther: others.some(isUnder),
+                isOutside: isButton(middle[0], top - 4) || isButton(middle[0], top + height + 4) ||
+                    isButton(left - 4, middle[1]) || isButton(left + width + 4, middle[1])
             };
         }
 
@@ -610,6 +647,15 @@
             return isNews;
         }
 
+        // How many buttons would come when the rest is unfolded. The page takes the display of
+        // one it does not offer; what its style sheet folds away has none of its own.
+        function countUnfolded(player) {
+            const isOffered = (button) => !/(?:^|;)\s*display:\s*none/.test(button.getAttribute('style') ?? '');
+            const isTold = player.getAttribute(THEATRE_BUTTON_MARKER) !== null;
+            return [...player.querySelectorAll(UNFOLDED)].filter((button) => !button.matches(UNFOLDS) && isOffered(button) &&
+                !(isTold && button.matches(THEATRE_BUTTON))).length;
+        }
+
         function readTouchControls(root) {
             if (!isTouch()) return { status: STATUS.MEASURED, isTouch: false };
             const player = find(root, 'player');
@@ -622,7 +668,7 @@
             const { width, height } = buttons.play.getBoundingClientRect();
             return {
                 status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
-                isSetAside: player.matches(SET_ASIDE), play: { width, height },
+                isSetAside: player.matches(SET_ASIDE), play: { width, height }, unfolds: countUnfolded(player),
                 isFullscreenShown: isRendered(buttons.fullscreen), menu: readMenu(player, buttons.settings)
             };
         }
@@ -1718,6 +1764,9 @@
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: [...TOUCH_MARKERS] } })) : []),
                 ...(isTouch() ? roots.map((root) => find(root, 'player')?.querySelector(TOUCH_BUTTONS.settings)).filter(Boolean)
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: [MENU_OPEN] } })) : []),
+                // The page offers these or not, as with another video or a device to cast to.
+                ...(isTouch() && isReadingPage() ? roots.flatMap((root) => [...(find(root, 'player')?.querySelectorAll(UNFOLDED) ?? [])])
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: ['style'] } })) : []),
                 ...(isReadingFullscreen() ? roots.map((root) => find(root, 'player')?.querySelector(TIME_DISPLAY)).filter(Boolean)
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: ['class'] } })) : []),
                 // The chat can be toggled without a size change. The playlist is of
@@ -1820,6 +1869,7 @@
             // Where this cannot be told it counts as relevant: one measurement more.
             return attempt(() => (readsDetails && isReadingPage() && isPartMutation(record)) ||
                 // The page fills in the buttons of the video one by one.
+                (isTouch() && isAnyOf(UNFOLDED_NODES) && isIn(record.target, SELECTORS.player[0])) ||
                 (isReadingFullscreen() && isTouch() && nodes.length > 0 &&
                     (isIn(record.target, QUICK_ACTIONS) || isAnyOf(PLAYLIST_BUTTON))) ||
                 // Controls that come or go. Text that is updated is not of interest.

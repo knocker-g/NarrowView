@@ -17,11 +17,11 @@
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS_FEATURES]);
     // The controls of the player, for a finger: on the normal page and in fullscreen.
-    const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'controlPlaces']);
+    const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton', 'controlPlaces']);
     // Before the page is arranged like that, wherever that happens.
     const STANDING_FEATURES = Object.freeze(['theatreChat']);
     // The settings menu and the slider of the volume. Marks for what is not open yet.
-    const MENU_FEATURES = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'volumeSlider']);
+    const MENU_FEATURES = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider']);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
 
     // What a feature needs observed besides the player, the picture and the chat. When it
@@ -143,6 +143,7 @@
         openControls: requireTouch,
         buttonHints: requireTouch,
         theatreButton: requireTouch,
+        expandButton: requireTouch,
         controlPlaces: requireTouch,
         ...Object.fromEntries(MENU_FEATURES.map((name) => [name, requireTouch])),
         // Neither of the two buttons has to be there, which its rules know about.

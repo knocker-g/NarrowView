@@ -38,6 +38,9 @@
         return touchControls.isFolded || width <= PHONE_WIDTH_PX ? null : 'nothing-folded';
     }
 
+    // The mark also stays where nothing is folded: no rule matches there.
+    const findUnfolding = ({ touchControls }) => (touchControls.unfolds === 0 ? null : 'something-to-unfold');
+
     // As far as the bar is up from the lower edge, as it is over the recommendations.
     const findHeight = ({ elements: { player, controlBar } }) =>
         round(controlBar.rect.top + controlBar.rect.height - player.rect.top);
@@ -81,7 +84,11 @@
             findFailure: ({ touchControls }) => (touchControls.isFolded && !touchControls.isFullscreenShown ? 'not-effective' : null)
         }),
         describePolicy('buttonHints', { toOperations: () => [mark('button-hints')] }),
-        describePolicy('theatreButton', { findMore: findOtherThanUpright, toOperations: () => [mark('theatre-button')] })
+        describePolicy('theatreButton', { findMore: findOtherThanUpright, toOperations: () => [mark('theatre-button')] }),
+        // The button that unfolds the rest, where nothing would come: touch-controls.css shows
+        // the others without it, and what the page does not offer now stays hidden. Whatever is
+        // not known counts as something that comes.
+        describePolicy('expandButton', { findMore: findUnfolding, toOperations: () => [mark('expand-button')] })
     ]);
 
     const api = { POLICIES, findBlock };

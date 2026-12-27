@@ -215,6 +215,75 @@
         max-width: 55vw;
     }
 
+    /* The list begins at the upper edge, so that nearly four items are seen. */
+    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu {
+        padding-top: 0;
+    }
+
+    /* --- to close it --- */
+
+    /* The page turns each touch of the picture into playing or pausing, also the one that closes
+       the menu. Its own button only closes it. So while the menu is open the place to touch
+       of that button is as large as the player, whose box cuts it off: nothing beside the
+       player is reached. It lies below the menu and all buttons of the page. What another
+       extension has put into the player can be under it: then all of this is taken back
+       (settings-menu-policy.js). Nothing is stopped and nothing is sent: the button gets the
+       touch itself. Not for a mouse or a keyboard. The button's own box, where a frame for the
+       keyboard would be, keeps its size. */
+    #movie_player#movie_player[data-ynv-menu-outside]:not(.ytp-probably-keyboard-focus) .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] {
+        overflow: visible !important;
+    }
+
+    #movie_player#movie_player[data-ynv-menu-outside]:not(.ytp-probably-keyboard-focus) .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"]::after {
+        content: "" !important;
+        display: block !important;
+        position: absolute !important;
+        inset: -200vmax !important;
+        z-index: -1 !important;
+        width: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+    }
+
+    /* A cross instead of the wheel. What the button is called and that it tells "expanded" stay. */
+    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] > svg {
+        visibility: hidden !important;
+    }
+
+    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"]::before {
+        content: "" !important;
+        display: block !important;
+        position: absolute !important;
+        inset: 50% auto auto 50% !important;
+        width: 20px !important;
+        height: 20px !important;
+        border-radius: 0 !important;
+        background:
+            linear-gradient(45deg, transparent calc(50% - 1.25px), #fff calc(50% - 1.25px) calc(50% + 1.25px), transparent calc(50% + 1.25px)),
+            linear-gradient(-45deg, transparent calc(50% - 1.25px), #fff calc(50% - 1.25px) calc(50% + 1.25px), transparent calc(50% + 1.25px)) !important;
+        transform: translate(-50%, -50%) !important;
+        pointer-events: none !important;
+    }
+
+    /* The menu is beside the button, or below it, never on it. */
+    #movie_player[data-ynv-menu-close][data-ynv-control-places] .ytp-settings-menu {
+        right: 60px;
+    }
+
+    :root:not(:fullscreen) #movie_player#movie_player[data-ynv-menu-close][data-ynv-menu-sheet][data-ynv-control-places="page"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized) .ytp-chrome-bottom .ytp-chrome-controls .ytp-settings-button[aria-expanded="true"] {
+        bottom: calc(var(--ynv-places-top) + 11px) !important;
+    }
+
     /* --- the volume --- */
 
     /* The page's slider is 24 wide with a line of 2. All of the box takes the finger here. */

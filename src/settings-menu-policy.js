@@ -6,6 +6,8 @@
 // menuOrder      what is used most comes first (only the first level, never with a keyboard)
 // menuColumns    two columns where the player that can be seen is wide enough
 // menuSheet      on a phone held upright: as wide as the player, at its lower edge
+// menuOutside    a touch beside the open menu meets its button, and only closes it
+// menuClose      the button is a cross while the menu is open, and the menu is beside it
 // volumeSlider   a slider of the volume that a finger can hold
 //
 // Each is a mark on the player, and settings-menu.css does the rest. The marks are there
@@ -19,15 +21,12 @@
     const REWRITE_PX = 0.5;
     const ITEM_PX = 48;
     const PHONE_WIDTH_PX = 721.98; // as in theatre-chat.css
-    // Two columns of 280, and 12 at each side, which is what the page keeps free.
-    const TWO_COLUMNS_PX = 584;
+    // Two columns of 280, 12 at the left, and at the right the button that closes it: 60.
+    const TWO_COLUMNS_PX = 632;
     const AT_LEFT = Object.freeze(['quality', 'speed', 'subtitles', 'audio', 'sleep']); // as in settings-menu.css
     const MENU_ABOVE_BAR_PX = 78; // the lower edge of the menu above that of the bar
     const ABOVE_MENU_PX = 8;
-    // The sheet shows four items (and 8 above and below them). What is left of the player above it
-    // is more than nothing in every player of a page: there a touch closes it.
-    const SHEET_PX = 4 * ITEM_PX + 16;
-    const ABOVE_SHEET_PX = 48;
+    const ABOVE_SHEET_PX = 48; // the buttons at the upper right, one of which closes it
     // The slider opens below its button, 60 from the upper edge, with 14 above and below it. On the
     // page it ends above the seek bar. In fullscreen the button of the recommendations is in the
     // row above that, in the middle of the player (fullscreen-grid-policy.js): it ends there.
@@ -84,7 +83,7 @@
     }
 
     function planSheet({ elements: { player: { rect } } }, applied) {
-        const height = round(Math.max(rect.height - ABOVE_SHEET_PX, Math.min(rect.height - ABOVE_MENU_PX, SHEET_PX)));
+        const height = round(rect.height - ABOVE_SHEET_PX);
         return applied && Math.abs(applied.height - height) < REWRITE_PX ? applied : { height };
     }
 
@@ -133,6 +132,11 @@
         return isThere ? null : 'not-effective';
     }
 
+    // Beside the player there is something else: the chat, a panel, the page. And in it there
+    // can be buttons of another extension, which have to stay in reach.
+    const findOutsideFailure = ({ touchControls: { menu } }) =>
+        (menu?.closing?.isOutside ? 'outside-player' : menu?.closing?.isOnOther ? 'covers-another-control' : null);
+
     function describeSituation({ identity, clientViewport, elements, fullscreen, touchControls }) {
         const box = elements.player?.rect;
         const { isOpen: isShown = false, isKeyboard = false, items = null } = touchControls?.menu ?? {};
@@ -176,6 +180,8 @@
             toOperations: ({ height }) => [property('menu-sheet-height', height), mark('menu-sheet')],
             findFailure: findSheetFailure
         }),
+        describePolicy('menuOutside', { toOperations: () => [mark('menu-outside')], findFailure: findOutsideFailure }),
+        describePolicy('menuClose', { toOperations: () => [mark('menu-close')] }),
         describePolicy('volumeSlider', {
             plan: planSlider,
             toOperations: ({ length }) => [property('volume-length', length), mark('volume-slider')]
