@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { build } = require('../scripts/build-diagnostic.js');
+const { build: buildProduct } = require('../scripts/build-product.js');
+const { build: buildProductTrial } = require('../scripts/build-product-trial.js');
 const { LIMIT } = require('../src/compact-export.js');
 const { FakeElement, watchRoot, createBrowser, allowWrites } = require('./fixtures/fake-browser.js');
 const { createFullscreenPage } = require('./fixtures/fullscreen-page.js');
@@ -35,9 +37,9 @@ test('the trial has no more access than the product, and corrects with exactly i
 });
 
 test('the trial ZIP is reproducible, rooted at its manifest and complete', () => {
-    const { buildId, files, zip } = build('P6-5');
-    assert.ok(zip.equals(build('P6-5').zip));
-    assert.match(buildId, /^P6-5-[0-9a-f]{10}$/);
+    const { buildId, files, zip } = build('P6-6');
+    assert.ok(zip.equals(build('P6-6').zip));
+    assert.match(buildId, /^P6-6-[0-9a-f]{10}$/);
     assert.equal(files[0][0], 'manifest.json');
     assert.equal(files[0][1].toString('utf8'), read('trial/manifest.json'));
     const expected = trial.content_scripts.flatMap(({ css = [], js }) => [...css, ...js]);
@@ -221,4 +223,26 @@ test('the transition copy tells which measurement has brought it back, and other
     page.window.emit('resize');
     page.wait();
     assert.equal(page.readLog().rows.length, length, 'the normal page is not recorded');
+});
+
+test('the product trial is the product without diagnosis, apart from its name and version', () => {
+    const { buildId, files, zip } = buildProductTrial();
+    assert.ok(zip.equals(buildProductTrial().zip));
+    assert.match(buildId, /^P6-6-product-[0-9a-f]{10}$/);
+    const [[, manifest], ...rest] = files;
+    const [, ...released] = buildProduct().files;
+    assert.deepEqual(rest.map(([name]) => name), released.map(([name]) => name));
+    rest.forEach(([name, data], index) => assert.ok(data.equals(released[index][1]), name));
+    assert.ok(rest.every(([name]) => !/^(diagnostic|trial)\//.test(name)));
+    const { name, version, version_name: shown, ...same } = JSON.parse(manifest);
+    const { name: _, version: released_, ...expected } = product;
+    assert.deepEqual(same, expected);
+    assert.deepEqual([version, shown], [trial.version, buildId]);
+    assert.notEqual(name, product.name);
+    assert.notEqual(version, released_);
+    // The trial with diagnosis corrects with the same bytes.
+    const diagnosed = new Map(build('P6-6').files);
+    for (const [file, data] of rest.filter(([file]) => /^src\/(?!content\.js)/.test(file))) {
+        assert.ok(diagnosed.get(file)?.equals(data), file);
+    }
 });
