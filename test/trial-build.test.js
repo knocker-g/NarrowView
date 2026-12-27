@@ -35,9 +35,9 @@ test('the trial has no more access than the product, and corrects with exactly i
 });
 
 test('the trial ZIP is reproducible, rooted at its manifest and complete', () => {
-    const { buildId, files, zip } = build('P6-3');
-    assert.ok(zip.equals(build('P6-3').zip));
-    assert.match(buildId, /^P6-3-[0-9a-f]{10}$/);
+    const { buildId, files, zip } = build('P6-3R');
+    assert.ok(zip.equals(build('P6-3R').zip));
+    assert.match(buildId, /^P6-3R-[0-9a-f]{10}$/);
     assert.equal(files[0][0], 'manifest.json');
     assert.equal(files[0][1].toString('utf8'), read('trial/manifest.json'));
     const expected = trial.content_scripts.flatMap(({ css = [], js }) => [...css, ...js]);
@@ -74,7 +74,7 @@ test('the assembled trial corrects, explains itself and restores', () => {
     browser.setFullscreen(document);
     browser.runFrame();
     assert.equal(correction().state, 'WAITING');
-    assert.equal(browser.runTimers(), 11, 'one for each correction in fullscreen');
+    assert.equal(browser.runTimers(), 1, 'one for all corrections in fullscreen');
     browser.runFrame();
     assert.equal(correction().state, 'APPLIED');
     const fit = Object.fromEntries(['left', 'top', 'width', 'height'].map((name) =>
