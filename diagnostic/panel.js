@@ -259,15 +259,18 @@
     // Where the button covers neither the header of the chat (with its close
     // button) nor its input: in the middle of the messages, or beside the
     // picture when there is no room. Rows are in screen pixels.
-    function findButtonTop({ top, height, ratio, box }) {
+    function findButtonTop({ top, width, height, ratio, box }) {
         const chat = collector?.getChatBox?.() ?? null;
-        const fallback = top + height * 0.6 - box / 2;
+        // On its side the player fills the screen: between its settings and its button for
+        // fullscreen, which is lower at the same edge.
+        const fallback = top + height * (width > height ? 0.4 : 0.6) - box / 2;
         if (chat?.isClosed) return avoidClosedChat(chat, { top, height, ratio, box });
         if (!chat || chat.top >= top + height || chat.top + chat.height <= top) return fallback;
         const from = Math.max(chat.top + 56 * ratio, top);
         const to = Math.min(chat.top + chat.height, top + height) - 110 * ratio;
         if (to - from >= box) return from + (to - from - box) / 2;
-        const above = chat.top - box - 48 * ratio;
+        // Above the chat is the button for fullscreen, and on its side it is as near as that.
+        const above = chat.top - box - (width > height ? 140 : 48) * ratio;
         return above >= top ? above : from;
     }
 
@@ -299,7 +302,7 @@
         const gap = 8 * ratio;
         const box = 46 * unit;
         Object.assign(button.style, {
-            left: `${left + width - box - gap}px`, top: `${findButtonTop({ top, height, ratio, box })}px`
+            left: `${left + width - box - gap}px`, top: `${findButtonTop({ top, width, height, ratio, box })}px`
         });
         Object.assign(panel.style, {
             left: `${left + gap}px`,
