@@ -93,6 +93,16 @@
     const AUTO_HIDDEN = '.ytp-autohide';
     const GRID_OPEN = '.ytp-fullscreen-grid-active, .ytp-grid-scrolling';
     const MAX_PLAYER_PARTS = 20;
+    // What the corrections for a finger have to know of the player, in every layout.
+    const FINGER = '(pointer: coarse)';
+    const KNOWN_LOOK = '.ytp-delhi-modern';
+    const FOLDED = '.ytp-xsmall-width-mode'; // some buttons are behind another one then
+    // The page uses the same boxes for something else, or the corrections stand back.
+    const SET_ASIDE = '.ad-showing, .ad-interrupting, .ended-mode, .ytp-player-minimized, .ytp-fullscreen-grid-active';
+    const TOUCH_MARKERS = Object.freeze(['data-ynv-touch-controls']);
+    const TOUCH_BUTTONS = Object.freeze({
+        play: '.ytp-play-button', settings: '.ytp-settings-button', fullscreen: '.ytp-fullscreen-button'
+    });
 
     const STATUS = Object.freeze({
         MEASURED: 'MEASURED', // valid numbers, which may be 0
@@ -127,11 +137,12 @@
     // readsChat what is between the player and the chat, and readsDetails the parts
     // of the details and of the closed chat.
     // readsFullscreen adds the controls of the player and the panel of the chat, only while it is in fullscreen.
+    // readsTouch adds what the corrections for a finger need, only where a finger is the main input.
     // watchesMore observes what only a report is about, which causes measurements that
     // the product does not have. Without it a report shows what the product would do.
     function createAdapter({
         window, document, diagnose = null, trace = false, isOwnOverlay = () => false, readsColumn = false, readsChat = false,
-        readsDetails = false, readsFullscreen = false, watchesMore = trace
+        readsDetails = false, readsFullscreen = false, readsTouch = false, watchesMore = trace
     }) {
         const relevantSelector = readsColumn ? `${RELEVANT_SELECTOR}, ${COLUMN.selector}` : RELEVANT_SELECTOR;
         let diagnosis = null; // what diagnose() has made
@@ -402,6 +413,25 @@
                 status: STATUS.MEASURED, left: list(left, LEFT_PARTS), right: list(locatePlayerBox(root, 'rightControls').element, '.ytp-button'),
                 time: time.length ? { left: start, width: Math.max(...time.map(({ left: from, width }) => from + width)) - start } : null, flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
                 isGridOpen: player.matches(GRID_OPEN), isAutoHidden: player.matches(AUTO_HIDDEN)
+            };
+        }
+
+        const isTouch = () => readsTouch && window.matchMedia?.(FINGER).matches === true;
+
+        function readTouchControls(root) {
+            if (!isTouch()) return { status: STATUS.MEASURED, isTouch: false };
+            const player = find(root, 'player');
+            if (!player) return { status: STATUS.UNAVAILABLE };
+            const bar = locatePlayerBox(root, 'controlBar').element;
+            const buttons = Object.fromEntries(Object.entries(TOUCH_BUTTONS)
+                .map(([name, selector]) => [name, bar?.querySelector(selector) ?? null]));
+            const missing = Object.keys(buttons).filter((name) => !buttons[name]);
+            if (missing.length) return { status: STATUS.MISSING, missing };
+            const { width, height } = buttons.play.getBoundingClientRect();
+            return {
+                status: STATUS.MEASURED, isTouch: true, isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
+                isSetAside: player.matches(SET_ASIDE), play: { width, height },
+                isFullscreenShown: isRendered(buttons.fullscreen)
             };
         }
 
@@ -1302,12 +1332,15 @@
                 }
             }
             const isFullscreenRead = isReadingFullscreen();
-            if (isFullscreenRead) {
-                for (const name of Object.keys(PLAYER_BOXES)) {
+            const boxes = isFullscreenRead ? Object.keys(PLAYER_BOXES) : isTouch() ? ['controlBar'] : [];
+            if (boxes.length) {
+                for (const name of boxes) {
                     elements[name] = {
                         selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlayerBox(root.element, name)))
                     };
                 }
+            }
+            if (isFullscreenRead) {
                 elements.chatPanel = {
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateChatPanel(root.element)))
                 };
@@ -1331,6 +1364,7 @@
                 ...(readsColumn && isPage && { column: attempt(() => readColumn(root.element)) }),
                 ...(chatStack && { chatStack }),
                 ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
+                ...(readsTouch && { touchControls: attempt(() => readTouchControls(root.element)) }),
                 ...(readsDetails && isPage && { parts: readParts(root.element) }),
                 ...(unwatched.size > 0 && { unwatched: [...unwatched] }),
                 overflow: {
@@ -1408,6 +1442,9 @@
                     { target, options: { attributes: true, attributeFilter: [DOM_VIDEO_ID_ATTRIBUTE, 'hidden'] } }
                 ]),
                 ...[...parents].map((target) => ({ target, options: { childList: true } })),
+                // In fullscreen other corrections go by these, and no size may tell.
+                ...(isTouch() && readFullscreenKind() !== 'NONE' ? roots.map((root) => find(root, 'player')).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: [...TOUCH_MARKERS] } })) : []),
                 ...(isReadingFullscreen() ? roots.map((root) => find(root, 'player')?.querySelector(TIME_DISPLAY)).filter(Boolean)
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: ['class'] } })) : []),
                 // The chat can be toggled without a size change. The playlist is of

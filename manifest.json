@@ -16,6 +16,7 @@
       "css": [
         "src/fullscreen-chat.css",
         "src/fullscreen-video.css",
+        "src/touch-controls.css",
         "src/fullscreen-controls.css",
         "src/fullscreen-grid.css",
         "src/watch-column.css",
@@ -39,6 +40,7 @@
         "src/fullscreen-chat-policy.js",
         "src/fullscreen-video-policy.js",
         "src/fullscreen-video.js",
+        "src/touch-controls-policy.js",
         "src/fullscreen-controls-policy.js",
         "src/fullscreen-grid-policy.js",
         "src/watch-column-policy.js",

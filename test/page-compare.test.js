@@ -92,7 +92,7 @@ test('nothing stays written on the home page after a corrected watch page', () =
     page.lifecycle.destroy();
     const { copy } = start(page.browser);
     allowWrites(page.root);
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.equal(page.isApplied(), true);
     assert.ok(copy().now.markers > 0);
     page.browser.navigate(HOME);

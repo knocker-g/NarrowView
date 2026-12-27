@@ -74,7 +74,7 @@ test('the assembled trial corrects, explains itself and restores', () => {
     browser.setFullscreen(document);
     browser.runFrame();
     assert.equal(correction().state, 'WAITING');
-    assert.equal(browser.runTimers(), 4, 'one for each correction in fullscreen');
+    assert.equal(browser.runTimers(), 8, 'one for each correction in fullscreen');
     browser.runFrame();
     assert.equal(correction().state, 'APPLIED');
     const fit = Object.fromEntries(['left', 'top', 'width', 'height'].map((name) =>
@@ -105,7 +105,7 @@ test('the assembled trial also fits the portrait column, and tells both correcti
     };
     const context = vm.createContext({ window, URL, structuredClone });
     runtime.js.forEach((file) => vm.runInContext(read(file), context, { filename: file }));
-    page.wait(10, 9); // one timer for each correction outside of fullscreen
+    page.wait(10, 13); // one timer for each correction outside of fullscreen
     assert.equal(primary.getAttribute('data-ynv-column-fit'), 'active');
     assert.equal(page.excess(), 0);
     const { correction, columnCorrection, policy } = JSON.parse(diagnostics.exportText());

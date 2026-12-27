@@ -23,7 +23,7 @@ function createProductPage() {
     const page = createColumnPage({ connect: false, readsColumn: false });
     page.lifecycle.destroy();
     start(page.window);
-    page.wait(10, 9); // one timer for each correction outside of fullscreen
+    page.wait(10, 13); // one timer for each correction outside of fullscreen
     return page;
 }
 
@@ -32,20 +32,20 @@ test('the product fits the portrait column, gives it back in fullscreen, and cor
     assert.deepEqual([page.isApplied(), page.excess()], [true, 0]);
     page.browser.setFullscreen(page.document);
     assert.deepEqual(page.primary.attributes, {});
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.equal(page.isApplied(), false);
     page.browser.setFullscreen(null);
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.deepEqual([page.isApplied(), page.excess()], [true, 0]);
 });
 
 test('turning the phone and another page undo everything', () => {
     const page = createProductPage();
     page.change(page.LANDSCAPE);
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.deepEqual(page.primary.attributes, {});
     page.change(page.PORTRAIT);
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.equal(page.isApplied(), true);
     page.browser.navigate('https://www.youtube.com/feed/subscriptions');
     assert.deepEqual(page.primary.attributes, {});
@@ -57,7 +57,7 @@ test('a second start changes nothing, and the end leaves nothing', () => {
     const listeners = page.browser.listenerCount();
     const writes = page.primary.writes;
     start(page.window);
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.equal(page.window.YouTubeNarrowViewRuntime, runtime);
     assert.deepEqual([page.browser.listenerCount(), page.primary.writes], [listeners, writes]);
     runtime.destroy();
@@ -69,10 +69,10 @@ test('a value of somebody else is kept, and the correction gives way', () => {
     const page = createProductPage();
     page.primary.setAttribute('data-ynv-column-fit', 'other');
     page.change({ height: 700 });
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.equal(page.primary.getAttribute('data-ynv-column-fit'), 'other');
     page.change({ height: 757 });
-    page.wait(10, 9);
+    page.wait(10, 13);
     assert.equal(page.primary.getAttribute('data-ynv-column-fit'), 'other');
 });
 

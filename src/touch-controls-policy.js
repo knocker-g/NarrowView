@@ -1,0 +1,86 @@
+// Pure rules for the controls of the player where a finger is the main input. The page
+// makes them for a mouse: in a small player the button for fullscreen is 32 wide and lies
+// 5 below the seek bar, so that a finger beside it jumps to the end of the video.
+//
+// touchControls   larger buttons, away from the seek bar
+// openControls    subtitles, settings, fullscreen and the time without unfolding them
+// buttonHints     no explanation of a button when it is touched
+// theatreButton   on a phone held upright only as the way out of the theatre mode
+//
+// Each is one mark on the player, and touch-controls.css does the rest: nothing of the
+// page is moved, copied or pressed. They do not need each other.
+(function (global) {
+    const TOLERANCE_PX = 1.5;
+    const BUTTON_PX = 48;
+    const MIN_WIDTH_PX = 320;
+    const MIN_HEIGHT_PX = 160;
+    const QUIET_CHECKS_MS = Object.freeze([600, 900]);
+
+    const round = (value) => Math.round(value * 100) / 100;
+    const mark = (name, value = 'on') => ({ target: 'player', kind: 'attribute', name: `data-ynv-${name}`, value });
+
+    function findBlock({ elements, touchControls }) {
+        if (!touchControls.isTouch) return 'no-touch-input';
+        if (!touchControls.isKnown) return 'unknown-look';
+        const { width, height } = elements.player.rect;
+        return width < MIN_WIDTH_PX || height < MIN_HEIGHT_PX ? 'player-too-small' : null;
+    }
+
+    // Only where the page has folded it away. In a landscape or on a larger screen the
+    // button is that of the page.
+    function findOtherThanUpright(snapshot) {
+        const { clientViewport: { width, height }, fullscreen, touchControls } = snapshot;
+        if (width >= height || fullscreen.state !== 'NONE') return 'not-upright';
+        return touchControls.isFolded ? null : 'nothing-folded';
+    }
+
+    // As far as the bar is up from the lower edge, as it is over the recommendations.
+    const findHeight = ({ elements: { player, controlBar } }) =>
+        round(controlBar.rect.top + controlBar.rect.height - player.rect.top);
+
+    function describeSituation({ identity, clientViewport, elements, fullscreen, touchControls }) {
+        const box = elements.player?.rect;
+        return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, fullscreen.state,
+            touchControls?.isTouch ?? null, touchControls?.isFolded ?? null, box && [box.width, box.height].map(Math.round)]);
+    }
+
+    // findMore: a reason of its own to stay away.
+    const describePolicy = (FEATURE, { findMore = () => null, plan = () => ({}), toOperations, findFailure = () => null }) => Object.freeze({
+        FEATURE, QUIET_CHECKS_MS,
+        findBlock: (snapshot) => findBlock(snapshot) ?? findMore(snapshot),
+        findStartBlock: () => null,
+        // None of what blocks it can come from it.
+        isForeign: () => true, isOrdinaryPause: () => true,
+        canChangeQuietly: (block) => ['player-too-small', 'nothing-folded'].includes(block),
+        plan, toOperations, describeSituation,
+        // While the page shows something else in these boxes, nothing can be told.
+        findFailure: (snapshot) => (snapshot.touchControls.isSetAside ? null : findFailure(snapshot))
+    });
+
+    const POLICIES = Object.freeze([
+        describePolicy('touchControls', {
+            toOperations: () => [mark('touch-controls')],
+            findFailure: ({ touchControls: { play } }) =>
+                ([play.width, play.height].some((size) => size > 0 && size < BUTTON_PX - TOLERANCE_PX) ? 'not-effective' : null)
+        }),
+        // Marked also while nothing is folded, where no rule matches: the page folds them
+        // when fullscreen is left, and what goes by these buttons would start twice.
+        describePolicy('openControls', {
+            plan: (snapshot, applied = null) => {
+                const height = findHeight(snapshot);
+                return applied && Math.abs(applied.height - height) < 0.5 ? applied : { height };
+            },
+            // The mark last, so that no rule matches without its value.
+            toOperations: ({ height }) => [
+                { target: 'player', kind: 'property', name: '--ynv-player-height', value: `${height}px` }, mark('open-controls')
+            ],
+            findFailure: ({ touchControls }) => (touchControls.isFolded && !touchControls.isFullscreenShown ? 'not-effective' : null)
+        }),
+        describePolicy('buttonHints', { toOperations: () => [mark('button-hints')] }),
+        describePolicy('theatreButton', { findMore: findOtherThanUpright, toOperations: () => [mark('theatre-button')] })
+    ]);
+
+    const api = { POLICIES, findBlock };
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    global.YouTubeNarrowViewTouchControlsPolicy = api;
+})(typeof window !== 'undefined' ? window : globalThis);

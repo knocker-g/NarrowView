@@ -10,6 +10,10 @@ const RIGHT_WIDTH = 152;
 const BUTTONS = Object.freeze({ subtitles: 4, settings: 52, exit: 100 });
 const WIDTHS = Object.freeze({ previous: 48, play: 48, next: 48, mute: 48, time: 100 });
 const GAP = 4; // on both sides of each part
+const CLASSES = Object.freeze({
+    previous: 'ytp-prev-button', play: 'ytp-play-button', next: 'ytp-next-button', mute: 'ytp-mute-button',
+    subtitles: 'ytp-subtitles-button', settings: 'ytp-settings-button', exit: 'ytp-fullscreen-button'
+});
 
 // left: the parts of the left side. chapter: the width of a title that gives way.
 function addControls({ player, document, view }, { left = ['play', 'mute', 'time'], time = WIDTHS.time, chapter = 0, isEffective = true } = {}) {
@@ -58,7 +62,9 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
     const seekBar = make(bar, 'ytp-progress-bar-container', () => ({ ...barBox(), height: 5 }));
     const row = make(bar, 'ytp-chrome-controls', rowBox);
     const leftControls = make(row, 'ytp-left-controls', leftBox);
-    for (const name of ['previous', 'play', 'next', 'mute']) make(leftControls, 'ytp-button', partBox(name));
+    for (const name of ['previous', 'play', 'next', 'mute']) {
+        make(leftControls, 'ytp-button', partBox(name)).classes.push(CLASSES[name]);
+    }
     const timeDisplay = make(leftControls, 'ytp-time-display', partBox('time'));
     const timeBox = make(timeDisplay, 'ytp-time-wrapper', partBox('time'));
     // The box around it has a margin of 16 inside at each end.
@@ -74,9 +80,9 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
         return { ...rowBox(), left: from, width: Math.max(0, Math.min(state.chapter, leftBox().left + leftBox().width - from)) };
     });
     const rightControls = make(row, 'ytp-right-controls', rightBox);
-    for (const index of [0, 1, 2]) {
-        make(rightControls, 'ytp-button', () => ({ ...rightBox(), left: rightBox().left + 4 + index * button(), width: button() }));
-    }
+    ['subtitles', 'settings', 'exit'].forEach((name, index) => {
+        make(rightControls, 'ytp-button', () => ({ ...rightBox(), left: rightBox().left + 4 + index * button(), width: button() })).classes.push(CLASSES[name]);
+    });
     make(player, 'ytp-volume-popover', () => state.above);
     const gridButtons = make(player, 'ytp-fullscreen-grid-buttons-container', () => {
         if (!state.hasGrid) return null;

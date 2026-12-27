@@ -1,7 +1,7 @@
 // One fault at a time in the product as it is loaded: what fails is left out as a whole,
 // and the others go on. That is judged by what they do to the page, on three pages: the
 // width of the column, the frame of the chat, and the picture in fullscreen with the row
-// of buttons and the one between them.
+// of buttons and the one between them. A fourth one is under a finger.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { FILES, loadProduct, insertAfter } = require('./fixtures/product-page.js');
@@ -9,9 +9,11 @@ const { FakeElement, allowWrites } = require('./fixtures/fake-browser.js');
 const { createColumnPage } = require('./fixtures/column-page.js');
 const { createChatPage } = require('./fixtures/chat-page.js');
 const { createFullscreenPage, DEVICE } = require('./fixtures/fullscreen-page.js');
+const { createTouchPage, UPRIGHT } = require('./fixtures/touch-page.js');
 
 const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle'];
-const FEATURES = ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton'];
+const FEATURES = ['fullscreenChat', 'fullscreenVideo', ...TOUCH, 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
 const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
@@ -23,7 +25,7 @@ const PAGES = {
         create: () => createColumnPage({ connect: false, readsColumn: false }),
         isCorrected: (page) => page.isApplied() && page.excess() === 0,
         isUntouched: (page) => Object.keys(page.primary.attributes).length === 0,
-        wait: (page) => page.wait(10, 9) // one timer for each correction outside of fullscreen
+        wait: (page) => page.wait(10, 13) // one timer for each correction outside of fullscreen
     },
     chatFit: {
         create: () => createChatPage({ connect: false }),
@@ -62,7 +64,17 @@ const PAGES = {
         isCorrected: ({ buttons }) => !buttons.hasOverlap(),
         isUntouched: ({ gridButtons }) => hasNothing(gridButtons),
         wait: (page) => page.wait()
-    }
+    },
+    ...Object.fromEntries(TOUCH.map((name) => {
+        const isMarked = (page) => page.marks().includes(name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
+        return [name, {
+            create: createTouchPage,
+            prepare: (page) => page.arrange(UPRIGHT),
+            isCorrected: isMarked,
+            isUntouched: (page) => !isMarked(page),
+            wait: (page) => { page.window.emit('resize'); page.wait(); }
+        }];
+    }))
 };
 
 // faults(place, feature): whether that place throws now. edit: of single files.
@@ -144,6 +156,7 @@ const NEEDED_BY = {
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/chat-state.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/touch-controls-policy.js': TOUCH,
     'src/player-room.js': ['fullscreenControls', 'fullscreenGrid'],
     'src/video-content.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
@@ -547,17 +560,20 @@ test('a page that cannot be read in the middle of the work is no failure either'
 
 const POLICY_FILES = {
     watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js',
-    fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js'
+    fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
+    ...Object.fromEntries(TOUCH.map((name) => [name, 'src/touch-controls-policy.js']))
 };
 const breakPolicy = (name) => ({
-    [POLICY_FILES[name]]: insertAfter('function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
+    [POLICY_FILES[name]]: TOUCH.includes(name)
+        ? insertAfter('findBlock: (snapshot) =>', "window.faults('policy', FEATURE) ? (() => { throw new Error('SECRET'); })() :")
+        : insertAfter('function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
 });
 
 test('a policy that throws is a failure of its feature: told, taken back, and after three videos retired', () => {
     for (const kind of Object.keys(PAGES)) {
         for (const broken of Object.keys(PAGES)) {
             let isBroken = false;
-            const session = open(kind, { edit: breakPolicy(broken), faults: (name) => name === 'policy' && isBroken });
+            const session = open(kind, { edit: breakPolicy(broken), faults: (name, feature = broken) => name === 'policy' && feature === broken && isBroken });
             assert.equal(session.isCorrected(), true);
             isBroken = true;
             session.change();

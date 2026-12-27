@@ -16,6 +16,8 @@
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
+    // The controls of the player, for a finger: on the normal page and in fullscreen.
+    const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton']);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
 
     // What a feature needs observed besides the player, the picture and the chat. When it
@@ -107,6 +109,11 @@
         // The button itself can be hidden for a while, which its policy knows about.
         fullscreenGrid: (snapshot) => requireControls(snapshot, ['controlBar', 'gridButtons', 'rightControls']),
 
+        touchControls: requireTouch,
+        openControls: requireTouch,
+        buttonHints: requireTouch,
+        theatreButton: requireTouch,
+
         // The column is read only where a feature needs it, not in the product.
         watchColumn: ({ clientViewport, scroll, elements, overflow, column }) => firstUnmeasured({
             column, clientViewport, scroll, documentOverflow: overflow.document,
@@ -146,6 +153,13 @@
         }) ?? supported();
     }
 
+    // Without a finger nothing of this is read, which its rules know about.
+    function requireTouch({ clientViewport, elements, fullscreen, touchControls }) {
+        if (touchControls?.status === 'MISSING') return result(CAPABILITY.UNSUPPORTED, 'touchControls:MISSING');
+        const bar = touchControls?.isTouch ? { controlBar: elements.controlBar } : {};
+        return firstUnmeasured({ touchControls, fullscreen, clientViewport, player: elements.player, ...bar }) ?? supported();
+    }
+
     // Not there is normal: not every video has a chat, a long description or both.
     function requirePart({ clientViewport, scroll, column, parts }, name) {
         const part = parts?.[name];
@@ -173,10 +187,14 @@
         )));
     }
 
-    // Each feature follows either the normal page or fullscreen, never both.
+    // Each feature follows either the normal page or fullscreen. Those of the controls for
+    // a finger follow whichever of the two there is.
     function resolveApplicability({ page, watch, fullscreen }) {
+        const either = [watch, fullscreen].find((state) => state === 'APPLICABLE') ??
+            [watch, fullscreen].find((state) => state !== 'NOT_APPLICABLE') ?? 'NOT_APPLICABLE';
         return Object.freeze(Object.fromEntries(Object.keys(EVALUATORS).map((name) => [name,
-            FULLSCREEN_FEATURES.includes(name) ? fullscreen : WATCH_FEATURES.includes(name) ? watch : page])));
+            FULLSCREEN_FEATURES.includes(name) ? fullscreen : WATCH_FEATURES.includes(name) ? watch
+                : TOUCH_FEATURES.includes(name) ? either : page])));
     }
 
     // policy(snapshot) returns a reason to stay away, or null when it agrees.

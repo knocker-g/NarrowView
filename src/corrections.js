@@ -1,7 +1,7 @@
 // Every correction there is, and how they are connected to one runtime. The product
 // (content.js) and the trial build (trial/trial.js) both use this, so that what was
-// tried on a device is what ships. Those named fullscreen… work in fullscreen, the others
-// outside of it.
+// tried on a device is what ships. Those named fullscreen… work in fullscreen, those of the
+// controls for a finger everywhere, the others outside of fullscreen.
 //
 // Each one is loaded and connected on its own. One that cannot be is told in the
 // console and left out until the page is reloaded; the others work without it.
@@ -18,9 +18,12 @@
     const TAP_EVENTS = Object.freeze(['pointerdown', 'pointercancel', 'click']);
     const DETAILS = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle']);
     // What the adapter has to read for them.
-    const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true });
+    const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true, readsTouch: true });
 
-    const findOutOfScopeFor = (kind) => ({ fullscreen }) => (fullscreen === kind ? null : `fullscreen-${fullscreen}`);
+    const TOUCH = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton']);
+    const ANYWHERE = Object.freeze(['NONE', 'DOCUMENT']); // on the normal page and in fullscreen
+
+    const findOutOfScopeFor = (kinds) => ({ fullscreen }) => (kinds.includes(fullscreen) ? null : `fullscreen-${fullscreen}`);
 
     // load() returns { policy, connect(connections, report) }, or throws when a part of
     // this feature is missing.
@@ -42,7 +45,7 @@
             return {
                 policy,
                 connect: (connections, report) => createSettledCorrection({
-                    ...connections, feature: name, policy, findOutOfScope: findOutOfScopeFor(fullscreen), ...describeReport(report)
+                    ...connections, feature: name, policy, findOutOfScope: findOutOfScopeFor([fullscreen].flat()), ...describeReport(report)
                 })
             };
         });
@@ -65,6 +68,10 @@
             const { createFullscreenVideo } = take('./fullscreen-video.js', 'FullscreenVideo');
             return { policy, connect: (connections, { probe }) => createFullscreenVideo({ ...connections, policy, probe }) };
         }),
+        // How large the buttons are and which are shown goes by the player alone.
+        ...TOUCH.map((name) => describeCorrection(name,
+            () => take('./touch-controls-policy.js', 'TouchControlsPolicy').POLICIES.find(({ FEATURE }) => FEATURE === name),
+            reportNothing, ANYWHERE)),
         describeCorrection('fullscreenControls', () => take('./fullscreen-controls-policy.js', 'FullscreenControlsPolicy'),
             reportNothing, 'DOCUMENT'),
         describeCorrection('fullscreenGrid', () => take('./fullscreen-grid-policy.js', 'FullscreenGridPolicy'),

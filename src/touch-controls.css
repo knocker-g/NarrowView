@@ -1,0 +1,175 @@
+/*
+ * The controls of the player for a finger (src/touch-controls-policy.js). Each rule needs
+ * its mark on the player and a finger as the main input: with a mouse nothing matches.
+ *
+ * The seek bar is only moved up or down. The page turns a touch into a time by the width
+ * that it has given to the bar, so width, margins and transforms of it are never changed.
+ */
+@media (pointer: coarse) {
+    /* --- larger buttons, away from the seek bar --- */
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls .ytp-button:not(.ytp-live-badge):not(.ytp-chapter-title),
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button {
+        box-sizing: border-box !important;
+        flex: none !important;
+        width: 48px !important;
+        height: 48px !important;
+        padding: 0 !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls .ytp-button:not(.ytp-chapter-title) > svg,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-volume-icon svg,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button > svg {
+        box-sizing: content-box !important;
+        width: 30px !important;
+        height: 30px !important;
+        padding: 9px !important;
+    }
+
+    /* As high as in a larger player. The seek bar goes up with the row. */
+    #movie_player[data-ynv-touch-controls].ytp-xsmall-width-mode .ytp-chrome-bottom,
+    #movie_player[data-ynv-touch-controls].ytp-xsmall-width-mode .ytp-chrome-controls {
+        height: 72px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls].ytp-xsmall-width-mode .ytp-progress-bar-container {
+        bottom: 72px;
+    }
+
+    /* The seek bar takes touches down to 61 above the lower edge. The buttons end at 52. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-button,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-volume-area,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls {
+        height: 48px !important;
+        margin: 20px 0 4px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-volume-area .ytp-button {
+        margin: 0 !important;
+    }
+
+    /* Beside a wide panel the time needs more than is left. As wide as fullscreen-controls.css
+       has it then: all of them can still be touched, and the time is not cut off. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-chrome-controls[data-ynv-fullscreen-controls~="narrow"] .ytp-button:not(.ytp-live-badge):not(.ytp-chapter-title) {
+        width: var(--ynv-controls-button) !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-chrome-controls[data-ynv-fullscreen-controls~="narrow"] .ytp-button:not(.ytp-chapter-title) svg {
+        width: 24px !important;
+        padding: 9px calc((var(--ynv-controls-button) - 24px) / 2) !important;
+    }
+
+    /* Round pictures, but square to touch: a rounded button loses touches at its corners. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-play-button,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-mute-button {
+        border-radius: 0 !important;
+        background: radial-gradient(circle closest-side, rgba(0, 0, 0, .35) 97%, transparent) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-left-controls > .ytp-time-display {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        margin: 20px 0 4px 4px;
+        padding: 0;
+        line-height: 48px;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-left-controls .ytp-time-wrapper {
+        height: 40px;
+        margin: 0;
+        padding: 0 8px;
+        line-height: 40px;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-time-wrapper .ytp-live-badge {
+        height: 48px !important;
+        margin: -4px 0 !important;
+    }
+
+    /* The button for fullscreen takes touches up to the edges of the player. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-fullscreen-button {
+        position: relative;
+        overflow: visible;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-fullscreen-button::after {
+        content: "" !important;
+        display: block !important;
+        position: absolute;
+        inset: 0 -16px -4px 0;
+        width: auto;
+        height: auto;
+        background: none;
+    }
+
+    /* --- what the page folds away in a small player --- */
+
+    /* Not important: what the page hides on the button itself, as subtitles that a video
+       does not have, stays hidden. */
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-subtitles-button, .ytp-settings-button, .ytp-fullscreen-button) {
+        display: inline-block;
+    }
+
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-left-controls .ytp-time-display {
+        visibility: visible !important;
+    }
+
+    /* The button that unfolds the rest (autoplay, cast) remains, at the upper left and out
+       of the way of fullscreen. What it unfolds comes beside it. */
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls {
+        position: static !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-expand-right-bottom-section-button, .ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button) {
+        position: absolute !important;
+        left: calc(var(--ynv-slot) * 48px - 8px) !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: calc(var(--ynv-player-height) - 52px - var(--ynv-lift, 0px)) !important;
+        width: 48px !important;
+        height: 48px !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        background: radial-gradient(circle closest-side, rgba(0, 0, 0, .35) 97%, transparent) !important;
+    }
+
+    /* While the controls are hidden, a touch there is for the picture. */
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode.ytp-autohide:not(.ytp-autohide-active) .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-expand-right-bottom-section-button, .ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button) {
+        pointer-events: none !important;
+    }
+
+    #movie_player[data-ynv-open-controls] .ytp-expand-right-bottom-section-button { --ynv-slot: 0; }
+    #movie_player[data-ynv-open-controls] .ytp-autonav-toggle { --ynv-slot: 1; }
+    #movie_player[data-ynv-open-controls] .ytp-remote-button { --ynv-slot: 2; }
+    #movie_player[data-ynv-open-controls] .ytp-size-button { --ynv-slot: 3; }
+
+    /* --- explanations of buttons --- */
+
+    /* The page uses one box for these, for the time and the picture while seeking, and for
+       the next video. Those have classes of their own and stay. An explanation has a key
+       ("K"), or it is that of a button, from which the page takes the text away meanwhile.
+       What tells a result is not hidden from assistive technology, and stays. */
+    #movie_player[data-ynv-button-hints].ytp-touch-mode:not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style):has(.ytp-tooltip-keyboard-shortcut:not(:empty)),
+    #movie_player[data-ynv-button-hints].ytp-touch-mode:not(.ytp-probably-keyboard-focus):has(.ytp-chrome-controls .ytp-button[data-title-no-tooltip]:not([data-tooltip-title])) .ytp-tooltip[aria-hidden="true"]:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) {
+        visibility: hidden !important;
+    }
+}
+
+/* --- the theatre mode on a phone held upright --- */
+
+/* The state is that of the page. Where it cannot be told neither rule matches. */
+@media (pointer: coarse) and (orientation: portrait) {
+    :root:not(:fullscreen) ytd-watch-flexy[default-layout]:not([theater]) #movie_player[data-ynv-theatre-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-size-button {
+        display: none !important;
+    }
+
+    :root:not(:fullscreen) ytd-watch-flexy[theater] #movie_player[data-ynv-theatre-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-size-button {
+        display: inline-block;
+    }
+}

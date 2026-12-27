@@ -17,7 +17,7 @@ test('every policy there is is decided on, and all that they need is read', () =
     assert.ok(features.length >= 11);
     assert.deepEqual(Object.keys(POLICIES).sort(), features.map(([name]) => name).sort());
     for (const [name, findBlock] of features) assert.equal(POLICIES[name], findBlock, name);
-    assert.deepEqual(ADAPTER_OPTIONS, { readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true });
+    assert.deepEqual(ADAPTER_OPTIONS, { readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true, readsTouch: true });
 });
 
 test('a tap is listened to without a way to hold it up, and told as one word', () => {
