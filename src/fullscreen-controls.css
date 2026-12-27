@@ -18,7 +18,6 @@
     :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls] > .ytp-left-controls {
         box-sizing: border-box !important;
         min-width: 0 !important;
-        padding-right: var(--ynv-controls-reserve) !important;
         overflow-x: clip !important;
         overflow-y: visible !important;
     }

@@ -1,6 +1,6 @@
 /*
- * Moves the button that opens the recommendations away from the other controls, which it
- * would cover in a narrow player. The distance is measured at run time
+ * Moves the button that opens the recommendations above the row of the other controls,
+ * which it would cover in a small player. The distance is measured at run time
  * (src/fullscreen-grid-policy.js); -50% is the page's own way to centre it.
  */
 @media (orientation: landscape) {

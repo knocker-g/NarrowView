@@ -76,12 +76,13 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
         probe: (name, detail) => { events.push(`${detail.state}:${detail.reason}`); probe?.(name, detail); }
     });
 
-    const sizes = () => JSON.stringify([player, video, chat, ...(chatPanel ? [chatPanel.panel] : []), ...(buttons?.elements ?? [])].map((element) => {
+    const sized = [player, video, chat, ...(chatPanel ? [chatPanel.panel] : []), ...(buttons?.elements ?? [])];
+    const sizeOf = (element) => {
         if (!element.rect) return null;
         const { width, height } = element.getBoundingClientRect();
-        return [width, height];
-    }));
-    let seen = null;
+        return `${width}x${height}`;
+    };
+    let seen = [];
     let measurements = 0;
     lifecycle.subscribe({ result() { measurements += 1; } });
 
@@ -89,11 +90,12 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
     function settle() {
         for (let round = 0; round < 50; round += 1) {
             page.onLayout?.();
-            const next = sizes();
-            if (next !== seen) {
-                seen = next;
-                [...browser.observers.resize].forEach((observer) => observer.callback([]));
-            }
+            const next = sized.map(sizeOf);
+            const changed = sized.filter((_, index) => next[index] !== seen[index]);
+            seen = next;
+            // As a browser: only who observes one of them is told.
+            [...browser.observers.resize].filter(({ targets }) => changed.some((element) => targets.has(element)))
+                .forEach((observer) => observer.callback([]));
             if (!browser.frames.size) return;
             browser.runFrame();
         }

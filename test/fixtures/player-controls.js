@@ -60,8 +60,7 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
         if (!state.chapter) return null;
         const last = partBox(state.left.at(-1))();
         const from = last.left + last.width + 2 * GAP;
-        const reserve = isOn(row, 'data-ynv-fullscreen-controls') ? value(row, '--ynv-controls-reserve') : 0;
-        return { ...rowBox(), left: from, width: Math.max(0, Math.min(state.chapter, leftBox().left + leftBox().width - reserve - from)) };
+        return { ...rowBox(), left: from, width: Math.max(0, Math.min(state.chapter, leftBox().left + leftBox().width - from)) };
     });
     const rightControls = make(row, 'ytp-right-controls', rightBox);
     make(player, 'ytp-volume-popover', () => state.above);
@@ -81,12 +80,14 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
     const meets = (a, b) => a.left < b.left + b.width - 1 && a.left + a.width - 1 > b.left && a.top < b.top + b.height - 1 && a.top + a.height - 1 > b.top;
     return {
         state, bar, seekBar, controlRow: row, leftControls, rightControls, gridButtons, gridButton, read, parts,
-        elements: [bar, row, leftControls, rightControls, gridButtons, ...leftControls.children],
+        elements: [bar, row, leftControls, rightControls, gridButtons, gridButton, ...leftControls.children],
         // Whether a touch on the middle of it arrives: it is cut off at the edge of the player.
         isReachable: (name) => {
             const x = read(rightControls).left + BUTTONS[name] + 24;
             return x < base().left + base().width;
         },
+        // How far a finger still means the seek bar, above the upper edge of the bar.
+        isOnSeekBar: () => gridButton.rect && read(gridButton).top < barBox().top && read(gridButton).top + 48 > barBox().top - 29,
         isRowInPlayer: () => read(rightControls).left + RIGHT_WIDTH <= base().left + base().width + 0.5,
         hasOverlap: () => {
             const all = [...parts(), read(rightControls), ...(gridButton.rect ? [read(gridButton)] : [])];

@@ -10,7 +10,6 @@
     const TOLERANCE_PX = 1.5;
     const REWRITE_PX = 0.5;
     const MIN_LEFT_PX = 48; // one button, to play and to stop
-    const GAP_PX = 8; // on each side of the button between the two groups
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
     const QUIET_BLOCKS = Object.freeze(['player-outside-viewport', 'bar-not-in-player', 'controls-fit']);
 
@@ -57,23 +56,13 @@
         const wanted = findRoom(boxes);
         const width = applied && Math.abs(applied.width - wanted) < REWRITE_PX ? applied.width : round(wanted);
         const need = applied?.isTight ? applied.need : measureNeed(snapshot, boxes);
-        const room = width - boxes.rightControls.width;
-        const button = snapshot.elements.gridButton?.rect;
-        // While the controls are hidden it has no box. Its room stays, or the row would move
-        // each time they come back.
-        const reserve = button?.width > 0 ? Math.ceil(button.width) + 2 * GAP_PX
-            : (snapshot.playerParts.isAutoHidden && applied?.wanted) || 0;
-        // The button between the groups keeps its place in the row if it can. It has
-        // another way out (fullscreen-grid-policy.js); the left side has none.
-        const [isTight, kept] = [[false, reserve], [true, reserve], [false, 0]]
-            .find(([tight, space]) => (tight ? need.tight : need.loose) <= room - space) ?? [true, 0];
-        return { width, reserve: kept, wanted: reserve, isTight, need };
+        const isTight = need.loose > width - boxes.rightControls.width;
+        return { width, isTight, need };
     }
 
-    const toOperations = ({ width, reserve, isTight }) => [
+    const toOperations = ({ width, isTight }) => [
         { target: 'controlRow', kind: 'property', name: '--ynv-controls-width', value: `${width}px` },
-        { target: 'controlRow', kind: 'property', name: '--ynv-controls-reserve', value: `${reserve}px` },
-        // Last, so that the rule never matches without its values.
+        // Last, so that the rule never matches without its value.
         { target: 'controlRow', kind: 'attribute', name: 'data-ynv-fullscreen-controls', value: isTight ? 'tight' : 'active' }
     ];
 
