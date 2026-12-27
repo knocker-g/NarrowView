@@ -18,7 +18,14 @@
     const move = (box, x, y) => ({ ...box, left: box.left + x, top: box.top + y });
     const meets = (a, b, gap) => a.left < right(b) + gap && right(a) + gap > b.left && a.top < bottom(b) + gap && bottom(a) + gap > b.top;
 
-    const listOthers = ({ elements, playerParts }) => [...playerParts.left, ...playerParts.flexible, ...playerParts.above, elements.rightControls.rect];
+    // The right group is still outside of the player when all corrections begin. Where it is
+    // about to come is not free either, or this button would be on the way out for a moment.
+    function listOthers({ elements, playerParts }) {
+        const [player, bar, group] = [elements.player.rect, elements.controlBar.rect, elements.rightControls.rect];
+        const coming = right(group) > right(player) + TOLERANCE_PX
+            ? [{ ...group, left: right(player) - (bar.left - player.left) - group.width }] : [];
+        return [...playerParts.left, ...playerParts.flexible, ...playerParts.above, group, ...coming];
+    }
     // Also where some of it is not there or not measured, which is told by the capability.
     const listAll = ({ elements, playerParts }) => [
         ...['player', 'controlBar', 'gridButton', 'rightControls'].map((name) => elements[name]?.rect ?? null),

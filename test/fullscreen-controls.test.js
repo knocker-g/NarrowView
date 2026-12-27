@@ -89,6 +89,22 @@ test('the button between the groups: kept in the row where there is room, raised
     }
 });
 
+test('the way out is never covered on the way there, whichever is corrected first', () => {
+    const session = open({ left: FULL });
+    const seen = [];
+    const { buttons } = session;
+    const { setAttribute } = buttons.gridButtons;
+    buttons.gridButtons.setAttribute = (...args) => {
+        setAttribute(...args);
+        const [button, right] = [buttons.gridButton, buttons.rightControls].map(buttons.read);
+        seen.push(button.left < right.left + right.width && button.left + button.width > right.left && button.top + button.height > right.top);
+    };
+    session.enter();
+    session.wait();
+    assert.deepEqual(seen, [false], 'written once, and right at once');
+    assert.equal(session.marks()[1], 'raised');
+});
+
 test('it is not raised onto what comes up above the row', () => {
     const session = enter({ left: FULL });
     const { buttons } = session;
@@ -137,7 +153,7 @@ test('outside of fullscreen the controls are not read at all', () => {
 test('a page that finishes its move without a word is found by one of the few later checks', () => {
     // Each by its own check: with the others there, one of them would do for all.
     const [controls, grid, video] = ['fullscreen-controls-policy', 'fullscreen-grid-policy', 'fullscreen-video'].map((name) => `src/${name}.js`);
-    for (const [missing, marks] of [[[grid, video], ['active', null]], [[controls, video], [null, 'active']], [[], ['active', 'raised']]]) {
+    for (const [missing, marks] of [[[grid, video], ['active', null]], [[controls, video], [null, 'raised']], [[], ['active', 'raised']]]) {
         const session = enter({ left: FULL }, { missing });
         session.browser.navigate(urlOf('B'));
         session.root.attributes['video-id'] = 'B'.repeat(11);
@@ -320,6 +336,8 @@ test('rules: the nearest free place, and none when there is none', () => {
     assert.equal(plan(snapshotOf({ right, grid: box(252, 363, 48, 48) }), values), null, 'no longer needed');
     const full = [{ left: 16, top: 363, width: 320, height: 48 }];
     assert.deepEqual(plan(snapshotOf({ right, left: full })), { x: 0, y: -70, isRaised: true });
+    // 306 to 354 would be free now, but not once the right group has come to 357.4.
+    assert.equal(plan(snapshotOf({ left: [{ left: 16, top: 363, width: 284, height: 48 }] })).isRaised, true);
     assert.equal(plan(snapshotOf({ right, left: full, above: [{ left: 0, top: 200, width: 521, height: 150 }] })), null);
     const listOpen = { ...taken, playerParts: { ...taken.playerParts, isGridOpen: true } };
     assert.equal(findBlock(listOpen), 'list-open');
