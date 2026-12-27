@@ -197,3 +197,32 @@ test('the style sheet: only the marked box of a fullscreen page in landscape, an
     }
     assert.doesNotMatch(css, /display|visibility|opacity|overflow|transform|zoom|scale|pointer-events|touch-action|chat/);
 });
+
+test('rules: when it does not apply, what it remembers and what counts as a failure', () => {
+    const box = (left, top, width, height) => ({ status: 'MEASURED', rect: { left, top, width, height } });
+    const at = ({ view = { width: 923, height: 411 }, panel = box(521, 0, 402, 411), playlist = panel, player = box(0, 0, 521, 411) } = {}) => ({
+        clientViewport: view, identity: { rootKey: 1 }, elements: { player, playlist, playlistPanel: panel, nativeChat: { status: 'MISSING' } },
+        stage: { playlist: { status: 'MEASURED', isVisible: true, isCollapsed: false } }
+    });
+    assert.equal(policy.findBlock(at()), null);
+    assert.equal(policy.findBlock(at({ view: { width: 923, height: 923 } })), 'not-landscape');
+    assert.equal(classifyPlaylistState(at({ panel: { status: 'MISSING' }, playlist: box(521, 0, 402, 411) })), 'ABSENT');
+
+    // Its own width cannot be seen any more once it is corrected.
+    const first = policy.plan(at({ view: { width: 1000, height: 411 }, panel: box(660, 0, 340, 411) }));
+    assert.deepEqual(first, { own: 340, width: 340 });
+    const wide = at({ view: { width: 1200, height: 411 }, panel: box(900, 0, 300, 411) });
+    assert.deepEqual(policy.plan(wide, { own: 402, width: 350 }), { own: 402, width: 402 });
+
+    const values = { own: 402, width: 323 };
+    const fits = { panel: box(600, 0, 323, 411), player: box(0, 0, 600, 411) };
+    const failure = (changes) => policy.findFailure(at({ ...fits, ...changes }), { values });
+    assert.equal(failure({}), null);
+    assert.equal(failure({ playlist: box(600, 8, 323, 403) }), 'playlist-not-filling');
+    assert.equal(failure({ playlist: box(600, 0, 323, 300) }), 'playlist-not-filling');
+    assert.equal(failure({ playlist: box(600, 0, 300, 411) }), 'width-not-effective');
+    assert.equal(failure({ player: box(0, 0, 700, 411) }), 'player-under-playlist');
+
+    // Closing it or turning the screen is not a failure of the correction.
+    assert.deepEqual(['not-landscape', 'playlist:COLLAPSED', 'panel-not-at-edge'].map(policy.isForeign), [true, true, false]);
+});

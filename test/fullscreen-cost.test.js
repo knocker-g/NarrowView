@@ -251,3 +251,12 @@ test('nothing of an earlier page runs in a later one', () => {
     browser.runTimers();
     assert.equal(ran, 0);
 });
+
+test('fullscreen of which no event has told is noticed with whatever comes first', () => {
+    const { browser, lifecycle } = connect();
+    lifecycle.start();
+    browser.runFrame();
+    browser.document.fullscreenElement = browser.document.documentElement;
+    lifecycle.requestMeasure('settle-check');
+    assert.equal(lifecycle.getStatus().fullscreen, 'DOCUMENT', 'before the frame');
+});
