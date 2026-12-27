@@ -283,10 +283,10 @@ test('rules: where the row of buttons is left alone', () => {
         [{ view: [411.4, 923.4] }, 'not-landscape'], [{ view: [500, 500] }, 'not-landscape'],
         [{ player: box(-2, 0, 521.4, 411.4) }, 'player-outside-viewport'], [{ player: box(404, 0, 521.4, 411.4) }, 'player-outside-viewport'],
         [{ bar: box(-3, 353, 900, 58) }, 'bar-not-in-player'],
-        [{ player: box(0, 0, 303, 411.4) }, 'player-too-narrow'],
-        [{ right: box(760, 363, 0, 48) }, 'unknown-controls'], [{ right: box(500, 363, 250, 48) }, 'unknown-controls']
+        [{ player: box(0, 0, 223, 411.4) }, 'player-too-narrow'], [{ right: box(500, 363, 450, 48) }, 'player-too-narrow'],
+        [{ right: box(760, 363, 0, 48) }, 'unknown-controls']
     ]) assert.equal(findBlock(snapshotOf(change)), reason);
-    assert.equal(findBlock(snapshotOf({ player: box(0, 0, 304, 411.4), right: box(760, 363, 130, 48) })), null, 'exactly 280 is enough');
+    assert.equal(findBlock(snapshotOf({ player: box(0, 0, 224, 411.4) })), null, 'the right group and one button');
     assert.equal(findStartBlock(snapshotOf()), null);
     const fits = snapshotOf({ player: box(0, 0, 923.4, 411.4) });
     assert.deepEqual([findStartBlock(fits), plan(fits)], ['controls-fit', null]);

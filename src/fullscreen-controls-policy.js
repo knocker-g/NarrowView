@@ -9,8 +9,7 @@
     const FEATURE = 'fullscreenControls';
     const TOLERANCE_PX = 1.5;
     const REWRITE_PX = 0.5;
-    // Below this the page has a layout for small players of its own to use.
-    const MIN_WIDTH_PX = 280;
+    const MIN_LEFT_PX = 48; // one button, to play and to stop
     const GAP_PX = 8; // on each side of the button between the two groups
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
     const QUIET_BLOCKS = Object.freeze(['player-outside-viewport', 'bar-not-in-player', 'controls-fit']);
@@ -30,8 +29,8 @@
         if (view.width <= view.height) return 'not-landscape';
         if (boxes.player.left < -TOLERANCE_PX || right(boxes.player) > view.width + TOLERANCE_PX) return 'player-outside-viewport';
         if (boxes.controlBar.left < boxes.player.left - TOLERANCE_PX) return 'bar-not-in-player';
-        if (findRoom(boxes) < MIN_WIDTH_PX) return 'player-too-narrow';
-        if (!(boxes.rightControls.width > 0) || boxes.rightControls.width > findRoom(boxes) / 2) return 'unknown-controls';
+        if (!(boxes.rightControls.width > 0)) return 'unknown-controls';
+        if (findRoom(boxes) < boxes.rightControls.width + MIN_LEFT_PX) return 'player-too-narrow';
         return null;
     }
 
