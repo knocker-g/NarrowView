@@ -130,6 +130,40 @@
         left: calc(var(--ynv-places-width) / 2 + var(--ynv-places-side) - 48px);
     }
 
+    /* --- one circle on each button, pressed or not --- */
+
+    /* The page lights a button by a smaller shape on it, made for its own places. Here it is
+       as large as the circle, so that both are one. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button)::after {
+        inset: 1.5% !important;
+        border-radius: 50% !important;
+    }
+
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-right-controls .ytp-button::before {
+        width: 97% !important;
+        height: 97% !important;
+        border-radius: 50% !important;
+    }
+
+    /* After a touch a browser goes on as if a pointer were there. Lit is what is pressed. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button):hover:not(:active)::after,
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-right-controls .ytp-button:hover:not(:active)::before {
+        background-color: transparent !important;
+    }
+
+    /* The page's frame for the keyboard, round as the circle that it is around. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-probably-keyboard-focus .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button, .ytp-subtitles-button, .ytp-settings-button, .ytp-fullscreen-button):focus {
+        border-radius: 50% !important;
+    }
+
+    /* The page's sign of playing and pausing, a larger circle with the same icon, comes at the
+       very place of the button. While the button is seen it tells the same. The sign is not
+       seen then, but still told to assistive technology. It is seen as ever while the controls
+       are hidden, and with a text (volume, speed). */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):not(.ytp-autohide) .ytp-bezel-text-hide > .ytp-bezel {
+        opacity: 0 !important;
+    }
+
     /* --- volume, subtitles, settings at the upper right --- */
 
     #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-settings-button, .ytp-subtitles-button, .ytp-mute-button.ytp-standalone-mute-button) {

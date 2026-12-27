@@ -348,7 +348,26 @@ test('the style sheet: only under a finger, only with both marks, and never what
         assert.match(selector, /\[data-ynv-control-places="(page|fullscreen)"\]/, selector);
         for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
         if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|margin|padding|transform|scale/, selector);
-        assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
+        if (!selector.endsWith('.ytp-bezel')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
     }
     assert.equal(TURNED.view[0] > TURNED.view[1], true);
+});
+
+test('the style sheet: a pressed button shows one circle, and what the page tells is still told', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*:[^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body.trim()]);
+    // The sign in the middle: only while the controls are seen, only the one without a text, and
+    // not taken away from assistive technology.
+    const signs = rules.filter(([selector]) => selector.includes('ytp-bezel'));
+    assert.equal(signs.length, 1);
+    assert.match(signs[0][0], /:not\(\.ytp-autohide\) \.ytp-bezel-text-hide > \.ytp-bezel$/);
+    assert.equal(signs[0][1], 'opacity: 0 !important;');
+    // The light of a pressed button stays; only that of a pointer which is not there goes.
+    const lights = rules.filter(([, body]) => body.includes('background-color'));
+    assert.equal(lights.length, 1);
+    for (const selector of lights[0][0].split(/,\s*(?=#movie_player)/)) assert.match(selector, /:hover:not\(:active\)::(before|after)$/);
+    for (const [selector, body] of rules) {
+        assert.doesNotMatch(body, /animation|transition|box-shadow|outline/, selector);
+        if (/::(before|after)$/.test(selector)) assert.doesNotMatch(body, /pointer-events|content/, selector);
+    }
 });
