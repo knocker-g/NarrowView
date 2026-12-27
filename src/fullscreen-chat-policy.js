@@ -6,20 +6,12 @@
 // own width of the panel only, never by the player, the picture or the controls: those
 // follow the chat, and nothing leads back.
 (function (global) {
-    const { classifyChatState } = typeof require === 'function'
-        ? require('./chat-state.js') : global.YouTubeNarrowViewChatState;
+    const isNode = typeof require === 'function';
+    const { classifyChatState } = isNode ? require('./chat-state.js') : global.YouTubeNarrowViewChatState;
+    const { TOLERANCE_PX, MIN_SHARE, findWidth, isAtEdge, isInside } = isNode ? require('./side-panel.js') : global.YouTubeNarrowViewSidePanel;
 
     const FEATURE = 'fullscreenChat';
-    const TOLERANCE_PX = 1.5;
     const REWRITE_PX = 0.5;
-    // A target that is still to be judged on devices.
-    const WIDTH_SHARE = 0.35;
-    // The page's own lower limit for this column. Below it messages and the header of the
-    // chat break into too many lines.
-    const MIN_WIDTH_PX = 300;
-    // On a small screen the picture keeps at least as much as the chat gets.
-    const MAX_SHARE = 0.5;
-    const MIN_SHARE = 0.2; // boxes passing through an animation
     // More than the page's own gap above the chat (24): something else is there.
     const MAX_GAP_PX = 40;
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
@@ -38,14 +30,11 @@
         const chatState = classifyChatState(snapshot);
         if (chatState !== 'OPEN') return `chat:${chatState}`;
         if (chat.width < view.width * MIN_SHARE || panel.height < view.height * MIN_SHARE) return 'transient:chat';
-        // Beside the player at the right edge, as the page has it in a phone browser.
-        if (Math.abs(right(panel) - view.width) > TOLERANCE_PX || panel.left < view.width * MIN_SHARE) return 'panel-not-at-edge';
-        if (chat.left < panel.left - TOLERANCE_PX || right(chat) > right(panel) + TOLERANCE_PX) return 'chat-not-in-panel';
+        if (!isAtEdge(view, panel)) return 'panel-not-at-edge';
+        if (!isInside(panel, chat)) return 'chat-not-in-panel';
         if (chat.top < panel.top - TOLERANCE_PX || chat.top > panel.top + MAX_GAP_PX) return 'chat-not-first';
         return null;
     }
-
-    const findWidth = (view, own) => Math.min(Math.max(MIN_WIDTH_PX, view.width * WIDTH_SHARE), view.width * MAX_SHARE, own);
 
     // Judged by the panel, not by the screen: a keyboard can change that one.
     const isFilled = ({ panel, chat }) =>

@@ -17,12 +17,13 @@ const PLACES = ['controlPlaces', 'panelButtons'];
 // What cannot work without another one: it is taken back with it.
 const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
-const FEATURES = ['fullscreenChat', 'fullscreenVideo', ...TOUCH, ...PLACES, 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
-const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid'];
+const FEATURES = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...TOUCH, ...PLACES, 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
 const createFullscreen = () => createFullscreenPage({ connect: false, panel: {}, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
+const createWithPlaylist = () => createFullscreenPage({ connect: false, panel: { playlist: true }, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
 const hasNothing = (element) => Object.keys(element.attributes).length === 0;
 const PAGES = {
     watchColumn: {
@@ -52,6 +53,13 @@ const PAGES = {
         create: createFullscreen,
         prepare: (page) => page.enter(),
         isCorrected: ({ chat, player }) => Math.abs(chat.rect[2] - 323.2) < 0.1 && chat.rect[0] === player.rect[0] && chat.rect[3] === player.rect[3],
+        isUntouched: ({ chatPanel }) => hasNothing(chatPanel),
+        wait: (page) => page.wait()
+    },
+    fullscreenPlaylist: {
+        create: createWithPlaylist,
+        prepare: (page) => { page.enter(); page.showPlaylist(); },
+        isCorrected: ({ playlist, player }) => Math.abs(playlist.rect[2] - 323.2) < 0.1 && playlist.rect[0] === player.rect[0] && playlist.rect[3] === player.rect[3],
         isUntouched: ({ chatPanel }) => hasNothing(chatPanel),
         wait: (page) => page.wait()
     },
@@ -153,6 +161,8 @@ const NEEDED_BY = {
     'src/fullscreen-video-policy.js': ['fullscreenVideo'],
     'src/fullscreen-video.js': ['fullscreenVideo'],
     'src/fullscreen-chat-policy.js': ['fullscreenChat'],
+    'src/fullscreen-playlist-policy.js': ['fullscreenPlaylist'],
+    'src/side-panel.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo'],
     'src/fullscreen-controls-policy.js': ['fullscreenControls'],
     'src/fullscreen-grid-policy.js': ['fullscreenGrid'],
     'src/watch-column-policy.js': ['watchColumn'],
@@ -163,11 +173,11 @@ const NEEDED_BY = {
     'src/watch-details-policy.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/chat-state.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/chat-state.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/touch-controls-policy.js': [...TOUCH, ...PLACES],
     'src/control-places-policy.js': PLACES,
     'src/player-room.js': [...PLACES, 'fullscreenControls', 'fullscreenGrid'],
-    'src/video-content.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/video-content.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
 };
 
@@ -231,7 +241,7 @@ test('what fails halfway through its connection leaves no listener and hears of 
 
 const throwFor = (name) => `if (name === '${name}' && window.faults('watch')) throw new Error('injected');`;
 
-const FULLSCREEN_PARTS = ['playerControls', 'chatPanel'];
+const FULLSCREEN_PARTS = ['playerControls', 'chatPanel', 'playlistPanel'];
 test('what one feature needs observed cannot be found: only that one waits, and it comes back', () => {
     const cases = [
         ['function findControlBoxes(root) {', "if (window.faults('watch')) throw new Error('injected');", ['watchColumn', 'channelRow'], 'controls'],
@@ -239,7 +249,8 @@ test('what one feature needs observed cannot be found: only that one waits, and 
         ['function locatePart(root, name) {', throwFor('chatEntry'), ['entryWait', 'landscapeCards'], 'chatEntry'],
         ['const locatePlayerBox = (root, name) => {', "if (window.faults('watch')) throw new Error('injected');",
             ['fullscreenControls', 'fullscreenGrid', 'panelButtons'], 'playerControls', IN_FULLSCREEN],
-        ['function locateChatPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenChat'], 'chatPanel', IN_FULLSCREEN]
+        ['function locateChatPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenChat'], 'chatPanel', IN_FULLSCREEN],
+        ['function locatePlaylistPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenPlaylist'], 'playlistPanel', IN_FULLSCREEN]
     ];
     for (const [place, code, blind, part, kinds = Object.keys(PAGES)] of cases) {
         for (const kind of kinds) {
@@ -394,7 +405,7 @@ test('a feature whose own release fails as well is taken back all the same', () 
 // An empty style attribute can stay when taking that away is what has failed.
 const isOurs = (element) => /ynv/.test(JSON.stringify(element.attributes));
 const TARGET = {
-    watchColumn: 'primary', chatFit: 'chat', fullscreenChat: 'chatPanel', fullscreenVideo: 'video', fullscreenControls: 'controlRow', fullscreenGrid: 'gridButtons'
+    watchColumn: 'primary', chatFit: 'chat', fullscreenChat: 'chatPanel', fullscreenPlaylist: 'chatPanel', fullscreenVideo: 'video', fullscreenControls: 'controlRow', fullscreenGrid: 'gridButtons'
 };
 
 test('a write that throws leaves nothing of it on the page, and counts as a failure', () => {
@@ -569,7 +580,7 @@ test('a page that cannot be read in the middle of the work is no failure either'
 
 const POLICY_FILES = {
     watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js',
-    fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
+    fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenPlaylist: 'src/fullscreen-playlist-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
     ...Object.fromEntries(TOUCH.map((name) => [name, 'src/touch-controls-policy.js'])),
     ...Object.fromEntries(PLACES.map((name) => [name, 'src/control-places-policy.js']))
 };

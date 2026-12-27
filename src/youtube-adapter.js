@@ -376,8 +376,8 @@
             };
         }
 
-        // What is on top where the video and chat boxes meet.
-        function readTopmost(player, video, chat) {
+        // What is on top where the boxes of the video and of a panel (chat) meet.
+        function readTopmost(player, video, chat, name = 'CHAT') {
             if (!video || !chat) return { status: STATUS.UNAVAILABLE };
             const a = video.getBoundingClientRect();
             const b = chat.getBoundingClientRect();
@@ -389,7 +389,7 @@
             const element = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2)
                 .find((candidate) => !isOwnOverlay(candidate));
             if (!element) return { status: STATUS.UNAVAILABLE }; // outside the viewport
-            const owner = chat.contains(element) ? 'CHAT'
+            const owner = chat.contains(element) ? name
                 : video.contains(element) || player?.contains(element) ? 'PLAYER' : 'OTHER';
             return { status: STATUS.MEASURED, owner };
         }
@@ -408,7 +408,8 @@
                 // false: visibility or opacity hides it although it has a box.
                 chatVisible: attempt(() => ({ status: STATUS.MEASURED, value: isShown(chat) })),
                 video: attempt(() => readVideoStyle(video)),
-                topmost: attempt(() => readTopmost(player, video, chat))
+                topmost: attempt(() => readTopmost(player, video, chat)),
+                ...(isReadingFullscreen() && { playlist: attempt(() => readPlaylistStage(root)) })
             };
         }
 
@@ -433,6 +434,27 @@
             const panel = locate(root, [CHAT_PANEL]);
             const chat = find(root, 'nativeChat');
             return panel.element && !(chat && panel.element.contains(chat)) ? { status: STATUS.MISSING, element: null, selector: null } : panel;
+        }
+
+        // Only when the playlist is in it.
+        function locatePlaylistPanel(root) {
+            return once(root, 'playlistPanel', () => {
+                const panel = locate(root, [CHAT_PANEL]);
+                const playlist = find(root, 'playlist');
+                return panel.element && !(playlist && panel.element.contains(playlist))
+                    ? { status: STATUS.MISSING, element: null, selector: null } : panel;
+            });
+        }
+
+        // What its box does not tell. The point is only asked for while it is in the panel.
+        function readPlaylistStage(root) {
+            const playlist = locatePlaylistPanel(root).status === STATUS.MEASURED ? locateIn(root, 'playlist') : null;
+            if (playlist?.status !== STATUS.MEASURED) return { status: STATUS.UNAVAILABLE };
+            return {
+                status: STATUS.MEASURED, isVisible: isShown(playlist.element),
+                isCollapsed: playlist.element.getAttribute('collapsed') !== null,
+                topmost: attempt(() => readTopmost(find(root, 'player'), find(root, 'video'), playlist.element, 'PLAYLIST'))
+            };
         }
 
         function readPlayerParts(root) {
@@ -1427,6 +1449,9 @@
                 elements.chatPanel = {
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateChatPanel(root.element)))
                 };
+                elements.playlistPanel = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlaylistPanel(root.element)))
+                };
                 if (isTouch()) {
                     elements.playlistButton = {
                         selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlaylistButton(root.element)))
@@ -1476,6 +1501,7 @@
                 if (PART_NAMES.includes(name)) return locatePart(root.element, name);
                 if (name === 'infoRow') return locateInfoRow(root.element);
                 if (name === 'chatPanel') return locateChatPanel(root.element);
+                if (name === 'playlistPanel') return locatePlaylistPanel(root.element);
                 if (Object.hasOwn(PLAYER_BOXES, name)) return locatePlayerBox(root.element, name);
                 return name === 'column' ? locateColumn(root.element) : locateIn(root.element, name);
             }));
@@ -1572,6 +1598,7 @@
                 ...[...ELEMENTS.filter((name) => !BASE_ELEMENTS.includes(name)), ...(watchesMore ? ['chatIframe'] : [])]
                     .flatMap((name) => findOptional(name, inRoots(findElements(name)))),
                 ...(isReadingFullscreen() ? findOptional('chatPanel', inRoots((root) => [locateChatPanel(root).element])) : []),
+                ...(isReadingFullscreen() ? findOptional('playlistPanel', inRoots((root) => [locatePlaylistPanel(root).element])) : []),
                 // The page sizes its controls later than the player. The button between the
                 // groups loses its box each time they hide, which matters only until it is placed.
                 ...(isReadingFullscreen() ? findOptional('playerControls', inRoots((root) => {

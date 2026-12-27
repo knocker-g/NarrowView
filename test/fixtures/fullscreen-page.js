@@ -76,7 +76,7 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
         probe: (name, detail) => { events.push(`${detail.state}:${detail.reason}`); probe?.(name, detail); }
     });
 
-    const sized = [player, video, chat, ...(chatPanel ? [chatPanel.panel] : []), ...(buttons?.elements ?? [])];
+    const sized = [player, video, chat, ...(chatPanel ? [chatPanel.panel, chatPanel.playlist] : []), ...(buttons?.elements ?? [])];
     const sizeOf = (element) => {
         if (!element.rect) return null;
         const { width, height } = element.getBoundingClientRect();
@@ -126,7 +126,7 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
     };
     const api = {
         page, browser, window, document, root, player, video, chat, iframe, details, lifecycle, adapter,
-        controller, feature, chatPanel: chatPanel?.panel, panelState: chatPanel?.state, buttons, controlRow: buttons?.controlRow, gridButtons: buttons?.gridButtons, events, outcomes, settle, wait, box, resize, placeVideo,
+        controller, feature, chatPanel: chatPanel?.panel, playlist: chatPanel?.playlist, panelState: chatPanel?.state, buttons, controlRow: buttons?.controlRow, gridButtons: buttons?.gridButtons, events, outcomes, settle, wait, box, resize, placeVideo,
         measurements: () => measurements,
         isApplied: () => video.getAttribute('data-ynv-fullscreen-fit') === 'active',
         // Puts every box where the device had it, without telling anyone.
@@ -152,12 +152,30 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
             place(player, DEVICE.player);
             [chat, iframe].forEach((element) => place(element, DEVICE.chat));
         },
+        // The page has one of them open at a time in their box. isAlone: false is both.
+        showPlaylist({ isAlone = true, topmost = chatPanel.playlist } = {}) {
+            place(player, DEVICE.player);
+            if (isAlone) [chat, iframe].forEach((element) => place(element, null));
+            place(chatPanel.playlist, DEVICE.chat);
+            document.topmost = topmost;
+        },
+        showChat() {
+            place(chatPanel.playlist, null);
+            api.openChat();
+            document.topmost = iframe;
+        },
+        // Neither: the page takes the box away.
+        showNone() {
+            place(player, [0, 36, 923.4, 411.4]);
+            [chat, iframe, chatPanel.playlist].forEach((element) => place(element, null));
+        },
         exit() {
             resize([857, 412]);
             place(player, [0, 56, 560, 315]);
             page.offset = [0, 0];
             page.size = [560, 315];
             [chat, iframe].forEach((element) => place(element, [570, 56, 287, 315]));
+            if (chatPanel) place(chatPanel.playlist, null);
             browser.setFullscreen(null);
         },
         place

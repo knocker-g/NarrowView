@@ -221,11 +221,11 @@
         }
         // Why each of these is applied or not, and on how many videos it has failed.
         const NAMES = {
-            fullscreenChat: 'fullscreenChatFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
+            fullscreenChat: 'fullscreenChatFit', fullscreenPlaylist: 'playlistFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
             watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit'
         };
         const ANYWHERE = ['touchControls', 'controlPlaces'];
-        const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons'];
+        const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons'];
         // The copy has little room: only those that can work where the page is now.
         const isOfInterest = (name) => ANYWHERE.includes(name) || IN_FULLSCREEN.includes(name) === isInFullscreen();
         function describeCorrections() {

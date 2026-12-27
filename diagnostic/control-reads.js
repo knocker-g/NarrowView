@@ -42,7 +42,7 @@
     // Everything that src/ puts on an element; a test compares both.
     const OWN_MARKS = Object.freeze([
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer',
-        'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-controls', 'fullscreen-fit',
+        'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-controls', 'fullscreen-fit',
         'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'control-places', 'panel-buttons', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));

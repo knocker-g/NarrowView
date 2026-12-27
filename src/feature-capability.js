@@ -12,7 +12,7 @@
         ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
     });
     // Features that work in fullscreen; all others belong to the normal page.
-    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid']);
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
@@ -25,6 +25,7 @@
     const IN_COLUMN = ['column', 'details'];
     const WATCHED = Object.freeze({
         fullscreenChat: ['chatPanel'],
+        fullscreenPlaylist: ['playlistPanel', 'playlist'],
         panelButtons: ['playerControls', 'playlistButton'],
         fullscreenControls: ['playerControls'],
         fullscreenGrid: ['playerControls'],
@@ -94,14 +95,27 @@
             }) ?? supported();
         },
 
+        fullscreenPlaylist: ({ clientViewport, elements, fullscreen, stage }) => {
+            if (fullscreen.state === 'NONE') return result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE');
+            const absent = ['playlist', 'playlistPanel'].find((name) => ABSENT.includes(elements[name]?.status));
+            if (absent) return result(CAPABILITY.UNSUPPORTED, `${absent}:${elements[absent].status}`);
+            return firstUnmeasured({
+                fullscreen, clientViewport, player: elements.player, playlist: elements.playlist, playlistPanel: elements.playlistPanel,
+                playlistStage: stage?.playlist
+            }) ?? supported();
+        },
+
+        // Either of the two panels is enough, and one that cannot be read does not matter
+        // while the other one can: which of them is open is up to its policy.
         fullscreenVideo: ({ clientViewport, elements, fullscreen, stage }) => {
             if (fullscreen.state === 'NONE') return result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE');
-            if (ABSENT.includes(elements.nativeChat.status)) {
+            const isPlaylist = elements.nativeChat.status !== 'MEASURED' && stage?.playlist?.status === 'MEASURED';
+            if (!isPlaylist && ABSENT.includes(elements.nativeChat.status)) {
                 return result(CAPABILITY.UNSUPPORTED, `nativeChat:${elements.nativeChat.status}`);
             }
             return firstUnmeasured({
                 fullscreen, clientViewport, player: elements.player, video: elements.video,
-                nativeChat: elements.nativeChat, videoStyle: stage?.video
+                ...(isPlaylist ? { playlist: elements.playlist } : { nativeChat: elements.nativeChat }), videoStyle: stage?.video
             }) ?? supported();
         },
 

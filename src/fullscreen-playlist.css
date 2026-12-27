@@ -1,0 +1,30 @@
+/*
+ * The playlist beside the fullscreen player: the same part of the screen as the chat gets in
+ * the same box (src/side-panel.js), from the upper to the lower edge, without the gap, the
+ * frame and the corners that it has in a page. The player takes the rest by itself.
+ *
+ * Only the outer boxes. Its rows, their pictures and their buttons stay as the page has them.
+ */
+@media (orientation: landscape) {
+    /* What a device keeps free for a camera or its corners is added to the width. */
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-playlist] {
+        box-sizing: border-box !important;
+        width: calc(var(--ynv-fs-playlist-width) + env(safe-area-inset-right, 0px)) !important;
+        min-width: 0 !important;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0 !important;
+    }
+
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-playlist] ytd-playlist-panel-renderer:not([collapsed]) {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+    }
+
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-playlist] ytd-playlist-panel-renderer:not([collapsed]) > #container {
+        border: 0 !important;
+        border-radius: 0 !important;
+    }
+}
