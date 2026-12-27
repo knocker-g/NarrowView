@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Narrow View Trial P6-1",
-  "version": "0.1.0.30",
-  "version_name": "0.1.0 P6-1",
-  "description": "Local trial build. Corrects like the product, and records the player controls and fullscreen transitions. Not for distribution.",
+  "name": "Narrow View Trial P6-1R",
+  "version": "0.1.0.31",
+  "version_name": "0.1.0 P6-1R",
+  "description": "Local trial build. Corrects like the product, and records the page layout, the player controls and fullscreen transitions. Not for distribution.",
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
@@ -43,6 +43,7 @@
         "src/corrections.js",
         "trial/page-compare.js",
         "diagnostic/control-reads.js",
+        "diagnostic/layout-reads.js",
         "diagnostic/control-log.js",
         "trial/trial.js",
         "diagnostic/boot.js"

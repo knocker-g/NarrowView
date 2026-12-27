@@ -15,9 +15,14 @@
         expand: '.ytp-expand-right-bottom-section-button', overflow: '.ytp-overflow-button',
         grid: '.ytp-fullscreen-grid', gridOpen: '.ytp-fullscreen-grid-expand-button', gridHint: '.ytp-fullerscreen-edu-button',
         more: '.ytp-more-videos-button', quick: '.ytp-fullscreen-quick-actions', list: '.ytp-playlist-menu-button',
-        menu: '.ytp-settings-menu'
+        menu: '.ytp-settings-menu',
+        right: '.ytp-right-controls', left: '.ytp-left-controls', size: '.ytp-size-button', autonav: '.ytp-autonav-toggle'
     });
     const EXIT = 'exit';
+    // The controls at the right end of the bar, which are lost together.
+    const RIGHT = Object.freeze(['right', 'subtitles', 'autonav', 'settings', 'size', 'expand', 'overflow', EXIT]);
+    // Five points for what is looked for, and for the others the middle alone.
+    const AIMED = Object.freeze([...RIGHT, 'play', 'menu', 'chat']);
     // Items of the menu that are nothing but a speed, and parts that only that menu has.
     const SPEED_PARTS = '.ytp-variable-speed-panel-content, .ytp-speedslider-component, .ytp-variable-speed-panel-slider-container';
     const SPEED = /^\d(?:[.,]\d{1,2})?$/;
@@ -32,6 +37,12 @@
         'chat', 'chat-container', 'chatframe', 'playlist', 'content', 'page-manager', 'ytd-player', 'container',
         'donation-shelf', 'ticket-shelf', 'offer-module', 'teaser-carousel', 'show-hide-button', 'header', 'cinematics-container'
     ]);
+    // Everything that src/ puts on an element; a test compares both.
+    const OWN_MARKS = Object.freeze([
+        'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer',
+        'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-fit', 'info-lines', 'landscape-card',
+        'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
+    ].map((name) => `data-ynv-${name}`));
     const OWN_TAGS = /^(?:ytd|yt|tp-yt)-[a-z-]{1,50}$/;
     const PLAIN_TAGS = Object.freeze(['html', 'body', 'div', 'span', 'button', 'a', 'video', 'iframe', 'svg', 'path', 'section', 'img']);
     const PLAYER_CLASS = /^(?:ytp|html5|iv|video)-[a-z-]{1,50}$/;
@@ -57,8 +68,27 @@
 
         const isElement = (node) => node?.nodeType === 1;
         const classesOf = (element) => (element.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
-        const styleOf = (element) => page.getComputedStyle(element);
-        const isRendered = (element) => element.getClientRects().length > 0;
+        // The targets share nearly all of the boxes around them. Within one reading nothing
+        // changes, so each box is asked once; afterwards everything is forgotten.
+        let facts = null;
+        function once(kind, element, ask) {
+            if (!facts) return ask(element);
+            let known = facts.get(element);
+            if (!known) facts.set(element, known = {});
+            if (!(kind in known)) known[kind] = ask(element);
+            return known[kind];
+        }
+        function inOneReading(take) {
+            if (facts) return take();
+            facts = new Map();
+            try {
+                return take();
+            } finally {
+                facts = null;
+            }
+        }
+        const styleOf = (element) => once('style', element, (box) => page.getComputedStyle(box));
+        const isRendered = (element) => once('rendered', element, (box) => box.getClientRects().length > 0);
         // Also what is there but not shown, or there more than once: the adapter would
         // rather not name it, but here that is what is to be told. The selectors are the
         // same, and so is their order: a later one can be a box around the first.
@@ -87,10 +117,10 @@
             }
         }
 
-        const rectOf = (element) => {
-            const { left, top, width, height } = element.getBoundingClientRect();
+        const rectOf = (element) => once('rect', element, (box) => {
+            const { left, top, width, height } = box.getBoundingClientRect();
             return { left, top, right: left + width, bottom: top + height };
-        };
+        });
         const compact = ({ left, top, right, bottom }) => [left, top, right - left, bottom - top].map(round);
         const readView = () => {
             const { clientWidth, clientHeight } = document.documentElement;
@@ -108,14 +138,18 @@
         // --- why it cannot be seen ---
 
         // Every box that hides it by itself, from the inside to the outside.
+        const listHiding = (element) => once('hiding', element, (box) => {
+            const style = styleOf(box);
+            return [
+                style.display === 'none' && `display@${tokenOf(box)}`,
+                style.display !== 'none' && style.contentVisibility === 'hidden' && `content-visibility@${tokenOf(box)}`,
+                Number.parseFloat(style.opacity) <= SEE_THROUGH && `opacity@${tokenOf(box)}`
+            ].filter(Boolean);
+        });
         function findHiding(element) {
-            const causes = [];
-            for (const box of outwards(element)) {
-                const style = styleOf(box);
-                if (style.display === 'none') causes.push(`display@${tokenOf(box)}`);
-                else if (style.contentVisibility === 'hidden' && box !== element) causes.push(`content-visibility@${tokenOf(box)}`);
-                if (Number.parseFloat(style.opacity) <= SEE_THROUGH) causes.push(`opacity@${tokenOf(box)}`);
-            }
+            // What an element does to its content does not hide itself.
+            const causes = listHiding(element).filter((cause) => !cause.startsWith('content-visibility'));
+            for (const box of outwards(element.parentNode)) causes.push(...listHiding(box));
             const invisible = findInherited(element, 'visibility', (value) => ['hidden', 'collapse'].includes(value));
             if (invisible) causes.push(`visibility@${tokenOf(invisible)}`);
             return causes;
@@ -133,19 +167,26 @@
 
         // The boxes that cut something off it. One that is taken out of the flow is only
         // cut by those it is placed in.
+        const describeCutting = (element) => once('cutting', element, (box) => {
+            const style = styleOf(box);
+            const isMoved = (style.transform ?? 'none') !== 'none';
+            return {
+                position: style.position ?? 'static', isMoved,
+                isPlaced: isMoved || (style.position ?? 'static') !== 'static',
+                isCutting: [style.overflowX, style.overflowY].some((value) => value && value !== 'visible') ||
+                    (style.clipPath ?? 'none') !== 'none' || /paint|strict|content/.test(style.contain ?? '')
+            };
+        });
         function findClipping(element, rect) {
             const cuts = [];
             let visible = { ...rect };
-            let { position } = styleOf(element);
+            let { position } = describeCutting(element);
             for (const box of outwards(element.parentNode)) {
-                const style = styleOf(box);
-                const isPlaced = (style.position ?? 'static') !== 'static' || (style.transform ?? 'none') !== 'none';
-                if (position === 'fixed' && (style.transform ?? 'none') === 'none') continue;
+                const { isMoved, isPlaced, isCutting, ...own } = describeCutting(box);
+                if (position === 'fixed' && !isMoved) continue;
                 if (position === 'absolute' && !isPlaced) continue;
-                position = style.position ?? 'static';
+                ({ position } = own);
                 const isRoot = box === document.documentElement || box === document.body;
-                const cutsX = [style.overflowX, style.overflowY].some((value) => value && value !== 'visible');
-                const isCutting = cutsX || (style.clipPath ?? 'none') !== 'none' || /paint|strict|content/.test(style.contain ?? '');
                 if (!isCutting || isRoot) continue; // what is beyond the page is told as outside
                 const limit = rectOf(box);
                 const excess = findExcess(visible, limit);
@@ -161,14 +202,19 @@
 
         // --- what a finger would meet ---
 
-        const topmost = (x, y) => (document.elementsFromPoint(x, y) ?? []).find((element) => !isOwnOverlay(element)) ?? null;
+        // All that are at a point are listed only when the diagnosis itself is on top.
+        function topmost(x, y) {
+            const first = document.elementFromPoint(x, y);
+            if (!first || !isOwnOverlay(first)) return first;
+            return document.elementsFromPoint(x, y).find((element) => !isOwnOverlay(element)) ?? null;
+        }
 
         // The middle, and four points near the corners: Self, Video, Chat, Player, Beyond
         // the view, or Else.
-        function hitTest(element, rect, scope) {
+        function hitTest(element, rect, scope, isAimed) {
             const inset = 0.2;
             const at = (part, from, to) => from + (to - from) * part;
-            const points = [[0.5, 0.5], [inset, inset], [1 - inset, inset], [inset, 1 - inset], [1 - inset, 1 - inset]]
+            const points = [[0.5, 0.5], [inset, inset], [1 - inset, inset], [inset, 1 - inset], [1 - inset, 1 - inset]].slice(0, isAimed ? 5 : 1)
                 .map(([x, y]) => topmost(at(x, rect.left, rect.right), at(y, rect.top, rect.bottom)));
             const letter = (hit) => {
                 if (!hit) return 'B';
@@ -233,11 +279,11 @@
             const middle = middleOf(rect);
             if (!holds(scope.view, middle)) return finish('OUTSIDE_VIEW');
             if (!holds(visible, middle)) return finish(`CLIPPED:${cuts.at(-1).by}`);
-            const { letters, by } = hitTest(element, rect, scope);
+            const { letters, by } = hitTest(element, rect, scope, AIMED.includes(code));
             const inert = findInherited(element, 'pointerEvents', (value) => value === 'none');
             if (inert) return finish(`NO_POINTER:${tokenOf(inert)}`, letters);
             if (letters[0] !== 'S') return finish(`COVERED:${by ?? 'NONE'}`, letters);
-            if (letters === 'SSSSS') return finish('OK', letters);
+            if (/^S+$/.test(letters)) return finish('OK', letters);
             return finish(by ? `PARTLY:${by}` : 'PARTLY', letters);
         }
 
@@ -339,8 +385,32 @@
             return [...chat.querySelectorAll('iframe')].some((frame) => isRendered(frame) && rectOf(frame).bottom - rectOf(frame).top > 1) ? 'OPEN' : 'COLLAPSED';
         }
 
-        function read() {
-            const [player, chat, playlist, video] = ['player', 'nativeChat', 'playlist', 'video'].map(find);
+        // How wide the page has made the bar, and what it can have taken that from. A bar
+        // that is wider than the player pushes its right end out of it.
+        function readSizes(player, bar, right) {
+            const widthOf = (element) => (element && isRendered(element) ? round(rectOf(element).right - rectOf(element).left) : null);
+            const written = /(?:^|;)\s*width:\s*([\d.]+)px/.exec(bar?.getAttribute('style') ?? '');
+            const agent = page.navigator?.userAgent ?? '';
+            return {
+                player: widthOf(player), bar: widthOf(bar), barWritten: written ? Number(written[1]) : null, right: widthOf(right),
+                inner: [page.innerWidth, page.innerHeight], outer: [page.outerWidth ?? null, page.outerHeight ?? null],
+                // The player takes the size of the window instead of its own when both are named.
+                agent: ['android', 'chrome'].filter((name) => agent.toLowerCase().includes(name)).join('+') || 'NEITHER'
+            };
+        }
+
+        // Whether anything is worth another reading: a few classes and one attribute.
+        function readSignature() {
+            const player = find('player');
+            const bar = player?.querySelector(CONTROLS.bar);
+            const menu = player?.querySelector(CONTROLS.menu);
+            return player ? [classesOf(player).filter((name) => PLAYER_STATES.test(name)).sort().join(' '), bar?.getAttribute('style'), bar && classesOf(bar).includes(EXPANDED),
+                Boolean(menu && isRendered(menu))].join('|') : 'NO_PLAYER';
+        }
+
+        const read = () => inOneReading(readAll);
+        function readAll() {
+            const [player, chat, video] = ['player', 'nativeChat', 'video'].map(find);
             const view = readView();
             const scope = { player, chat, view };
             const states = player ? classesOf(player).filter((name) => PLAYER_STATES.test(name)).sort() : [];
@@ -353,6 +423,7 @@
                 targets[code] = attempt(() => describeElement(code, findAll(name), scope), ['UNREADABLE']);
             }
             const [exit] = query(CONTROLS[EXIT]);
+            const [right] = query(CONTROLS.right);
             return {
                 fullscreen: adapter.readFullscreenKind(),
                 chat: attempt(() => classifyChat(chat)),
@@ -363,10 +434,10 @@
                 view: [view.right, view.bottom],
                 boxes: Object.fromEntries(Object.entries({ player, video }).map(([name, element]) =>
                     [name, element && isRendered(element) ? attempt(() => compact(rectOf(element))) : null])),
+                sizes: attempt(() => readSizes(player, bar, right)),
                 states: states.map((name) => name.replace(/^ytp-/, '')),
                 targets,
                 chatFrame: attempt(() => readChatFrame(scope)),
-                relation: attempt(() => readRelation(chat, playlist)),
                 chain: exit ? attempt(() => readChain(exit), ['UNREADABLE']) : [],
                 unknown: player ? attempt(() => findUnknown(player), ['UNREADABLE']) : []
             };
@@ -383,17 +454,12 @@
             return find('player')?.contains(target) ? `PLAYER:${tokenOf(target)}` : 'ELSEWHERE';
         }
 
-        // What is still on the page of what the corrections write: names and how often.
+        // What is still on the page of what the corrections write: names and how often. They
+        // are asked for by name, so that not every element of the page has to be looked at.
         function readOwnMarks() {
-            const marks = {};
-            const add = (name) => { marks[name] = (marks[name] ?? 0) + 1; };
-            for (const element of document.querySelectorAll('*')) {
-                if (isOwnOverlay(element)) continue;
-                for (const name of element.getAttributeNames()) if (name.startsWith('data-ynv-')) add(name);
-                if (classesOf(element).some((name) => name.startsWith('ynv-'))) add('class');
-                if ((element.getAttribute('style') ?? '').includes('--ynv-')) add('values');
-            }
-            return marks;
+            const count = (selector) => document.querySelectorAll(selector).length;
+            const marks = [...OWN_MARKS.map((name) => [name.replace('data-ynv-', ''), count(`*[${name}]`)]), ['values', count('*[style*="--ynv-"]')]];
+            return Object.fromEntries(marks.filter(([, number]) => number > 0));
         }
 
         const matchesMedia = (query) => Boolean(page.matchMedia?.(query).matches);
@@ -401,8 +467,12 @@
             coarse: matchesMedia('(pointer: coarse)'), hover: matchesMedia('(hover: hover)'), touchPoints: page.navigator?.maxTouchPoints ?? null
         });
 
-        return { read, nameOf, readOwnMarks, readInput };
+        // For the reading of the page around the player (layout-reads.js).
+        const tools = {
+            attempt, inOneReading, find, findAll, tokenOf, outwards, styleOf, rectOf, isRendered, compact, readView, readEdges, readRelation, classifyChat, round
+        };
+        return { read, readSignature, nameOf, readOwnMarks, readInput, tools };
     }
 
-    window.YouTubeNarrowViewControlReads = { CONTROLS, createControlReads };
+    window.YouTubeNarrowViewControlReads = { CONTROLS, RIGHT, OWN_MARKS, createControlReads };
 })(window);

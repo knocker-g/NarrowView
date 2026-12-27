@@ -5,8 +5,8 @@
     const column = window.YouTubeNarrowViewWatchColumnPolicy;
     const chat = window.YouTubeNarrowViewChatFitPolicy;
     const video = window.YouTubeNarrowViewFullscreenVideoPolicy;
-    const { createControlReads } = window.YouTubeNarrowViewControlReads;
-    const { createControlLog, exportControls } = window.YouTubeNarrowViewControlLog;
+    const { RIGHT, createControlReads } = window.YouTubeNarrowViewControlReads;
+    const { createControlLog, exportLog } = window.YouTubeNarrowViewControlLog;
     const MEDIA_EVENTS = Object.freeze(['emptied', 'loadeddata', 'playing']);
     // What moves when the controls or their menu come and go.
     const MOVED_PARTS = Object.freeze(['bar', 'top', 'menu']);
@@ -22,6 +22,8 @@
     let chatFit = null;
     let readDetails = null;
     let readBeforePanel = null;
+    let readMarks = null;
+    let noteCost = null;
     let pageCompare = null;
     let exportAll = null;
     let note = null;
@@ -34,13 +36,16 @@
         readPages: () => pageCompare?.readNow(),
         readDetails: () => readDetails?.(),
         readBeforePanel: () => readBeforePanel?.(),
+        noteCost: (kind, duration) => noteCost?.(kind, duration),
         // The caller has to measure afterwards. Returns whether they are off now.
         toggleCorrections() {
+            readMarks?.(); // of the page as it has been until now
             isOff = !isOff;
             note?.('corrections', mode());
             return isOff;
         },
-        exportControls: (envelope) => exportAll(envelope),
+        // purposes: some of layout, controls and transition.
+        exportEvidence: (envelope, purposes) => exportAll(envelope, purposes),
         connect({ window: page, lifecycle, adapter, diagnostics, isOwnOverlay }) {
             // What came before a touch may matter for what becomes of it.
             const latest = { scroll: null, touchend: null };
@@ -127,7 +132,7 @@
             });
             const { controller, videoFit, columnFit, entryWait } = corrections;
             chatFit = corrections.chatFit;
-            const sampleControls = connectControls({ page, lifecycle, adapter, diagnostics, isOwnOverlay, corrections });
+            const evidence = connectControls({ page, lifecycle, adapter, diagnostics, isOwnOverlay, corrections });
             pageCompare = page.YouTubeNarrowViewPageCompare.createPageCompare({
                 window: page, lifecycle, adapter, record: diagnostics.recordPage,
                 describeCorrection: () => {
@@ -138,10 +143,11 @@
             diagnostics.setEntryWait(entryWait.getStatus);
             const readBranding = (when) => diagnostics.recordBranding(when, adapter.describeBranding());
             // The panel would cover what a finger can reach on the picture.
+            noteCost = evidence.cost;
             readBeforePanel = () => {
-                compareLive();
-                sampleControls('BEFORE_PANEL');
-                readBranding('BEFORE_PANEL');
+                evidence.sample('BEFORE_PANEL');
+                evidence.timed('live', compareLive);
+                evidence.timed('branding', () => readBranding('BEFORE_PANEL'));
             };
             readDetails = () => {
                 diagnostics.recordDetailsView(adapter.describeParts());
@@ -159,29 +165,63 @@
         }
     };
 
-    // The controls of the player are read when something has happened anyway: with a
-    // measurement, when they have come or gone, before a click, and before the panel
-    // covers them. It asks for no measurement, observes nothing more and has no timer.
+    // The page and the controls of the player are read when something has happened anyway:
+    // with a measurement, when the controls have come or gone, and before the panel covers
+    // them. A touch is never held up by a reading: it is only noted. Asks for no
+    // measurement and observes nothing more.
     function connectControls({ page, lifecycle, adapter, diagnostics, isOwnOverlay, corrections }) {
         const reads = createControlReads({ window: page, adapter, selectors: page.YouTubeNarrowViewAdapter.SELECTORS, isOwnOverlay });
+        const layoutReads = page.YouTubeNarrowViewLayoutReads.createLayoutReads({ window: page, adapter, tools: reads.tools });
         const log = createControlLog();
         const now = () => Math.round(page.performance.now());
         const isInFullscreen = () => adapter.readFullscreenKind() !== 'NONE';
-        let marks = { ON: 'NOT_READ', OFF: 'NOT_READ' };
+        const marks = { ON: 'NOT_READ', OFF: 'NOT_READ' };
         let layout = null;
+        let signature = null;
         let target = null;
+        let hasLeftFullscreen = false;
+        let wasInFullscreen = false;
+        let gates = {};
         note = (kind, detail) => log.note(now(), kind, detail);
 
         // A reading that fails is counted, and holds up nothing.
-        function sample(cause) {
+        function timed(kind, take) {
             const start = page.performance.now();
             try {
-                const found = reads.read();
-                log.record(now(), cause, mode(), found, page.performance.now() - start);
-                if (cause === 'BEFORE_PANEL') marks = { ...marks, [mode()]: reads.readOwnMarks() };
+                return take();
             } catch {
                 log.failed();
+                return null;
+            } finally {
+                log.cost(kind, page.performance.now() - start);
             }
+        }
+        // Why each of the three is applied or not, and on how many videos it has failed.
+        const NAMES = { fullscreenVideo: 'videoFit', watchColumn: 'columnFit', chatFit: 'chatFit' };
+        function describeCorrections() {
+            const { features } = lifecycle.getStatus();
+            return Object.fromEntries(Object.entries(NAMES).map(([name, key]) => {
+                const status = corrections[key]?.getStatus();
+                const { state, failedVideos } = features[name] ?? {};
+                return [name, [status ? `${status.state}:${status.reason}` : 'NOT_CONNECTED', gates[name] ?? 'NOT_JUDGED',
+                    ...(state !== 'CONNECTED' || failedVideos ? [`${state} on ${failedVideos}`] : [])].join(' | ')];
+            }));
+        }
+        function describeMoment(cause) {
+            const isFullscreen = isInFullscreen();
+            if (wasInFullscreen && !isFullscreen) hasLeftFullscreen = true;
+            wasInFullscreen = isFullscreen;
+            return { t: now(), cause, mode: mode(), phase: hasLeftFullscreen ? 'AFTER_FS' : 'FIRST', corrections: describeCorrections() };
+        }
+        function sample(cause) {
+            const head = timed('moment', () => describeMoment(cause));
+            if (!head) return;
+            timed('layout', () => log.recordLayout(head, layoutReads.read()));
+            if (!wasInFullscreen) return;
+            timed('controls', () => {
+                signature = `${mode()}|${reads.readSignature()}`;
+                log.recordControls(head, reads.read());
+            });
         }
         const watch = (type, listener) => page.document.addEventListener(type, (event) => {
             try {
@@ -196,36 +236,34 @@
                 if (target !== null && targetKey !== target) note('page', 'OTHER_VIDEO_OR_PAGE');
                 target = targetKey;
             },
-            result({ snapshot: { fullscreen, clientViewport, elements } }) {
-                // Outside of fullscreen only when another arrangement is likely.
-                const next = JSON.stringify([fullscreen.state, clientViewport.width, elements.nativeChat.status, elements.playlist.status, mode()]);
-                if (fullscreen.state !== 'NONE' || next !== layout) sample('MEASUREMENT');
+            result({ snapshot: { fullscreen, clientViewport, elements }, eligibility }) {
+                gates = Object.fromEntries(Object.keys(NAMES).map((name) => [name, `${eligibility[name].state}:${eligibility[name].reason}`]));
+                // Again only when another arrangement is likely.
+                const widthOf = (name) => Math.round(elements[name].rect?.width ?? -1);
+                const next = JSON.stringify([fullscreen.state, clientViewport.width, clientViewport.height, elements.nativeChat.status, elements.playlist.status,
+                    ...['player', 'video', 'nativeChat'].map(widthOf), mode(), Object.values(describeCorrections())]);
+                if (next !== layout) sample('MEASUREMENT');
                 layout = next;
             }
         });
+        // Several parts move for one coming or going; the first one is enough.
         watch('transitionend', ({ target: moved, propertyName }) => {
-            if (MOVED_BY.includes(propertyName) && isInFullscreen() && MOVED_PARTS.includes(reads.nameOf(moved))) sample('CONTROLS_MOVED');
+            if (!MOVED_BY.includes(propertyName) || !isInFullscreen() || !MOVED_PARTS.includes(reads.nameOf(moved))) return;
+            if (signature !== `${mode()}|${reads.readSignature()}`) sample('CONTROLS_MOVED');
         });
         watch('click', ({ target: clicked }) => {
-            if (!isInFullscreen() || isOwnOverlay(clicked)) return;
-            sample('BEFORE_CLICK'); // the page has not heard of it yet
-            note('click', reads.nameOf(clicked));
+            if (isInFullscreen() && !isOwnOverlay(clicked)) note('click', reads.nameOf(clicked));
         });
 
-        exportAll = (envelope) => {
-            const describe = (name) => {
-                const status = corrections[name]?.getStatus();
-                return status ? `${status.state}:${status.reason}` : 'NOT_CONNECTED';
-            };
-            return exportControls(log, {
+        readMarks = () => timed('marks', () => { marks[mode()] = reads.readOwnMarks(); });
+        exportAll = (envelope, purposes) => {
+            readMarks();
+            return exportLog(log, {
                 ...envelope,
-                corrections: {
-                    mode: mode(), meaning: isOff ? 'CORRECTIONS_OFF_BUT_EXTENSION_RUNNING' : 'AS_THE_PRODUCT',
-                    picture: describe('videoFit'), column: describe('columnFit'), chat: describe('chatFit'), marksLeft: marks
-                },
-                input: reads.readInput()
-            }, (limit) => diagnostics.exportCompact('transition', {}, limit));
+                mode: mode(), meaning: isOff ? 'CORRECTIONS_OFF_BUT_EXTENSION_RUNNING' : 'AS_THE_PRODUCT',
+                marksLeft: marks, input: reads.readInput()
+            }, { purposes, right: RIGHT, exportTransition: (limit) => diagnostics.exportCompact('transition', {}, limit) });
         };
-        return sample;
+        return { sample, timed, cost: log.cost };
     }
 })(window);

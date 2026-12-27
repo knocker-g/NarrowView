@@ -50,7 +50,8 @@
         panel?.connect(diagnostics, {
             measure,
             ...(trial?.toggleCorrections && {
-                exportControls: trial.exportControls,
+                exportEvidence: trial.exportEvidence,
+                noteCost: trial.noteCost,
                 toggleCorrections() {
                     const isOff = trial.toggleCorrections();
                     measure();

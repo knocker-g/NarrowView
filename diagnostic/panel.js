@@ -36,13 +36,18 @@
     let readWidth = null;
     let readDetails = null;
     let readBeforePanel = null;
-    let toggleCorrections = null; // in a trial build only, as is the next one
-    let exportControls = null;
+    let toggleCorrections = null; // in a trial build only, as are the next ones
+    let exportEvidence = null;
+    let noteCost = null;
     let isCorrectionOff = false;
     let awaitingMeasure = false;
     let recordButton = null;
     let compareButton = null;
-    let controlsButton = null;
+    let evidenceButtons = [];
+    // In a trial build the summary is put together when it is asked for: that takes much
+    // longer than to open the panel, and it is not needed for a copy.
+    let isSummaryWanted = false;
+    let isPressed = false;
     let boot = 'NOT_STARTED';
     let zoom = 1;
     let button = null;
@@ -219,11 +224,15 @@
         button.textContent = isRecording ? '記録中' : isCorrectionOff ? '補正OFF' : '診断';
         compareButton.textContent = isCorrectionOff ? '補正をONに戻す' : '補正をOFFにして比べる';
         compareButton.hidden = !toggleCorrections;
-        controlsButton.hidden = !exportControls;
+        for (const node of evidenceButtons) node.hidden = !exportEvidence;
     }
 
     function render() {
         showRecording();
+        if (!isSummaryWanted) {
+            rows.replaceChildren(element('div', 'row', '計測値の一覧は「更新」で表示します'));
+            return;
+        }
         let summary;
         try {
             summary = summarize(JSON.parse(exportText()).report);
@@ -267,6 +276,8 @@
     // Desktop pages are laid out wide and shown small on a phone, so sizes
     // follow the visible width per screen pixel. A+ / A- corrects a bad guess.
     function layout() {
+        // A button that moves away under the finger would not be clicked.
+        if (isPressed) return;
         const visual = window.visualViewport;
         const width = visual?.width ?? window.innerWidth;
         const height = visual?.height ?? window.innerHeight;
@@ -298,11 +309,21 @@
         output.hidden = true;
         message.textContent = '';
         layout();
+        isSummaryWanted = !exportEvidence;
         render();
+    }
+
+    // How long the touch has waited for the page, and how long the panel took.
+    function openByTouch({ timeStamp }) {
+        const start = window.performance.now();
+        setOpen(true);
+        noteCost?.('touchWaited', Math.max(0, start - timeStamp));
+        noteCost?.('panelOpened', window.performance.now() - start);
     }
 
     // Measures again; the result arrives through refresh().
     function remeasure() {
+        isSummaryWanted = true;
         awaitingMeasure = Boolean(measure?.());
         message.textContent = awaitingMeasure ? '計測中…' : 'この画面では計測できません (Watch 以外、または未起動)';
         render();
@@ -386,17 +407,25 @@
             layout();
         };
 
-        button = action('診断', () => setOpen(true));
+        button = action('診断', openByTouch);
         button.className = 'toggle';
+        const press = (pressed) => () => { isPressed = pressed; };
+        button.addEventListener('pointerdown', press(true), { passive: true });
+        for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, press(false), { capture: true, passive: true });
         panel = element('div', 'panel');
         const bar = element('div', 'bar');
         recordButton = action('入力診断 開始', toggleRecording);
         compareButton = action('', compare);
-        controlsButton = action('P6-1コピー', copyAs(() => exportControls({ build: BUILD, boot })));
+        const evidence = (label, purposes) => action(label, copyAs(() => exportEvidence({ build: BUILD, boot }, purposes)));
+        evidenceButtons = [
+            evidence('まとめてコピー', ['layout', 'controls', 'transition']),
+            evidence('画面だけコピー', ['layout']), evidence('操作UIだけコピー', ['controls'])
+        ];
         bar.append(
             action('閉じる', () => setOpen(false)),
-            controlsButton,
+            evidenceButtons[0],
             compareButton,
+            ...evidenceButtons.slice(1),
             action('要約コピー', copyAs(() => {
                 readDetails?.();
                 return compactText('summary');
@@ -449,7 +478,8 @@
             readDetails = controls.readDetails;
             readBeforePanel = controls.readBeforePanel;
             toggleCorrections = controls.toggleCorrections ?? null;
-            exportControls = controls.exportControls ?? null;
+            exportEvidence = controls.exportEvidence ?? null;
+            noteCost = controls.noteCost ?? null;
             showRecording();
         },
         setBoot(state) { boot = state; },

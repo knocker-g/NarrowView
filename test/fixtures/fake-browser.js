@@ -61,6 +61,8 @@ class FakeElement {
             if (raw.trim() === '*') return true;
             const marker = /^\*\[([\w-]+)\]$/.exec(raw.trim());
             if (marker) return this.getAttribute(marker[1]) !== null;
+            const holding = /^\*\[([\w-]+)\*="([^"]+)"\]$/.exec(raw.trim());
+            if (holding) return (this.getAttribute(holding[1]) ?? '').includes(holding[2]);
             const match = /^([\w-]+)?(?:#([\w-]+))?(?:\.([\w-]+))?$/.exec(raw.trim());
             if (!match) throw new Error(`unsupported fixture selector: ${raw}`);
             const [, tag, id, className] = match;
@@ -160,6 +162,7 @@ function createBrowser({ href, root = null, visualViewport = true, navigation = 
         fullscreenElement: null,
         topmost: null, // what elementFromPoint reports
         elementsFromPoint: () => (document.topmost ? [document.topmost] : []),
+        elementFromPoint: (x, y) => document.elementsFromPoint(x, y)[0] ?? null,
         addEventListener(type, listener) {
             documentListeners.set(type, (documentListeners.get(type) ?? new Set()).add(listener));
         },

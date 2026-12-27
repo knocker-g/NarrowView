@@ -13,6 +13,7 @@ const { SELECTORS } = require('../src/youtube-adapter.js');
 const repository = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(repository, file), 'utf8').replaceAll('\r\n', '\n');
 const READS = 'diagnostic/control-reads.js';
+const LAYOUT = 'diagnostic/layout-reads.js';
 const LOG = 'diagnostic/control-log.js';
 const { js: TRIAL } = JSON.parse(read('trial/manifest.json')).content_scripts[1];
 const PRODUCT = JSON.parse(read('manifest.json')).content_scripts[0].js;
@@ -54,11 +55,15 @@ function createPlayer() {
     document.elementsFromPoint = (x, y) => [...covering, ...all().reverse()].filter(({ rect: [top, left, width, height] }) =>
         x >= left && x < left + width && y >= top && y < top + height);
     load(READS, window);
+    load(LAYOUT, window);
+    const adapter = { resolve: (name) => (name === 'watchRoot' ? { element: root } : null), readFullscreenKind: () => page.kind };
     const reads = window.YouTubeNarrowViewControlReads.createControlReads({
         window, selectors: SELECTORS, isOwnOverlay: ({ id }) => id === 'ynv-diagnostic-host',
-        adapter: { resolve: (name) => (name === 'watchRoot' ? { element: root } : null), readFullscreenKind: () => 'DOCUMENT' }
+        adapter
     });
-    return { window, root, player, outer, bar, right, exit, play, menu, label, chat, iframe, playlist, side, covering, reads, read: () => structuredClone(reads.read()) };
+    const layout = window.YouTubeNarrowViewLayoutReads.createLayoutReads({ window, adapter, tools: reads.tools });
+    const page = { kind: 'DOCUMENT', document, readLayout: () => structuredClone(layout.read()), window, root, player, outer, bar, right, exit, play, menu, label, chat, iframe, playlist, side, covering, reads, read: () => structuredClone(reads.read()) };
+    return page;
 }
 
 test('every kind of trouble with the button that leaves fullscreen has a verdict of its own', () => {
@@ -137,16 +142,17 @@ test('the menu, the chat and its relation to the playlist are told by fixed word
     ['0.25', '2'].forEach((text) => page.menu.append(page.label(text)));
     assert.equal(page.read().menu, 'SPEED');
 
-    const { chatFrame, relation } = page.read();
+    const { chatFrame } = page.read();
+    const { relation } = page.readLayout();
     assert.deepEqual([chatFrame.toView, chatFrame.fromPlayer, chatFrame.around], [[60, 0, 0, 521], 0, [{ box: 'ytd-live-chat-frame#chat', margin: [12, 0, 0, 0] }]]);
     assert.deepEqual([relation.relation, relation.parent, relation.byStyle], ['SAME_PARENT_BOX', 'div#secondary-inner', 'PARENT_IS_NO_FLEX']);
     page.side.computed = { display: 'flex', flexDirection: 'column' };
-    assert.deepEqual([page.read().relation.byStyle, page.read().relation.direction], ['ORDER_WORKS', 'column']);
+    assert.deepEqual([page.readLayout().relation.byStyle, page.readLayout().relation.direction], ['ORDER_WORKS', 'column']);
     page.playlist.detach();
     page.chat.append(page.playlist);
-    assert.equal(page.read().relation.relation, 'NESTED');
+    assert.equal(page.readLayout().relation.relation, 'NESTED');
     page.playlist.detach();
-    assert.equal(page.read().relation.relation, 'ONLY_CHAT');
+    assert.equal(page.readLayout().relation.relation, 'ONLY_CHAT');
     page.chat.attributes.collapsed = '';
     assert.equal(page.read().chat, 'COLLAPSED');
     page.chat.rect = null;
@@ -163,7 +169,9 @@ test('no words, names or ids of the page get into it', () => {
     const sample = page.read();
     assert.deepEqual(sample.unknown.map((line) => line.split(' ')[0]).sort(), ['other', 'ytp-mystery-button']);
     assert.doesNotMatch(JSON.stringify(sample), /SECRET|AAAAAAAAAAA|youtube\.com/);
-    assert.equal(page.reads.nameOf(page.right.children.at(-1)), 'bar');
+    assert.equal(page.reads.nameOf(page.right.children.at(-1)), 'right');
+    page.root.attributes.theater = 'SECRET';
+    assert.doesNotMatch(JSON.stringify(page.readLayout()), /SECRET|AAAAAAAAAAA|youtube\.com/);
     assert.deepEqual([page.reads.nameOf(page.exit), page.reads.nameOf(page.iframe), page.reads.nameOf(page.root), page.reads.nameOf(null)],
         ['exit', 'CHAT', 'ELSEWHERE', 'NONE']);
 });
@@ -179,7 +187,7 @@ test('one that cannot be read takes nothing else with it, and without a player t
 });
 
 test('the sources only read: no write, event, timer, request, storage, or way into the chat', () => {
-    for (const file of [READS, LOG]) {
+    for (const file of [READS, LAYOUT, LOG]) {
         for (const pattern of [
             /setTimeout|setInterval|requestAnimationFrame|Observer/, /\bfetch\b|XMLHttpRequest|WebSocket|sendBeacon|\bchrome\./,
             /localStorage|sessionStorage|indexedDB|cookie/, /contentDocument|contentWindow|postMessage/,
@@ -192,51 +200,205 @@ test('the sources only read: no write, event, timer, request, storage, or way in
     assert.equal(read(READS).match(/textContent/g).length, 1, 'only to know the menu of speeds');
 });
 
-// --- the log and its copy ---
+// --- the page around the player ---
+
+// As the device showed it: upright, in theatre mode, with the chat open.
+function turnUpright(page) {
+    Object.assign(page.document.documentElement, { clientWidth: 411, clientHeight: 454, scrollWidth: 411 });
+    page.kind = 'NONE';
+    Object.assign(page.root.attributes, { theater: '', 'fixed-panels': '', 'is-single-column': '', 'live-chat-present-and-expanded': '' });
+    page.player.place([56, 0, 9, 240]);
+    page.player.children[0].place([173, 0, 9, 5]);
+    page.chat.place([56, 9, 402, 398]);
+    page.iframe.place([56, 9, 402, 398]);
+    page.chat.computed = { position: 'fixed' };
+    return page;
+}
+
+test('a chat that is placed beside the player upright is told, with what the page says about it', () => {
+    const page = turnUpright(createPlayer());
+    const { place, view, problems, flags, boxes, chat, chatState } = page.readLayout();
+    assert.deepEqual([place, view, chatState], ['PORTRAIT', [411, 454], 'OPEN']);
+    assert.deepEqual([boxes.player, boxes.video, boxes.chat], [[0, 56, 9, 240], [0, 173, 9, 5], [9, 56, 402, 398]]);
+    assert.deepEqual(problems, ['PLAYER_NARROW', 'CHAT_BESIDE_PLAYER', 'CHAT_FIXED']);
+    assert.deepEqual(flags, ['theater', 'is-single-column', 'fixed-panels', 'live-chat-present-and-expanded']);
+    assert.equal(chat.position, 'fixed');
+    assert.ok(chat.path[0].startsWith('div#chat-container '), chat.path[0]);
+
+    page.chat.attributes.collapsed = '';
+    page.player.place([56, 0, 411, 240]);
+    assert.deepEqual(page.readLayout().problems, [], 'closed, it is in nobody\'s way');
+    delete page.chat.attributes.collapsed;
+    page.chat.computed = {};
+    page.chat.place([296, 0, 411, 600]);
+    assert.deepEqual(page.readLayout().problems, [], 'below the player it may go on beneath the view');
+    page.root.detach();
+    assert.equal(page.readLayout().boxes.bleed, null);
+});
+
+test('in fullscreen the same reading tells how far the chat goes beyond the view, and is not alarmed otherwise', () => {
+    const page = createPlayer();
+    page.document.documentElement.scrollWidth = 923;
+    page.chat.place([24, 521, 402, 596]);
+    assert.deepEqual([page.readLayout().place, page.readLayout().problems], ['FS', ['CHAT_BELOW_VIEW:209', 'CHAT_GAP_ABOVE:24']]);
+    page.chat.place([0, 521, 402, 411]);
+    assert.deepEqual(page.readLayout().problems, []);
+});
+
+test('the right end of the bar and the width that the page gave it are told together', () => {
+    const page = createPlayer();
+    Object.assign(page.window, { innerWidth: 923, innerHeight: 411, outerWidth: 923, outerHeight: 411 });
+    page.window.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 10; SECRET) Chrome/1' };
+    page.bar.attributes.style = 'width: 899px; left: 12px;';
+    page.bar.place([340, 12, 899, 70]);
+    page.right.place([360, 800, 110, 48]);
+    page.exit.place([360, 859, 48, 48]);
+    const { sizes, targets } = page.read();
+    assert.deepEqual(sizes, { player: 521, bar: 899, barWritten: 899, right: 110, inner: [923, 411], outer: [923, 411], agent: 'android+chrome' });
+    assert.deepEqual([...page.window.YouTubeNarrowViewControlReads.RIGHT], ['right', 'subtitles', 'autonav', 'settings', 'size', 'expand', 'overflow', 'exit']);
+    assert.deepEqual([targets.right[0], targets.exit[0]], ['CLIPPED:html5-video-player', 'CLIPPED:html5-video-player']);
+    const before = page.reads.readSignature();
+    assert.equal(page.reads.readSignature(), before);
+    page.player.attributes.class += ' ytp-autohide';
+    assert.notEqual(page.reads.readSignature(), before);
+});
+
+test('within one reading each box is asked once, and nothing is remembered for the next one', () => {
+    const page = createPlayer();
+    let asked = 0;
+    const { getComputedStyle } = page.window;
+    const seen = new Map();
+    page.window.getComputedStyle = (box, ...rest) => {
+        asked += 1;
+        seen.set(box, (seen.get(box) ?? 0) + 1);
+        return getComputedStyle(box, ...rest);
+    };
+    let lists = 0;
+    const { elementsFromPoint } = page.document;
+    page.document.elementFromPoint = (x, y) => elementsFromPoint(x, y)[0] ?? null;
+    page.document.elementsFromPoint = (...point) => { lists += 1; return elementsFromPoint(...point); };
+    page.read();
+    assert.ok(asked > 0 && Math.max(...seen.values()) === 1, String(asked));
+    assert.equal(lists, 0, 'only the topmost one is asked for');
+    page.bar.computed.opacity = '0';
+    assert.equal(page.read().exit, 'HIDDEN:opacity@ytp-chrome-bottom');
+    page.play.getBoundingClientRect = () => { throw new Error('SECRET'); };
+    page.read();
+    page.bar.computed.opacity = '1';
+    assert.equal(page.read().exit, 'OK', 'also after one that failed');
+});
+
+test('the marks that are asked for are all that the corrections write', () => {
+    const page = createPlayer();
+    const { OWN_MARKS } = page.window.YouTubeNarrowViewControlReads;
+    const written = fs.readdirSync(path.join(repository, 'src')).flatMap((file) => read(`src/${file}`).match(/data-ynv-[a-z]+(?:-[a-z]+)*/g) ?? []);
+    assert.deepEqual([...new Set(written)].filter((name) => !OWN_MARKS.includes(name)), []);
+    page.chat.attributes['data-ynv-chat-fit'] = 'active';
+    page.chat.attributes.style = '--ynv-chat-height: 1px';
+    assert.deepEqual(structuredClone(page.reads.readOwnMarks()), { 'chat-fit': 1, values: 1 });
+});
+
+// --- the log and its copies ---
 
 function createLog() {
     const window = {};
     load(LOG, window);
     return window.YouTubeNarrowViewControlLog;
 }
-const transition = (limit) => JSON.stringify({ kind: 'transition', rows: 'x'.repeat(Math.max(0, Math.min(5000, limit - 60))) });
+const RIGHT = ['right', 'subtitles', 'settings', 'exit'];
+// A history of transitions that would take everything it can get.
+const exportTransition = (limit) => JSON.stringify({ kind: 'transition', rows: 'x'.repeat(limit - 40) });
+const ALL = ['layout', 'controls', 'transition'];
+const copyOf = (log, exportLog, purposes = ALL) => exportLog(log, { build: 'P6-1R-0123456789' }, { purposes, right: RIGHT, exportTransition });
+const head = (t, mode = 'ON', phase = 'FIRST') => ({ t, cause: 'MEASUREMENT', mode, phase, corrections: { watchColumn: 'x'.repeat(60) } });
 
 test('a failure is not lost when it works again, and states are numbered in their order', () => {
     const { createControlLog } = createLog();
     const log = createControlLog();
     const page = createPlayer();
-    log.record(1, 'MEASUREMENT', 'ON', page.read(), 1);
+    log.recordControls(head(1), page.read());
     page.exit.place([360, 600, 48, 48]);
-    log.record(2, 'MEASUREMENT', 'ON', page.read(), 5);
+    log.recordControls(head(2), page.read());
     page.exit.place([360, 460, 48, 48]);
-    log.record(3, 'BEFORE_PANEL', 'ON', page.read(), 2);
-    const { samples, events, slowestMs } = structuredClone(log.describe());
-    assert.deepEqual(samples.map(({ no, t, count }) => [no, t, count]), [[2, 2, 1], [1, 3, 2]]);
-    assert.ok(samples[0].state.endsWith('EXIT_CLIPPED:html5-video-player'));
-    assert.deepEqual([events.map(([, , no]) => no), slowestMs], [[1, 2, 1], 5]);
+    log.recordControls(head(3), page.read());
+    log.cost('controls', 1);
+    log.cost('controls', 5);
+    const { controls, events, costMs } = structuredClone(log.describe());
+    assert.deepEqual(controls.map(({ no, t, n }) => [no, t, n]), [[2, 2, 1], [1, 3, 2]]);
+    assert.ok(controls[0].state.endsWith('EXIT_CLIPPED:html5-video-player'));
+    assert.deepEqual([events, costMs], [[[1, 'controls', 1], [2, 'controls', 2], [3, 'controls', 1]], { controls: [2, 6, 5] }]);
 });
 
-test('one copy is never too long, is always readable, and keeps both modes whatever else was seen', () => {
-    const { LIMIT, createControlLog, exportControls } = createLog();
+test('what matters is in the copy, however much else has been seen since', () => {
+    const { LIMITS, MAX_READINGS, createControlLog, exportLog } = createLog();
     const log = createControlLog();
+    const upright = turnUpright(createPlayer());
+    log.recordLayout(head(1), upright.readLayout());
+    log.recordLayout(head(2, 'OFF'), upright.readLayout());
     const page = createPlayer();
-    const menus = ['CLOSED', 'ROOT', 'SPEED', 'OTHER_SUBMENU'];
-    log.record(0, 'BEFORE_PANEL', 'OFF', page.read(), 1);
-    for (let index = 0; index < 60; index += 1) {
-        const sample = page.read();
+    page.exit.place([360, 600, 48, 48]);
+    log.recordControls(head(3), page.read());
+    log.recordControls(head(4, 'OFF'), page.read());
+    page.exit.place([360, 460, 48, 48]);
+    const long = (sample, index) => {
         for (const row of Object.values(sample.targets)) row.push({ swaps: index, cuts: [{ by: 'html5-video-player', excess: [index, 1, 2, 3] }] });
-        log.record(index, 'BEFORE_PANEL', 'ON', { ...sample, menu: menus[index % 4], expanded: index % 3 === 0, chain: [`div ${index}`, 'x'.repeat(400)] }, 1);
+        return { ...sample, exit: `COVERED:x${index}`, chain: Array(16).fill(`div ${index} ${'x'.repeat(300)}`), unknown: Array(12).fill('y'.repeat(80)) };
+    };
+    for (let index = 0; index < 200; index += 1) {
+        const fine = page.readLayout();
+        log.recordLayout(head(10 + index, 'ON', 'AFTER_FS'), { ...fine, place: 'LANDSCAPE', problems: [], listState: `X${index}`, chat: { path: Array(8).fill('z'.repeat(300)) } });
+        log.recordControls(head(10 + index), long(page.read(), index));
         log.note(index, 'click', 'exit');
     }
-    for (const limit of [LIMIT, 5000, 3000]) {
-        const text = exportControls(log, { build: 'P6-1-0123456789' }, transition, limit);
-        assert.ok(text.length <= limit, String(text.length));
-        const { samples, omitted, status } = JSON.parse(text);
-        assert.deepEqual([status, samples?.length === 12 || omitted.length > 0], ['OBSERVED', true]);
-        if (limit === LIMIT) assert.deepEqual(samples.slice(0, 2).map(({ state }) => state.split('|')[0]), ['ON', 'OFF']);
+    const text = copyOf(log, exportLog);
+    const { layout, controls, transition, events, dropped } = JSON.parse(text);
+    assert.ok(text.length <= Object.values(LIMITS).reduce((sum, limit) => sum + limit, 0) + 2000, String(text.length));
+    for (const [name, section] of [['layout', layout], ['controls', controls]]) {
+        assert.ok(JSON.stringify(section).length <= LIMITS[name] + 100, name);
+        assert.ok(section.readings.length >= 3 && section.left.readings > 0, `${name} ${section.readings.length}`);
+        assert.ok(dropped[name] >= 200 - MAX_READINGS);
     }
-    const empty = JSON.parse(exportControls(createControlLog(), {}, transition));
-    assert.deepEqual([empty.status, empty.samples], ['NOT_OBSERVED', []]);
+    const uprights = layout.readings.filter(({ state }) => state.includes('PORTRAIT'));
+    assert.deepEqual(uprights.map(({ state, problems }) => [state.split('|')[0], problems[0]]).sort(), [['OFF', 'PLAYER_NARROW'], ['ON', 'PLAYER_NARROW']]);
+    assert.deepEqual(layout.readings.slice(0, 2), uprights, 'and they come first');
+    assert.ok(layout.readings[0].chat.path.length, 'with what is around the chat');
+    const off = controls.readings.find(({ state }) => state.startsWith('OFF'));
+    assert.match(off.rightEnd.exit, /^CLIPPED:html5-video-player 600,360,48,48/);
+    assert.ok(controls.readings.slice(0, 2).includes(off));
+    assert.ok(events.length > 10 && transition.rows.length > 3000);
+    assert.doesNotMatch(text, /"omitted"/);
+});
+
+test('trouble is kept among many that are fine in the same place, and comes before them', () => {
+    const { LIMITS, createControlLog, exportLog } = createLog();
+    const log = createControlLog();
+    const page = createPlayer();
+    page.document.documentElement.scrollWidth = 923;
+    page.chat.place([24, 521, 402, 596]);
+    log.recordLayout(head(1), page.readLayout());
+    page.chat.place([0, 521, 402, 411]);
+    const fine = page.readLayout();
+    for (let index = 0; index < 60; index += 1) {
+        log.recordLayout(head(10 + index), { ...fine, place: index % 2 ? 'FS' : 'PORTRAIT', listState: `X${index}` });
+        log.note(index, 'click', 'x'.repeat(60));
+    }
+    const { layout, events } = JSON.parse(copyOf(log, exportLog, ['layout']));
+    assert.deepEqual(layout.readings[0].problems, ['CHAT_BELOW_VIEW:209', 'CHAT_GAP_ABOVE:24']);
+    assert.ok(events.length > 5 && JSON.stringify(events).length <= LIMITS.events);
+    assert.ok(events.at(-1).startsWith('59 click'), 'the newest');
+});
+
+test('one reading that is too long by itself is still told, and purposes can be copied alone', () => {
+    const { createControlLog, exportLog } = createLog();
+    const log = createControlLog();
+    const sample = createPlayer().read();
+    log.recordControls(head(1), { ...sample, chain: ['x'.repeat(20000)], states: ['y'.repeat(12000)] });
+    const one = JSON.parse(copyOf(log, exportLog, ['controls']));
+    assert.deepEqual([one.controls.readings.length, one.controls.status, one.layout, one.transition], [1, 'OBSERVED', undefined, undefined]);
+    assert.equal(one.controls.readings[0].chain, undefined);
+    assert.ok(one.controls.left.details > 0);
+    const empty = JSON.parse(copyOf(createControlLog(), exportLog));
+    assert.deepEqual([empty.layout, empty.controls], [{ status: 'NOT_OBSERVED', readings: [] }, { status: 'NOT_OBSERVED', readings: [] }]);
 });
 
 // --- the trial build as a whole ---
@@ -256,7 +418,7 @@ function startTrial() {
     page.settle();
     page.enter();
     page.wait();
-    return { ...page, diagnostics, controls, copy: () => JSON.parse(controls.exportControls({ build: 'P6-1-0123456789' })) };
+    return { ...page, diagnostics, controls, copy: () => JSON.parse(controls.exportEvidence({ build: 'P6-1R-0123456789' }, ALL)) };
 }
 
 test('turned off, everything is taken back while it goes on being read, and on again it is as before', () => {
@@ -272,9 +434,10 @@ test('turned off, everything is taken back while it goes on being read, and on a
     page.wait();
     page.controls.readBeforePanel();
     const off = page.copy();
-    assert.deepEqual([off.corrections.mode, off.corrections.meaning, off.corrections.picture],
-        ['OFF', 'CORRECTIONS_OFF_BUT_EXTENSION_RUNNING', 'RELEASED:comparison-off']);
-    assert.deepEqual(off.corrections.marksLeft.OFF, {});
+    assert.deepEqual([off.mode, off.meaning, off.controls.readings.find(({ state }) => state.startsWith('OFF')).corrections.fullscreenVideo],
+        ['OFF', 'CORRECTIONS_OFF_BUT_EXTENSION_RUNNING', 'RELEASED:comparison-off | BLOCKED:comparison-off']);
+    assert.deepEqual(off.marksLeft.OFF, {});
+    assert.equal(off.marksLeft.ON['fullscreen-fit'], 1, 'as it was right before');
     assert.equal(off.transition.live.gate, 'comparison-off');
     assert.equal(page.controls.toggleCorrections(), false);
     page.wait();
@@ -282,9 +445,9 @@ test('turned off, everything is taken back while it goes on being read, and on a
     assert.ok(Object.keys(own).every((name) => name in page.video.attributes));
     page.controls.readBeforePanel();
     const on = page.copy();
-    assert.deepEqual([...new Set(on.samples.map(({ state }) => state.split('|')[0]))].sort(), ['OFF', 'ON']);
-    assert.deepEqual(on.events.filter(([, kind]) => kind === 'corrections').map(([, , mode]) => mode), ['OFF', 'ON']);
-    assert.equal(on.corrections.marksLeft.ON['data-ynv-fullscreen-fit'], 1);
+    assert.deepEqual([...new Set(on.layout.readings.map(({ state }) => state.split('|')[0]))].sort(), ['OFF', 'ON']);
+    assert.deepEqual(on.events.map((line) => line.split(' ')).filter(([, kind]) => kind === 'corrections').map(([, , mode]) => mode), ['OFF', 'ON']);
+    assert.equal(on.marksLeft.ON['fullscreen-fit'], 1);
 });
 
 test('reading causes no measurement, and one that fails reaches neither the page nor a correction', () => {
@@ -297,11 +460,11 @@ test('reading causes no measurement, and one that fails reaches neither the page
     assert.deepEqual([page.browser.frames.size, page.browser.timers.size], [0, 0]);
     assert.equal(page.window.YouTubeNarrowViewRuntime.getStatus().revision, runtime.revision);
     assert.deepEqual(page.lifecycle.getStatus(), measured);
-    assert.ok(page.copy().events.some(([, kind]) => kind === 'click'));
+    assert.ok(page.copy().events.some((line) => line.split(' ')[1] === 'click'));
 
     const { documentElement } = page.document;
     Object.defineProperty(page.document, 'documentElement', { configurable: true, get() { throw new Error('SECRET'); } });
-    page.browser.emitDocument('click', page.video);
+    page.controls.readBeforePanel();
     Object.defineProperty(page.document, 'documentElement', { configurable: true, writable: true, value: documentElement });
     const copy = page.copy();
     assert.ok(copy.failedReads > 0);
@@ -309,4 +472,36 @@ test('reading causes no measurement, and one that fails reaches neither the page
     page.window.emit('resize');
     page.wait();
     assert.equal(page.isApplied(), true);
+});
+
+test('a touch is noted and never waits for a reading, and one coming of the controls is read once', () => {
+    const page = startTrial();
+    const timesOf = () => page.copy().costMs.controls?.[0] ?? 0;
+    const before = timesOf();
+    page.browser.emitDocument('click', page.video);
+    assert.equal(timesOf(), before);
+    const bar = page.player.append(element('div', ['ytp-chrome-bottom'], [340, 12, 497, 70]));
+    const top = page.player.append(element('div', ['ytp-chrome-top'], [0, 12, 497, 40]));
+    const move = (target) => page.browser.emitDocument('transitionend', target, { propertyName: 'opacity' });
+    move(bar);
+    [top, bar, top].forEach(move);
+    assert.equal(timesOf(), before + 1);
+    page.player.attributes.class = 'html5-video-player ytp-autohide';
+    [bar, top].forEach(move);
+    assert.equal(timesOf(), before + 2);
+});
+
+test('it tells which phase of the page a reading is from, and on how many videos a correction has failed', () => {
+    const page = startTrial();
+    page.controls.readBeforePanel();
+    const { layout } = page.copy();
+    const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
+    assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenVideo', 'watchColumn', 'chatFit']);
+    page.exit();
+    page.wait();
+    page.controls.readBeforePanel();
+    const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
+    assert.ok(phases.includes('FS FIRST'), phases.join());
+    assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
 });
