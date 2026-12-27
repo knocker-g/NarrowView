@@ -19,10 +19,17 @@
     // means that every rule says no: what was written is taken back by the same way as
     // always, and everything is still measured. That is not the same as an extension
     // that is turned off, and is told apart from it. A reload turns them on again.
-    let isOff = false;
-    const mode = () => (isOff ? 'OFF' : 'ON');
+    // Between the two: only the places of the controls are off, and their size stays.
+    const MODES = Object.freeze(['ON', 'SIZE_ONLY', 'OFF']);
+    const MEANINGS = Object.freeze({
+        ON: 'AS_THE_PRODUCT', SIZE_ONLY: 'WITHOUT_THE_PLACES_OF_THE_CONTROLS', OFF: 'CORRECTIONS_OFF_BUT_EXTENSION_RUNNING'
+    });
+    const PLACES = Object.freeze(['controlPlaces', 'panelButtons']);
+    let current = 'ON';
+    const mode = () => current;
+    const isOff = (name) => current === 'OFF' || (current === 'SIZE_ONLY' && PLACES.includes(name));
     const policies = Object.freeze(Object.fromEntries(Object.entries(POLICIES)
-        .map(([name, findBlock]) => [name, (snapshot) => (isOff ? 'comparison-off' : findBlock(snapshot))])));
+        .map(([name, findBlock]) => [name, (snapshot) => (isOff(name) ? 'comparison-off' : findBlock(snapshot))])));
     let chatFit = null;
     let readDetails = null;
     let readBeforePanel = null;
@@ -50,12 +57,12 @@
                 return probe(name, detail);
             };
         },
-        // The caller has to measure afterwards. Returns whether they are off now.
-        toggleCorrections() {
+        // The caller has to measure afterwards. Returns what is on now.
+        nextMode() {
             readMarks?.(); // of the page as it has been until now
-            isOff = !isOff;
+            current = MODES[(MODES.indexOf(current) + 1) % MODES.length];
             note?.('corrections', mode());
-            return isOff;
+            return mode();
         },
         // purposes: some of layout, controls and transition.
         exportEvidence: (envelope, purposes) => exportAll(envelope, purposes),
@@ -188,7 +195,7 @@
         const log = createControlLog();
         const now = () => Math.round(page.performance.now());
         const isInFullscreen = () => adapter.readFullscreenKind() !== 'NONE';
-        const marks = { ON: 'NOT_READ', OFF: 'NOT_READ' };
+        const marks = Object.fromEntries(MODES.map((name) => [name, 'NOT_READ']));
         let layout = null;
         let signature = null;
         let target = null;
@@ -215,10 +222,12 @@
         // Why each of these is applied or not, and on how many videos it has failed.
         const NAMES = {
             fullscreenChat: 'fullscreenChatFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
-            watchColumn: 'columnFit', chatFit: 'chatFit'
+            watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit'
         };
+        const ANYWHERE = ['touchControls', 'controlPlaces'];
+        const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons'];
         // The copy has little room: only those that can work where the page is now.
-        const isOfInterest = (name) => name.startsWith('fullscreen') === isInFullscreen();
+        const isOfInterest = (name) => ANYWHERE.includes(name) || IN_FULLSCREEN.includes(name) === isInFullscreen();
         function describeCorrections() {
             const { features } = lifecycle.getStatus();
             return Object.fromEntries(Object.entries(NAMES).filter(([name]) => isOfInterest(name)).map(([name, key]) => {
@@ -320,7 +329,7 @@
             readMarks();
             return exportLog(log, {
                 ...envelope,
-                mode: mode(), meaning: isOff ? 'CORRECTIONS_OFF_BUT_EXTENSION_RUNNING' : 'AS_THE_PRODUCT',
+                mode: mode(), meaning: MEANINGS[mode()],
                 marksLeft: marks, input: reads.readInput()
             }, { purposes, right: RIGHT, exportTransition: (limit) => diagnostics.exportCompact('transition', {}, limit) });
         };

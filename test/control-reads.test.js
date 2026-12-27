@@ -439,7 +439,10 @@ test('turned off, everything is taken back while it goes on being read, and on a
     assert.equal(page.isApplied(), true);
     const box = JSON.stringify(page.box());
     const { style: _, ...own } = page.video.attributes;
-    assert.equal(page.controls.toggleCorrections(), true);
+    assert.equal(page.controls.nextMode(), 'SIZE_ONLY');
+    page.wait();
+    assert.deepEqual([page.isApplied(), page.copy().meaning], [true, 'WITHOUT_THE_PLACES_OF_THE_CONTROLS'], 'only the places are off');
+    assert.equal(page.controls.nextMode(), 'OFF');
     page.wait();
     assert.equal(page.isApplied(), false);
     assert.doesNotMatch(JSON.stringify(page.video.attributes), /ynv/);
@@ -452,14 +455,14 @@ test('turned off, everything is taken back while it goes on being read, and on a
     assert.deepEqual(off.marksLeft.OFF, {});
     assert.equal(off.marksLeft.ON['fullscreen-fit'], 1, 'as it was right before');
     assert.equal(off.transition.live.gate, 'comparison-off');
-    assert.equal(page.controls.toggleCorrections(), false);
+    assert.equal(page.controls.nextMode(), 'ON');
     page.wait();
     assert.deepEqual([page.isApplied(), JSON.stringify(page.box())], [true, box]);
     assert.ok(Object.keys(own).every((name) => name in page.video.attributes));
     page.controls.readBeforePanel();
     const on = page.copy();
-    assert.deepEqual([...new Set(on.layout.readings.map(({ state }) => state.split('|')[0]))].sort(), ['OFF', 'ON']);
-    assert.deepEqual(on.events.map((line) => line.split(' ')).filter(([, kind]) => kind === 'corrections').map(([, , mode]) => mode), ['OFF', 'ON']);
+    assert.deepEqual([...new Set(on.layout.readings.map(({ state }) => state.split('|')[0]))].sort(), ['OFF', 'ON', 'SIZE_ONLY']);
+    assert.deepEqual(on.events.map((line) => line.split(' ')).filter(([, kind]) => kind === 'corrections').map(([, , mode]) => mode), ['SIZE_ONLY', 'OFF', 'ON']);
     assert.equal(on.marksLeft.ON['fullscreen-fit'], 1);
 });
 
@@ -510,12 +513,12 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const { layout } = page.copy();
     const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
     assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
-    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid']);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'touchControls', 'controlPlaces', 'panelButtons']);
     page.exit();
     page.wait();
     page.controls.readBeforePanel();
     const [last] = page.copy().layout.readings.filter(({ state }) => state.includes('AFTER_FS'));
-    assert.deepEqual(Object.keys(last.corrections), ['watchColumn', 'chatFit'], 'those that can work here');
+    assert.deepEqual(Object.keys(last.corrections), ['watchColumn', 'chatFit', 'touchControls', 'controlPlaces'], 'those that can work here');
     const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
     assert.ok(phases.includes('FS FIRST'), phases.join());
     assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
@@ -550,7 +553,7 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-2R-0123456789' }, []));
+    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-3-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
     assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());

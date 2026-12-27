@@ -49,13 +49,13 @@
         };
         panel?.connect(diagnostics, {
             measure,
-            ...(trial?.toggleCorrections && {
+            ...(trial?.nextMode && {
                 exportEvidence: trial.exportEvidence,
                 noteCost: trial.noteCost,
-                toggleCorrections() {
-                    const isOff = trial.toggleCorrections();
+                nextMode() {
+                    const mode = trial.nextMode();
                     measure();
-                    return isOff;
+                    return mode;
                 }
             }),
             readDetails: () => trial?.readDetails?.(),

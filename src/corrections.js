@@ -159,7 +159,8 @@
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
-        return { controller, fullscreenChatFit, videoFit, controlsFit, gridFit, columnFit, chatFit, entryWait };
+        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit } = connected;
+        return { controller, fullscreenChatFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, columnFit, chatFit, entryWait };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

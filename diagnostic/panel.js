@@ -36,10 +36,14 @@
     let readWidth = null;
     let readDetails = null;
     let readBeforePanel = null;
-    let toggleCorrections = null; // in a trial build only, as are the next ones
+    let nextMode = null; // in a trial build only, as are the next ones
     let exportEvidence = null;
     let noteCost = null;
-    let isCorrectionOff = false;
+    // Which corrections are on: the text of the button for it, and that of the one for the next.
+    const MODES = Object.freeze({
+        ON: ['診断', '再配置だけOFFにして比べる'], SIZE_ONLY: ['再配置OFF', '補正をすべてOFFにして比べる'], OFF: ['補正OFF', '補正をONに戻す']
+    });
+    let mode = 'ON';
     let awaitingMeasure = false;
     let recordButton = null;
     let compareButton = null;
@@ -226,9 +230,9 @@
     function showRecording() {
         const isRecording = Boolean(collector?.isInputRecording());
         recordButton.textContent = isRecording ? '入力診断 終了' : '入力診断 開始';
-        button.textContent = isRecording ? '記録中' : isCorrectionOff ? '補正OFF' : '診断';
-        compareButton.textContent = isCorrectionOff ? '補正をONに戻す' : '補正をOFFにして比べる';
-        compareButton.hidden = !toggleCorrections;
+        button.textContent = isRecording ? '記録中' : MODES[mode][0];
+        compareButton.textContent = MODES[mode][1];
+        compareButton.hidden = !nextMode;
         for (const node of evidenceButtons) node.hidden = !exportEvidence;
     }
 
@@ -358,7 +362,7 @@
 
     // Closes the panel, as the picture and its controls are what is compared.
     function compare() {
-        isCorrectionOff = toggleCorrections();
+        mode = nextMode();
         setOpen(false);
         showRecording();
     }
@@ -518,7 +522,7 @@
             readWidth = controls.readWidth;
             readDetails = controls.readDetails;
             readBeforePanel = controls.readBeforePanel;
-            toggleCorrections = controls.toggleCorrections ?? null;
+            nextMode = controls.nextMode ?? null;
             exportEvidence = controls.exportEvidence ?? null;
             noteCost = controls.noteCost ?? null;
             showRecording();
