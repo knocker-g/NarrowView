@@ -1,6 +1,7 @@
 // One fault at a time in the product as it is loaded: what fails is left out as a whole,
 // and the others go on. That is judged by what they do to the page, on three pages: the
-// width of the column, the frame of the chat, and the picture in fullscreen.
+// width of the column, the frame of the chat, and the picture in fullscreen with the row
+// of buttons and the one between them.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { FILES, loadProduct, insertAfter } = require('./fixtures/product-page.js');
@@ -10,10 +11,12 @@ const { createChatPage } = require('./fixtures/chat-page.js');
 const { createFullscreenPage, DEVICE } = require('./fixtures/fullscreen-page.js');
 
 const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle'];
-const FEATURES = ['fullscreenVideo', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const FEATURES = ['fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
+const createFullscreen = () => createFullscreenPage({ connect: false, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
+const hasNothing = (element) => Object.keys(element.attributes).length === 0;
 const PAGES = {
     watchColumn: {
         create: () => createColumnPage({ connect: false, readsColumn: false }),
@@ -28,10 +31,24 @@ const PAGES = {
         wait: (page) => page.wait()
     },
     fullscreenVideo: {
-        create: () => createFullscreenPage({ connect: false }),
+        create: createFullscreen,
         prepare: (page) => page.enter(),
         isCorrected: (page) => page.isApplied() && JSON.stringify(page.box()) === JSON.stringify(DEVICE.candidate),
         isUntouched: (page) => Object.keys(page.video.attributes).length === 0,
+        wait: (page) => page.wait()
+    },
+    fullscreenControls: {
+        create: createFullscreen,
+        prepare: (page) => page.enter(),
+        isCorrected: ({ buttons }) => ['subtitles', 'settings', 'exit'].every(buttons.isReachable) && buttons.isRowInPlayer(),
+        isUntouched: ({ controlRow }) => hasNothing(controlRow),
+        wait: (page) => page.wait()
+    },
+    fullscreenGrid: {
+        create: createFullscreen,
+        prepare: (page) => page.enter(),
+        isCorrected: ({ buttons }) => !buttons.hasOverlap(),
+        isUntouched: ({ gridButtons }) => hasNothing(gridButtons),
         wait: (page) => page.wait()
     }
 };
@@ -103,6 +120,8 @@ const REQUIRED = ['page-target', 'youtube-adapter', 'layout-snapshot', 'feature-
 const NEEDED_BY = {
     'src/fullscreen-video-policy.js': ['fullscreenVideo'],
     'src/fullscreen-video.js': ['fullscreenVideo'],
+    'src/fullscreen-controls-policy.js': ['fullscreenControls'],
+    'src/fullscreen-grid-policy.js': ['fullscreenGrid'],
     'src/watch-column-policy.js': ['watchColumn'],
     'src/chat-fit-policy.js': ['chatFit'],
     'src/chat-fit.js': ['chatFit'],
@@ -180,10 +199,12 @@ test('what one feature needs observed cannot be found: only that one waits, and 
     const cases = [
         ['function findControlBoxes(root) {', "if (window.faults('watch')) throw new Error('injected');", ['watchColumn', 'channelRow'], 'controls'],
         ['function locatePart(root, name) {', throwFor('title'), ['titleText'], 'title'],
-        ['function locatePart(root, name) {', throwFor('chatEntry'), ['entryWait', 'landscapeCards'], 'chatEntry']
+        ['function locatePart(root, name) {', throwFor('chatEntry'), ['entryWait', 'landscapeCards'], 'chatEntry'],
+        ['const locatePlayerBox = (root, name) =>', "(window.faults('watch') ? (() => { throw new Error('injected'); })() : null) ??",
+            ['fullscreenControls', 'fullscreenGrid'], 'playerControls', ['fullscreenVideo', 'fullscreenControls', 'fullscreenGrid']]
     ];
-    for (const [place, code, blind, part] of cases) {
-        for (const kind of Object.keys(PAGES)) {
+    for (const [place, code, blind, part, kinds = Object.keys(PAGES)] of cases) {
+        for (const kind of kinds) {
             let isBroken = true;
             const session = open(kind, {
                 edit: { 'src/youtube-adapter.js': insertAfter(place, code) }, faults: (name) => name === 'watch' && isBroken
@@ -329,7 +350,9 @@ test('a feature whose own release fails as well is taken back all the same', () 
 
 // An empty style attribute can stay when taking that away is what has failed.
 const isOurs = (element) => /ynv/.test(JSON.stringify(element.attributes));
-const TARGET = { watchColumn: 'primary', chatFit: 'chat', fullscreenVideo: 'video' };
+const TARGET = {
+    watchColumn: 'primary', chatFit: 'chat', fullscreenVideo: 'video', fullscreenControls: 'controlRow', fullscreenGrid: 'gridButtons'
+};
 
 test('a write that throws leaves nothing of it on the page, and counts as a failure', () => {
     for (const [kind, name] of Object.entries(TARGET)) {
@@ -501,7 +524,10 @@ test('a page that cannot be read in the middle of the work is no failure either'
 
 // --- judging ---
 
-const POLICY_FILES = { watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js' };
+const POLICY_FILES = {
+    watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js',
+    fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js'
+};
 const breakPolicy = (name) => ({
     [POLICY_FILES[name]]: insertAfter('function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
 });

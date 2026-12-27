@@ -1,0 +1,16 @@
+/*
+ * Moves the button that opens the recommendations away from the other controls, which it
+ * would cover in a narrow player. The distance is measured at run time
+ * (src/fullscreen-grid-policy.js); -50% is the page's own way to centre it.
+ */
+@media (orientation: landscape) {
+    :root:fullscreen .ytp-fullscreen-grid-buttons-container[data-ynv-fullscreen-grid] {
+        transform: translate(calc(-50% + var(--ynv-grid-x)), var(--ynv-grid-y)) !important;
+    }
+
+    /* Above the row it lies on the picture. While the controls are hidden, a touch there
+       belongs to the picture, as everywhere around it. */
+    :root:fullscreen .ytp-autohide .ytp-fullscreen-grid-buttons-container[data-ynv-fullscreen-grid="raised"] > * {
+        pointer-events: none !important;
+    }
+}

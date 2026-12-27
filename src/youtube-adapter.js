@@ -67,6 +67,24 @@
     const BASE_ELEMENTS = Object.freeze(['player', 'video', 'nativeChat']);
     const RELEVANT_SELECTOR = Object.values(SELECTORS).flat().join(', ');
 
+    // The controls of the fullscreen player. Structure and names are those of the player's
+    // public script and style sheet of December 2026, and were seen on a device.
+    const PLAYER_BOXES = Object.freeze({
+        controlBar: '.ytp-chrome-bottom',
+        controlRow: '.ytp-chrome-controls',
+        leftControls: '.ytp-left-controls',
+        rightControls: '.ytp-right-controls',
+        gridButtons: '.ytp-fullscreen-grid-buttons-container',
+        gridButton: '.ytp-fullscreen-grid-buttons-container > .ytp-button'
+    });
+    // Parts of the left side that keep their width, those that give way, and what can
+    // come up above the row.
+    const LEFT_PARTS = '.ytp-button:not(.ytp-chapter-title), .ytp-time-wrapper';
+    const FLEXIBLE_PARTS = '.ytp-chapter-title';
+    const PARTS_ABOVE = '.ytp-volume-popover, .ytp-fullscreen-quick-actions button';
+    const GRID_OPEN = '.ytp-fullscreen-grid-active, .ytp-grid-scrolling';
+    const MAX_PLAYER_PARTS = 20;
+
     const STATUS = Object.freeze({
         MEASURED: 'MEASURED', // valid numbers, which may be 0
         MISSING: 'MISSING', // looked for, not in the DOM
@@ -99,11 +117,12 @@
     // readsColumn adds the watch column, for a feature that changes it, and
     // readsChat what is between the player and the chat, and readsDetails the parts
     // of the details and of the closed chat.
+    // readsFullscreen adds the controls of the player, only while it is in fullscreen.
     // watchesMore observes what only a report is about, which causes measurements that
     // the product does not have. Without it a report shows what the product would do.
     function createAdapter({
         window, document, diagnose = null, trace = false, isOwnOverlay = () => false, readsColumn = false, readsChat = false,
-        readsDetails = false, watchesMore = trace
+        readsDetails = false, readsFullscreen = false, watchesMore = trace
     }) {
         const relevantSelector = readsColumn ? `${RELEVANT_SELECTOR}, ${COLUMN.selector}` : RELEVANT_SELECTOR;
         let diagnosis = null; // what diagnose() has made
@@ -315,6 +334,24 @@
                 chatVisible: attempt(() => ({ status: STATUS.MEASURED, value: isShown(chat) })),
                 video: attempt(() => readVideoStyle(video)),
                 topmost: attempt(() => readTopmost(player, video, chat))
+            };
+        }
+
+        const isReadingFullscreen = () => readsFullscreen && readFullscreenKind() !== 'NONE';
+        const locatePlayerBox = (root, name) => locate(find(root, 'player'), [PLAYER_BOXES[name]]);
+
+        function readPlayerParts(root) {
+            const player = find(root, 'player');
+            if (!player) return { status: STATUS.UNAVAILABLE };
+            const list = (box, selector) => (box ? [...box.querySelectorAll(selector)] : []).filter(isRendered)
+                .slice(0, MAX_PLAYER_PARTS).map((part) => {
+                    const { left, top, width, height } = part.getBoundingClientRect();
+                    return { left, top, width, height };
+                }).filter(({ width, height }) => width > 0 && height > 0);
+            const left = locatePlayerBox(root, 'leftControls').element;
+            return {
+                status: STATUS.MEASURED, left: list(left, LEFT_PARTS), flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
+                isGridOpen: player.matches(GRID_OPEN)
             };
         }
 
@@ -1202,6 +1239,14 @@
                     };
                 }
             }
+            const isFullscreenRead = isReadingFullscreen();
+            if (isFullscreenRead) {
+                for (const name of Object.keys(PLAYER_BOXES)) {
+                    elements[name] = {
+                        selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlayerBox(root.element, name)))
+                    };
+                }
+            }
             return {
                 identity: readIdentity(),
                 watchRoot: {
@@ -1220,6 +1265,7 @@
                 stage,
                 ...(readsColumn && { column: attempt(() => readColumn(root.element)) }),
                 ...(readsChat && { chatStack }),
+                ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
                 ...(readsDetails && { parts: readParts(root.element) }),
                 ...(unwatched.size > 0 && { unwatched: [...unwatched] }),
                 overflow: {
@@ -1241,6 +1287,7 @@
                 if (STACK_BOXES.includes(name)) return resolveStack(root.element, name);
                 if (PART_NAMES.includes(name)) return locatePart(root.element, name);
                 if (name === 'infoRow') return locateInfoRow(root.element);
+                if (Object.hasOwn(PLAYER_BOXES, name)) return locatePlayerBox(root.element, name);
                 return name === 'column' ? locateColumn(root.element) : locate(root.element, SELECTORS[name]);
             });
             return status === STATUS.MEASURED ? { element, nodeId: idOf(element) } : null;
@@ -1327,6 +1374,9 @@
                 ...BASE_ELEMENTS.flatMap((name) => roots.flatMap(findElements(name))),
                 ...[...ELEMENTS.filter((name) => !BASE_ELEMENTS.includes(name)), ...(watchesMore ? ['chatIframe'] : [])]
                     .flatMap((name) => findOptional(name, inRoots(findElements(name)))),
+                // The page sizes its controls later than the player.
+                ...(isReadingFullscreen() ? findOptional('playerControls', inRoots((root) =>
+                    ['controlBar', 'leftControls', 'rightControls', 'gridButton'].map((name) => locatePlayerBox(root, name).element))) : []),
                 // No event tells that content has made the page wider. A phone then
                 // lays out what is fixed as wide as the page.
                 ...(readsColumn && roots.length ? findOptional('header', () => [document.querySelector(HEADER)]) : [])

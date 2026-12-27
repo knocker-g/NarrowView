@@ -17,7 +17,7 @@ test('every policy there is is decided on, and all that they need is read', () =
     assert.ok(features.length >= 11);
     assert.deepEqual(Object.keys(POLICIES).sort(), features.map(([name]) => name).sort());
     for (const [name, findBlock] of features) assert.equal(POLICIES[name], findBlock, name);
-    assert.deepEqual(ADAPTER_OPTIONS, { readsColumn: true, readsChat: true, readsDetails: true });
+    assert.deepEqual(ADAPTER_OPTIONS, { readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true });
 });
 
 test('a tap is listened to without a way to hold it up, and told as one word', () => {
@@ -36,7 +36,7 @@ test('a tap is listened to without a way to hold it up, and told as one word', (
         report: { onTap: (type, event, hit) => told.push([type, hit.on]) }
     });
     document.addEventListener = original;
-    assert.deepEqual(Object.keys(connected).sort(), ['chatFit', 'columnFit', 'controller', 'entryWait', 'videoFit']);
+    assert.deepEqual(Object.keys(connected).sort(), ['chatFit', 'columnFit', 'controller', 'controlsFit', 'entryWait', 'gridFit', 'videoFit']);
     assert.deepEqual([...added.keys()], taps);
     // Frozen: writing to the event, or stopping it, would throw.
     const event = Object.freeze({ pointerId: 1, pointerType: 'touch' });

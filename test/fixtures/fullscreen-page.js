@@ -5,6 +5,7 @@ const { createLedger } = require('../../src/mutation-ledger.js');
 const { createMutationController } = require('../../src/mutation-controller.js');
 const { createFullscreenVideo } = require('../../src/fullscreen-video.js');
 const policy = require('../../src/fullscreen-video-policy.js');
+const { addControls } = require('./player-controls.js');
 const { watchRoot, createBrowser, createConnectedRuntime, allowWrites } = require('./fake-browser.js');
 
 const A = 'https://www.youtube.com/watch?v=AAAAAAAAAAA';
@@ -20,7 +21,8 @@ const DEVICE = Object.freeze({
 });
 const place = (element, box) => element.place(box && [box[1], box[0], box[2], box[3]]);
 
-function createFullscreenPage({ probe = null, isEffective = true, connect = true, narrowMaxWidthPx } = {}) {
+// controls: options of player-controls.js, for a player with its buttons.
+function createFullscreenPage({ probe = null, isEffective = true, connect = true, narrowMaxWidthPx, controls = null } = {}) {
     const root = watchRoot('AAAAAAAAAAA');
     const browser = createBrowser({ href: A, root });
     const { window, document } = browser;
@@ -28,6 +30,7 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
     const [player, chat, iframe, details] =
         ['#movie_player', 'ytd-live-chat-frame', 'iframe', 'ytd-watch-metadata'].map(find);
     const video = allowWrites(find('video'));
+    const buttons = controls && addControls({ player, document, view: () => ({ width: document.clientWidth }) }, controls);
     const page = { offset: [0, 0], size: [412, 232], isEffective, onLayout: null };
     [video.videoWidth, video.videoHeight] = DEVICE.intrinsic;
 
@@ -70,7 +73,8 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
         probe: (name, detail) => { events.push(`${detail.state}:${detail.reason}`); probe?.(name, detail); }
     });
 
-    const sizes = () => JSON.stringify([player, video, chat].map((element) => {
+    const sizes = () => JSON.stringify([player, video, chat, ...(buttons?.elements ?? [])].map((element) => {
+        if (!element.rect) return null;
         const { width, height } = element.getBoundingClientRect();
         return [width, height];
     }));
@@ -117,7 +121,7 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
     };
     const api = {
         page, browser, window, document, root, player, video, chat, iframe, details, lifecycle, adapter,
-        controller, feature, events, outcomes, settle, wait, box, resize, placeVideo,
+        controller, feature, buttons, controlRow: buttons?.controlRow, gridButtons: buttons?.gridButtons, events, outcomes, settle, wait, box, resize, placeVideo,
         measurements: () => measurements,
         isApplied: () => video.getAttribute('data-ynv-fullscreen-fit') === 'active',
         // Puts every box where the device had it, without telling anyone.

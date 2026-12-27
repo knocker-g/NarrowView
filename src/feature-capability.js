@@ -12,7 +12,7 @@
         ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
     });
     // Features that work in fullscreen; all others belong to the normal page.
-    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenVideo']);
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenVideo', 'fullscreenControls', 'fullscreenGrid']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
@@ -22,6 +22,8 @@
     // could not be found out what to observe, its changes would go unnoticed.
     const IN_COLUMN = ['column', 'details'];
     const WATCHED = Object.freeze({
+        fullscreenControls: ['playerControls'],
+        fullscreenGrid: ['playerControls'],
         watchColumn: [...IN_COLUMN, 'controls', 'header'],
         chatFit: ['playlist'],
         titleText: [...IN_COLUMN, 'title'],
@@ -89,6 +91,10 @@
             }) ?? supported();
         },
 
+        // They need no chat: any panel beside the player has the same effect.
+        fullscreenControls: (snapshot) => requireControls(snapshot, ['controlBar', 'controlRow', 'leftControls', 'rightControls']),
+        fullscreenGrid: (snapshot) => requireControls(snapshot, ['controlBar', 'gridButtons', 'gridButton', 'rightControls']),
+
         // The column is read only where a feature needs it, not in the product.
         watchColumn: ({ clientViewport, scroll, elements, overflow, column }) => firstUnmeasured({
             column, clientViewport, scroll, documentOverflow: overflow.document,
@@ -116,6 +122,17 @@
         entryWait: (snapshot) => requirePart(snapshot, 'chatEntry'),
         landscapeCards: (snapshot) => requirePart(snapshot, 'description')
     };
+
+    // Not there is normal too: the page takes them away while its recommendations are open.
+    function requireControls({ clientViewport, elements, fullscreen, playerParts }, names) {
+        if (fullscreen.state === 'NONE') return result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE');
+        const absent = names.find((name) => ABSENT.includes(elements[name]?.status));
+        if (absent) return result(CAPABILITY.UNSUPPORTED, `${absent}:${elements[absent].status}`);
+        return firstUnmeasured({
+            fullscreen, clientViewport, player: elements.player, playerParts,
+            ...Object.fromEntries(names.map((name) => [name, elements[name]]))
+        }) ?? supported();
+    }
 
     // Not there is normal: not every video has a chat, a long description or both.
     function requirePart({ clientViewport, scroll, column, parts }, name) {

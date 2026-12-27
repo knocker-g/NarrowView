@@ -63,6 +63,16 @@ class FakeElement {
             if (marker) return this.getAttribute(marker[1]) !== null;
             const holding = /^\*\[([\w-]+)\*="([^"]+)"\]$/.exec(raw.trim());
             if (holding) return (this.getAttribute(holding[1]) ?? '').includes(holding[2]);
+            const inside = /^(.+) > ([^ ]+)$/.exec(raw.trim());
+            if (inside) return this.matches(inside[2]) && Boolean(this.parentNode?.matches?.(inside[1]));
+            const without = /^(.+):not\(([^()]+)\)$/.exec(raw.trim());
+            if (without) return this.matches(without[1]) && !this.matches(without[2]);
+            const within = /^([^ ]+) ([^ ]+)$/.exec(raw.trim());
+            if (within) {
+                if (!this.matches(within[2])) return false;
+                for (let box = this.parentNode; box; box = box.parentNode) if (box.matches(within[1])) return true;
+                return false;
+            }
             const match = /^([\w-]+)?(?:#([\w-]+))?(?:\.([\w-]+))?$/.exec(raw.trim());
             if (!match) throw new Error(`unsupported fixture selector: ${raw}`);
             const [, tag, id, className] = match;

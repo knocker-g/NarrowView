@@ -12,7 +12,7 @@
     },
     {
       "matches": ["https://www.youtube.com/*"],
-      "css": ["src/fullscreen-video.css", "src/watch-column.css", "src/chat-fit.css", "src/watch-details.css", "src/entry-wait.css"],
+      "css": ["src/fullscreen-video.css", "src/fullscreen-controls.css", "src/fullscreen-grid.css", "src/watch-column.css", "src/chat-fit.css", "src/watch-details.css", "src/entry-wait.css"],
       "js": [
         "src/page-target.js",
         "src/youtube-adapter.js",
@@ -31,6 +31,8 @@
         "src/settled-correction.js",
         "src/fullscreen-video-policy.js",
         "src/fullscreen-video.js",
+        "src/fullscreen-controls-policy.js",
+        "src/fullscreen-grid-policy.js",
         "src/watch-column-policy.js",
         "src/native-chat-layout-core.js",
         "src/chat-fit-policy.js",

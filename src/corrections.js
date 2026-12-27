@@ -1,6 +1,7 @@
 // Every correction there is, and how they are connected to one runtime. The product
 // (content.js) and the trial build (trial/trial.js) both use this, so that what was
-// tried on a device is what ships. One works in fullscreen, the others outside of it.
+// tried on a device is what ships. Those named fullscreen… work in fullscreen, the others
+// outside of it.
 //
 // Each one is loaded and connected on its own. One that cannot be is told in the
 // console and left out until the page is reloaded; the others work without it.
@@ -17,9 +18,9 @@
     const TAP_EVENTS = Object.freeze(['pointerdown', 'pointercancel', 'click']);
     const DETAILS = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle']);
     // What the adapter has to read for them.
-    const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true });
+    const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true });
 
-    const findOutOfScope = ({ fullscreen }) => (fullscreen === 'NONE' ? null : `fullscreen-${fullscreen}`);
+    const findOutOfScopeFor = (kind) => ({ fullscreen }) => (fullscreen === kind ? null : `fullscreen-${fullscreen}`);
 
     // load() returns { policy, connect(connections, report) }, or throws when a part of
     // this feature is missing.
@@ -34,20 +35,24 @@
     }
 
     // The same procedure for all that have only rules of their own.
-    function describeCorrection(name, findPolicy, describeReport) {
+    function describeCorrection(name, findPolicy, describeReport, fullscreen = 'NONE') {
         return describeFeature(name, () => {
             const { createSettledCorrection } = take('./settled-correction.js', 'SettledCorrection');
             const policy = findPolicy();
             return {
                 policy,
                 connect: (connections, report) => createSettledCorrection({
-                    ...connections, feature: name, policy, findOutOfScope, ...describeReport(report)
+                    ...connections, feature: name, policy, findOutOfScope: findOutOfScopeFor(fullscreen), ...describeReport(report)
                 })
             };
         });
     }
     const reportDetails = (name) => ({ probe }) => ({
         probe: probe && ((detail) => probe('watch-details', { feature: name, ...detail }))
+    });
+
+    const reportFullscreen = (name) => ({ probe }) => ({
+        probe: probe && ((detail) => probe('fullscreen-layout', { feature: name, ...detail }))
     });
 
     // In the order in which they are connected, and hear of a measurement.
@@ -57,6 +62,12 @@
             const { createFullscreenVideo } = take('./fullscreen-video.js', 'FullscreenVideo');
             return { policy, connect: (connections, { probe }) => createFullscreenVideo({ ...connections, policy, probe }) };
         }),
+        // In the order in which one leads to the next: the picture and the row of buttons go
+        // by the player, and the last one by the row.
+        describeCorrection('fullscreenControls', () => take('./fullscreen-controls-policy.js', 'FullscreenControlsPolicy'),
+            reportFullscreen('fullscreenControls'), 'DOCUMENT'),
+        describeCorrection('fullscreenGrid', () => take('./fullscreen-grid-policy.js', 'FullscreenGridPolicy'),
+            reportFullscreen('fullscreenGrid'), 'DOCUMENT'),
         describeCorrection('watchColumn', () => take('./watch-column-policy.js', 'WatchColumnPolicy'), ({ probe, column }) => ({
             ...column, probe: probe && ((detail) => probe('watch-column', detail))
         })),
@@ -134,7 +145,8 @@
             }
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
-        return { controller, videoFit, columnFit, chatFit, entryWait };
+        const { fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
+        return { controller, videoFit, controlsFit, gridFit, columnFit, chatFit, entryWait };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };
