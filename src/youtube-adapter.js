@@ -69,6 +69,10 @@
     const ARRANGEMENT = Object.freeze({ isTheatre: 'theater', isFixed: 'fixed-panels', isSingle: 'is-single-column' });
     const PANEL_WIDTH = '--ytd-watch-flexy-sidebar-width';
     const THEATRE_MARKER = 'data-ynv-theatre-chat';
+    // The box of a single column in which the page puts playlist and chat.
+    const BELOW = '#below';
+    const CHAT_BLOCK = '#chat-container';
+    const ORDER_MARKER = 'data-ynv-page-order';
     const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
     const BASE_ELEMENTS = Object.freeze(['player', 'video', 'nativeChat']);
     const RELEVANT_SELECTOR = Object.values(SELECTORS).flat().join(', ');
@@ -87,6 +91,8 @@
     });
     // The box at the right of the fullscreen player. It holds the chat, and other panels.
     const CHAT_PANEL = '#panels-full-bleed-container';
+    // The page's advertisements can take the same place, and are left alone.
+    const PANEL_OF_ADS = 'ytd-ads-engagement-panel-content-renderer';
     // Parts of the left side that keep their width, those that give way, and what can
     // come up above the row.
     const LEFT_PARTS = '.ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
@@ -430,7 +436,9 @@
                 chatVisible: attempt(() => ({ status: STATUS.MEASURED, value: isShown(chat) })),
                 video: attempt(() => readVideoStyle(video)),
                 topmost: attempt(() => readTopmost(player, video, chat)),
-                ...(isReadingFullscreen() && { playlist: attempt(() => readPlaylistStage(root)) })
+                ...(isReadingFullscreen() && {
+                    playlist: attempt(() => readPlaylistStage(root)), info: attempt(() => readInfoStage(root))
+                })
             };
         }
 
@@ -465,6 +473,30 @@
                 return panel.element && !(playlist && panel.element.contains(playlist))
                     ? { status: STATUS.MISSING, element: null, selector: null } : panel;
             });
+        }
+
+        // Any other panel of the page there: the description, what belongs to the video, the
+        // transcript, comments. Only that something in the box has a size is asked for, not what
+        // it is called. The box itself is what they all have in common.
+        const locateInfoPanel = (root) => once(root, 'infoPanel', () => {
+            const none = { status: STATUS.MISSING, element: null, selector: null };
+            const panel = locate(root, [CHAT_PANEL]);
+            if (panel.status !== STATUS.MEASURED) return panel;
+            const others = ['nativeChat', 'playlist'].map((name) => find(root, name)).filter(Boolean);
+            const isOpen = (box) => {
+                if (!isRendered(box) || others.some((other) => box.contains(other))) return false;
+                const { width, height } = box.getBoundingClientRect();
+                return width > 0 && height > 0 && ![...box.querySelectorAll(PANEL_OF_ADS)].some(isRendered);
+            };
+            return [...panel.element.children].some(isOpen) ? panel : none;
+        });
+        function readInfoStage(root) {
+            const { status, element } = locateInfoPanel(root);
+            if (status !== STATUS.MEASURED) return { status: STATUS.UNAVAILABLE };
+            return {
+                status: STATUS.MEASURED, isVisible: isShown(element),
+                topmost: attempt(() => readTopmost(find(root, 'player'), find(root, 'video'), element, 'INFO'))
+            };
         }
 
         // What its box does not tell. The point is only asked for while it is in the panel.
@@ -614,6 +646,22 @@
                 ...Object.fromEntries(Object.entries(ARRANGEMENT).map(([name, attribute]) => [name, has(attribute)])),
                 panelWidth: panelWidth > 0 ? panelWidth : null,
                 isScreenPortrait: allFinite([width, height]) ? width < height : null
+            };
+        }
+
+        // Chat and playlist of a single column, where both are in the same box of the page. Only
+        // then their order can be changed by style.
+        function readPageOrder(root) {
+            if (!root) return { status: STATUS.UNAVAILABLE };
+            if (!isFinger()) return { status: STATUS.MEASURED, isTouch: false };
+            const [chat, playlist] = ['nativeChat', 'playlist'].map((name) => find(root, name));
+            const box = playlist?.parentNode;
+            const block = box?.nodeType === 1 && box.matches(BELOW) && chat ? childOnPath(box, chat) : null;
+            if (!block?.matches(CHAT_BLOCK)) return { status: STATUS.MEASURED, isTouch: true, isTogether: false };
+            return {
+                status: STATUS.MEASURED, isTouch: true, isTogether: true, isMarked: root.getAttribute(ORDER_MARKER) !== null,
+                hasFocus: readFocusedFrame(chat) !== null, box: boxOf(box),
+                chat: isRendered(block) ? boxOf(block) : null, playlist: isRendered(playlist) ? boxOf(playlist) : null
             };
         }
 
@@ -1552,6 +1600,9 @@
                 elements.playlistPanel = {
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlaylistPanel(root.element)))
                 };
+                elements.infoPanel = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateInfoPanel(root.element)))
+                };
                 if (isTouch()) {
                     elements.playlistButton = {
                         selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlaylistButton(root.element)))
@@ -1578,6 +1629,7 @@
                 ...(chatStack && { chatStack }),
                 ...(readsTheatre && { theatre: attempt(() => readTheatre(root.element)) }),
                 ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
+                ...(readsTheatre && isPage && { pageOrder: attempt(() => readPageOrder(root.element)) }),
                 ...(readsTouch && { touchControls: attempt(() => readTouchControls(root.element)) }),
                 ...(isFullscreenRead && isTouch() && { panelToggles: attempt(() => readPanelToggles(root.element)) }),
                 ...(readsDetails && isPage && { parts: readParts(root.element) }),
@@ -1604,6 +1656,7 @@
                 if (name === 'infoRow') return locateInfoRow(root.element);
                 if (name === 'chatPanel') return locateChatPanel(root.element);
                 if (name === 'playlistPanel') return locatePlaylistPanel(root.element);
+                if (name === 'infoPanel') return locateInfoPanel(root.element);
                 if (Object.hasOwn(PLAYER_BOXES, name)) return locatePlayerBox(root.element, name);
                 return name === 'column' ? locateColumn(root.element) : locateIn(root.element, name);
             }));
@@ -1703,6 +1756,7 @@
                     .flatMap((name) => findOptional(name, inRoots(findElements(name)))),
                 ...(isReadingFullscreen() ? findOptional('chatPanel', inRoots((root) => [locateChatPanel(root).element])) : []),
                 ...(isReadingFullscreen() ? findOptional('playlistPanel', inRoots((root) => [locatePlaylistPanel(root).element])) : []),
+                ...(isReadingFullscreen() ? findOptional('infoPanel', inRoots((root) => [locateInfoPanel(root).element])) : []),
                 // The page sizes its controls later than the player. The button between the
                 // groups loses its box each time they hide, which matters only until it is placed.
                 ...(isReadingFullscreen() ? findOptional('playerControls', inRoots((root) => {

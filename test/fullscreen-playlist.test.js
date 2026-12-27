@@ -120,7 +120,8 @@ test('turned, left, entered again and on another video it is restored and comes 
     assert.equal(session.isPlaylistGood(), true);
     for (const id of ['B', 'C', 'D', 'E', 'F']) {
         session.browser.navigate(`https://www.youtube.com/watch?v=${id.repeat(11)}&list=PLsecret`);
-        assert.deepEqual(session.marks(), [], 'at once');
+        // The width says nothing about a video. The page has one relayout less for it to follow.
+        assert.deepEqual(session.marks(), ['playlist'], 'it stays');
         session.root.attributes['video-id'] = id.repeat(11);
         session.settleAfter();
         assert.equal(session.isPlaylistGood(), true, id);

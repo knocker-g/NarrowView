@@ -61,8 +61,8 @@ test('a wide page is observed in fullscreen only, and its page features stay off
     assert.deepEqual(current().featureApplicability, {
         watchOverflow: 'NOT_APPLICABLE', playerLayout: 'NOT_APPLICABLE', detailsLayout: 'NOT_APPLICABLE',
         nativeChatGeometry: 'NOT_APPLICABLE', playlistLayout: 'NOT_APPLICABLE', fullscreenVideo: 'APPLICABLE',
-        fullscreenChat: 'APPLICABLE', fullscreenPlaylist: 'APPLICABLE', fullscreenControls: 'APPLICABLE', fullscreenGrid: 'APPLICABLE',
-        theatreVideo: 'NOT_APPLICABLE', watchColumn: 'NOT_APPLICABLE',
+        fullscreenChat: 'APPLICABLE', fullscreenPlaylist: 'APPLICABLE', fullscreenPanel: 'APPLICABLE', fullscreenControls: 'APPLICABLE', fullscreenGrid: 'APPLICABLE',
+        theatreVideo: 'NOT_APPLICABLE', pageOrder: 'NOT_APPLICABLE', watchColumn: 'NOT_APPLICABLE',
         chatFit: 'NOT_APPLICABLE', titleText: 'NOT_APPLICABLE', channelRow: 'NOT_APPLICABLE', detailsCard: 'NOT_APPLICABLE',
         descriptionToggle: 'NOT_APPLICABLE', chatCard: 'NOT_APPLICABLE', chatToggle: 'NOT_APPLICABLE', entryWait: 'NOT_APPLICABLE',
         landscapeCards: 'NOT_APPLICABLE',

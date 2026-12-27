@@ -1,5 +1,5 @@
 // Pure rules for fitting the fullscreen picture beside the panel that is open there: the
-// chat, or the playlist when there is no open chat. Any other panel is left alone.
+// chat, or else the playlist, or else any other panel of the page in the same place.
 // findBlock() holds what must stay true for as long as the correction is
 // applied, and reads only things the correction cannot change. findStartBlock()
 // is what justifies starting it; it would no longer hold afterwards, so it must
@@ -25,7 +25,7 @@
     // a closed or replaced chat and the data of the picture are told by the page.
     const QUIET_BLOCKS = Object.freeze([
         'chat:OFFSCREEN', 'player-outside-viewport', 'chat-not-beside-player', 'chat-outside-viewport',
-        'playlist-not-beside-player', 'playlist-outside-viewport',
+        'playlist-not-beside-player', 'playlist-outside-viewport', 'info-not-beside-player', 'info-outside-viewport',
         'candidate-not-visible', 'no-overlap', 'topmost-unknown', 'topmost:PLAYER', 'topmost:OTHER'
     ]);
     const CLOSED_CHAT = ['ABSENT', 'NOT_DISPLAYED', 'HIDDEN', 'COLLAPSED', 'OFFSCREEN'];
@@ -117,8 +117,8 @@
         const { clientViewport, elements, identity } = snapshot;
         return JSON.stringify([
             identity.rootKey, identity.frameKey, clientViewport.width, clientViewport.height,
-            // The playlist only while it is what the picture stays beside.
-            ...['player', 'video', 'nativeChat', ...(findCover(snapshot).name === 'playlist' ? ['playlist'] : [])].map((name) => {
+            // Another panel only while it is what the picture stays beside.
+            ...['player', 'video', 'nativeChat', ...({ playlist: ['playlist'], info: ['infoPanel'] }[findCover(snapshot).name] ?? [])].map((name) => {
                 const { status, nodeId, rect } = elements[name];
                 return [status, nodeId, rect && [rect.left, rect.top, rect.width, rect.height].map(Math.round)];
             })

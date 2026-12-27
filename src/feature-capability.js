@@ -12,10 +12,10 @@
         ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
     });
     // Features that work in fullscreen; all others belong to the normal page.
-    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid']);
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
-    const WATCH_FEATURES = Object.freeze(['theatreVideo', 'watchColumn', 'chatFit', ...DETAILS_FEATURES]);
+    const WATCH_FEATURES = Object.freeze(['theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS_FEATURES]);
     // The controls of the player, for a finger: on the normal page and in fullscreen.
     const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'controlPlaces']);
     // Before the page is arranged like that, wherever that happens.
@@ -30,6 +30,8 @@
     const WATCHED = Object.freeze({
         fullscreenChat: ['chatPanel'],
         fullscreenPlaylist: ['playlistPanel', 'playlist'],
+        fullscreenPanel: ['infoPanel'],
+        pageOrder: ['playlist'],
         panelButtons: ['playerControls', 'playlistButton'],
         fullscreenControls: ['playerControls'],
         fullscreenGrid: ['playerControls'],
@@ -109,17 +111,26 @@
             }) ?? supported();
         },
 
-        // Either of the two panels is enough, and one that cannot be read does not matter
-        // while the other one can: which of them is open is up to its policy.
+        fullscreenPanel: ({ clientViewport, elements, fullscreen, stage }) => {
+            if (fullscreen.state === 'NONE') return result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE');
+            const { infoPanel } = elements;
+            if (ABSENT.includes(infoPanel?.status)) return result(CAPABILITY.UNSUPPORTED, `infoPanel:${infoPanel.status}`);
+            return firstUnmeasured({ fullscreen, clientViewport, player: elements.player, infoPanel, infoStage: stage?.info }) ?? supported();
+        },
+
+        // Any of the panels is enough, and one that cannot be read does not matter while
+        // another one can: which of them is open is up to its policy.
         fullscreenVideo: ({ clientViewport, elements, fullscreen, stage }) => {
             if (fullscreen.state === 'NONE') return result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE');
-            const isPlaylist = elements.nativeChat.status !== 'MEASURED' && stage?.playlist?.status === 'MEASURED';
-            if (!isPlaylist && ABSENT.includes(elements.nativeChat.status)) {
+            const isChat = elements.nativeChat.status === 'MEASURED';
+            const isPlaylist = !isChat && stage?.playlist?.status === 'MEASURED';
+            const isInfo = !isChat && !isPlaylist && stage?.info?.status === 'MEASURED';
+            if (!isPlaylist && !isInfo && ABSENT.includes(elements.nativeChat.status)) {
                 return result(CAPABILITY.UNSUPPORTED, `nativeChat:${elements.nativeChat.status}`);
             }
             return firstUnmeasured({
                 fullscreen, clientViewport, player: elements.player, video: elements.video,
-                ...(isPlaylist ? { playlist: elements.playlist } : { nativeChat: elements.nativeChat }), videoStyle: stage?.video
+                ...(isPlaylist ? { playlist: elements.playlist } : isInfo ? { infoPanel: elements.infoPanel } : { nativeChat: elements.nativeChat }), videoStyle: stage?.video
             }) ?? supported();
         },
 
@@ -143,6 +154,10 @@
         theatreVideo: ({ clientViewport, elements, stage, theatre }) => firstUnmeasured({
             theatre, clientViewport, player: elements.player, video: elements.video, videoStyle: stage?.video
         }) ?? supported(),
+
+        // Neither chat nor playlist has to be there, which its rules know about.
+        pageOrder: ({ clientViewport, elements, pageOrder, theatre }) =>
+            firstUnmeasured({ pageOrder, theatre, clientViewport, player: elements.player }) ?? supported(),
 
         // The column is read only where a feature needs it, not in the product.
         watchColumn: ({ clientViewport, scroll, elements, overflow, column }) => firstUnmeasured({

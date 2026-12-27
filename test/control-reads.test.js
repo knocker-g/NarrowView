@@ -513,12 +513,12 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const { layout } = page.copy();
     const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
     assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
-    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'touchControls', 'controlPlaces', 'panelButtons', 'settingsMenu']);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'touchControls', 'controlPlaces', 'panelButtons', 'settingsMenu']);
     page.exit();
     page.wait();
     page.controls.readBeforePanel();
     const [last] = page.copy().layout.readings.filter(({ state }) => state.includes('AFTER_FS'));
-    assert.deepEqual(Object.keys(last.corrections), ['theatreChat', 'theatreVideo', 'watchColumn', 'chatFit', 'touchControls', 'controlPlaces', 'settingsMenu'], 'those that can work here');
+    assert.deepEqual(Object.keys(last.corrections), ['theatreChat', 'theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', 'touchControls', 'controlPlaces', 'settingsMenu'], 'those that can work here');
     const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
     assert.ok(phases.includes('FS FIRST'), phases.join());
     assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
