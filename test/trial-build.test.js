@@ -35,9 +35,9 @@ test('the trial has no more access than the product, and corrects with exactly i
 });
 
 test('the trial ZIP is reproducible, rooted at its manifest and complete', () => {
-    const { buildId, files, zip } = build('P6-2');
-    assert.ok(zip.equals(build('P6-2').zip));
-    assert.match(buildId, /^P6-2-[0-9a-f]{10}$/);
+    const { buildId, files, zip } = build('P6-2R');
+    assert.ok(zip.equals(build('P6-2R').zip));
+    assert.match(buildId, /^P6-2R-[0-9a-f]{10}$/);
     assert.equal(files[0][0], 'manifest.json');
     assert.equal(files[0][1].toString('utf8'), read('trial/manifest.json'));
     const expected = trial.content_scripts.flatMap(({ css = [], js }) => [...css, ...js]);

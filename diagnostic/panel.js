@@ -44,6 +44,11 @@
     let recordButton = null;
     let compareButton = null;
     let evidenceButtons = [];
+    let splitButton = null;
+    // Some fields on a phone cut off a long paste without a word.
+    const PIECE = 3500;
+    let pieces = []; // of the last copy
+    let nextPiece = 0;
     // In a trial build the summary is put together when it is asked for: that takes much
     // longer than to open the panel, and it is not needed for a copy.
     let isSummaryWanted = false;
@@ -358,6 +363,31 @@
         showRecording();
     }
 
+    function split(text) {
+        const all = [];
+        for (let from = 0; from < text.length;) {
+            let to = Math.min(from + PIECE, text.length);
+            if (to < text.length && /[\uD800-\uDBFF]/.test(text[to - 1])) to -= 1; // half a character
+            all.push(text.slice(from, to));
+            from = to;
+        }
+        return all.length > 1 ? all.map((piece, index) => `[${BUILD} ${index + 1}/${all.length}]\n${piece}`) : [];
+    }
+
+    function showPieces() {
+        splitButton.hidden = !pieces.length;
+        splitButton.textContent = `分割コピー ${nextPiece + 1}/${pieces.length}`;
+    }
+
+    // The pieces of the last copy one by one, each with its number.
+    async function copyPiece() {
+        const text = pieces[nextPiece];
+        const label = `${nextPiece + 1}/${pieces.length}`;
+        nextPiece = (nextPiece + 1) % pieces.length;
+        showPieces();
+        await copyText(text, `分割 ${label} を`);
+    }
+
     const copyAs = (createText) => async () => {
         let text;
         try {
@@ -367,11 +397,18 @@
             message.textContent = 'コピー内容を作成できませんでした (EXPORT_FAILED)';
             return;
         }
-        output.hidden = true;
+        pieces = split(text);
+        nextPiece = 0;
+        showPieces();
         render();
+        await copyText(text, '');
+    };
+
+    async function copyText(text, what) {
+        output.hidden = true;
         try {
             await window.navigator.clipboard.writeText(text);
-            message.textContent = `コピーしました (${text.length} 文字)`;
+            message.textContent = `${what}コピーしました (${text.length} 文字)`;
             return;
         } catch {
             // Expected on some browsers; continue with the manual route below.
@@ -382,9 +419,9 @@
         output.select();
         const copied = document.execCommand('copy');
         message.textContent = copied
-            ? `コピーしました (${text.length} 文字)`
+            ? `${what}コピーしました (${text.length} 文字)`
             : '自動コピー不可。下の欄を長押しし、全選択してコピーしてください';
-    };
+    }
 
     function mount() {
         const host = element('div');
@@ -419,11 +456,15 @@
         const evidence = (label, purposes) => action(label, copyAs(() => exportEvidence({ build: BUILD, boot }, purposes)));
         evidenceButtons = [
             evidence('まとめてコピー', ['layout', 'controls', 'transition']),
-            evidence('画面だけコピー', ['layout']), evidence('操作UIだけコピー', ['controls'])
+            evidence('画面だけコピー', ['layout']), evidence('操作UIだけコピー', ['controls']),
+            evidence('速さだけコピー', [])
         ];
+        splitButton = action('', copyPiece);
+        splitButton.hidden = true;
         bar.append(
             action('閉じる', () => setOpen(false)),
             evidenceButtons[0],
+            splitButton,
             compareButton,
             ...evidenceButtons.slice(1),
             action('要約コピー', copyAs(() => {

@@ -28,6 +28,8 @@
     const SPEED = /^\d(?:[.,]\d{1,2})?$/;
     const MIN_SPEEDS = 3;
     const PLAYER_STATES = /^(?:ytp-(?:autohide|autohide-active|hide-controls|fullscreen|big-mode|small-mode|xsmall-width-mode|large-width-mode|delhi-modern|delhi-modern-compact-controls|delhi-horizontal-volume-controls|exp-bottom-control-flexbox|full-bleed-player|fullscreen-grid-active|fullscreen-grid-peeking|grid-scrollable|grid-scrolling|has-fullscreen-quick-actions|settings-shown|menu-shown|native-controls|iv-drawer-open|ad-overlay-open|touch-mode)|(?:playing|paused|ended|buffering|unstarted)-mode|ad-(?:showing|interrupting)|house-brand)$/;
+    // What must never lie on each other. The menu may lie on all of them.
+    const APART = Object.freeze(['play', 'next', 'prev', 'mute', 'volume', 'popover', 'time', 'subtitles', 'settings', EXIT, 'expand', 'gridOpen', 'seek']);
     const EXPANDED = 'ytp-xsmall-width-right-controls-expanded';
     // Names of boxes that every watch page has; any other id is left out.
     const BOX_IDS = Object.freeze([
@@ -359,6 +361,18 @@
 
         // --- all of it ---
 
+        // Pairs of controls that lie on each other as they are shown, with the size of that.
+        function findOverlaps(targets, query) {
+            const shown = APART.filter((code) => Array.isArray(targets[code]?.[1]) && !/^(?:HIDDEN|NO_SIZE|OUTSIDE|CLIPPED)/.test(targets[code][0]))
+                .map((code) => ({ code, element: choose(query(CONTROLS[code])), rect: targets[code][1] }));
+            return shown.flatMap((a, index) => shown.slice(index + 1).map((b) => {
+                if (a.element.contains(b.element) || b.element.contains(a.element)) return null;
+                const [width, height] = [0, 1].map((axis) =>
+                    Math.min(a.rect[axis] + a.rect[axis + 2], b.rect[axis] + b.rect[axis + 2]) - Math.max(a.rect[axis], b.rect[axis]));
+                return width > 1 && height > 1 ? `${a.code}+${b.code} ${round(width)}x${round(height)}` : null;
+            })).filter(Boolean);
+        }
+
         // Whether it is the menu of speeds is found out here; its words stay here.
         function classifyMenu(menu) {
             if (!menu || !isRendered(menu)) return 'CLOSED';
@@ -406,7 +420,7 @@
             const bar = player?.querySelector(CONTROLS.bar);
             const menu = player?.querySelector(CONTROLS.menu);
             return player ? [classesOf(player).filter((name) => PLAYER_STATES.test(name)).sort().join(' '), bar?.getAttribute('style'), bar && classesOf(bar).includes(EXPANDED),
-                Boolean(menu && isRendered(menu))].join('|') : 'NO_PLAYER';
+                Boolean(menu && isRendered(menu)), Boolean(player.querySelector(CONTROLS.volumePanel)?.getBoundingClientRect().width)].join('|') : 'NO_PLAYER';
         }
 
         const read = () => inOneReading(readAll);
@@ -437,6 +451,7 @@
                     [name, element && isRendered(element) ? attempt(() => compact(rectOf(element))) : null])),
                 sizes: attempt(() => readSizes(player, bar, right)),
                 states: states.map((name) => name.replace(/^ytp-/, '')),
+                overlaps: attempt(() => findOverlaps(targets, query), ['UNREADABLE']),
                 targets,
                 chatFrame: attempt(() => readChatFrame(scope)),
                 chain: exit ? attempt(() => readChain(exit), ['UNREADABLE']) : [],

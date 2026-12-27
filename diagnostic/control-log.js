@@ -54,9 +54,9 @@
     };
     const CONTROLS = {
         stateOf: ({ mode }, sample) => [mode, `CHAT_${sample.chat}`, `CONTROLS_${sample.controls}`, `MENU_${sample.menu}`,
-            ...(sample.expanded ? ['EXPANDED'] : []), `EXIT_${sample.exit}`].join('|'),
-        kindOf: ({ mode, sample }) => [mode, sample.controls, sample.exit === 'OK'].join('|'),
-        worth: ({ sample }) => (sample.controls === 'SHOWN' ? 4 : 0) + (sample.chat === 'OPEN' ? 2 : 0) + (sample.exit === 'OK' ? 0 : 1)
+            ...(sample.expanded ? ['EXPANDED'] : []), `EXIT_${sample.exit}`, ...sample.overlaps.map((pair) => `OVERLAP_${pair.split(' ')[0]}`)].join('|'),
+        kindOf: ({ mode, sample }) => [mode, sample.controls, sample.exit === 'OK', sample.overlaps.length > 0].join('|'),
+        worth: ({ sample }) => (sample.controls === 'SHOWN' ? 4 : 0) + (sample.chat === 'OPEN' ? 2 : 0) + (sample.exit === 'OK' ? 0 : 1) + (sample.overlaps.length ? 3 : 0)
     };
 
     function createControlLog() {
@@ -164,13 +164,13 @@
         const isRight = (code) => right.includes(code) || code === 'bar';
         return fill(rank(entries, CONTROLS), limit, {
             coreOf: (entry) => {
-                const { boxes, sizes, states } = entry.sample;
+                const { boxes, sizes, states, overlaps } = entry.sample;
                 // Hidden together with the whole bar: told once.
                 const [bar] = entry.sample.targets.bar;
                 const rows = pick(entry.sample, isRight);
                 const isHidden = bar.startsWith('HIDDEN');
                 return {
-                    ...headOf(entry), boxes, sizes, states: states.join(' '),
+                    ...headOf(entry), ...(overlaps.length && { overlaps }), boxes, sizes, states: states.join(' '),
                     ...(isHidden ? { allHiddenWithBar: line(entry.sample.targets.bar) } : { rightEnd: rows }), corrections: entry.corrections
                 };
             },
@@ -195,14 +195,15 @@
         return lines;
     }
 
-    // purposes: some of layout, controls and transition. exportTransition(limit) gives JSON.
+    // purposes: some of layout, controls and transition; none of them leaves what it has
+    // cost and what has happened. exportTransition(limit) gives JSON.
     function exportLog(log, head, { purposes, right, exportTransition }) {
         const { layouts, controls, events, dropped, ...rest } = log.describe();
         const wants = (name) => purposes.includes(name);
         const statusOf = (entries) => (entries.length ? 'OBSERVED' : 'NOT_OBSERVED');
         const section = (entries, { rows, left }) => ({ status: statusOf(entries), left, readings: rows });
         return JSON.stringify({
-            schema: 'ynv-evidence/2', kind: purposes.join('+'), ...head, ...rest, dropped, events: fillEvents(events, LIMITS.events),
+            schema: 'ynv-evidence/2', kind: purposes.join('+') || 'cost', ...head, ...rest, dropped, events: fillEvents(events, LIMITS.events),
             ...(wants('layout') && { layout: layouts.length ? section(layouts, fillLayout(layouts, LIMITS.layout)) : { status: 'NOT_OBSERVED', readings: [] } }),
             ...(wants('controls') && { controls: controls.length ? section(controls, fillControls(controls, LIMITS.controls, right)) : { status: 'NOT_OBSERVED', readings: [] } }),
             ...(wants('transition') && { transition: JSON.parse(exportTransition(LIMITS.transition)) })

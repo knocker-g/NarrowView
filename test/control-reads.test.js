@@ -102,6 +102,18 @@ test('every kind of trouble with the button that leaves fullscreen has a verdict
     }
 });
 
+test('controls that lie on each other are told as pairs, and not a box with what is in it', () => {
+    const page = createPlayer();
+    const overlaps = () => page.read().overlaps;
+    assert.deepEqual(overlaps(), []);
+    const grid = page.player.append(element('button', ['ytp-fullscreen-grid-expand-button', 'ytp-button'], [360, 50, 48, 48]));
+    assert.deepEqual(overlaps(), ['play+gridOpen 10x48']);
+    page.play.append(element('div', ['ytp-time-display'], [360, 20, 20, 48])); // within the other
+    assert.deepEqual(overlaps(), ['play+gridOpen 10x48']);
+    grid.computed = { visibility: 'hidden' };
+    assert.deepEqual(overlaps(), [], 'not seen');
+});
+
 test('it tells how often there is one, whether it was replaced, and what styles could do', () => {
     const page = createPlayer();
     const first = page.read().targets;
@@ -403,10 +415,11 @@ test('one reading that is too long by itself is still told, and purposes can be 
 
 // --- the trial build as a whole ---
 
-function startTrial() {
+function startTrial(prepare = () => {}) {
     const page = createFullscreenPage();
     page.lifecycle.destroy();
     const { window } = page;
+    prepare(window);
     let clock = 0;
     let diagnostics = null;
     let controls = null;
@@ -506,4 +519,40 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
     assert.ok(phases.includes('FS FIRST'), phases.join());
     assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
+});
+
+test('while the page is busy nothing is read, and afterwards once for all that has changed', () => {
+    const idle = [];
+    const page = startTrial((window) => { window.requestIdleCallback = (take) => idle.push(take); });
+    const timesOf = () => page.copy().costMs.layout?.[0] ?? 0;
+    assert.deepEqual([page.isApplied(), timesOf(), idle.length], [true, 0, 1], 'on its way it has changed several times');
+    idle.shift()();
+    assert.equal(timesOf(), 1);
+    // The panel does not wait, and leaves nothing to do.
+    page.exit();
+    page.wait();
+    assert.equal(idle.length, 1);
+    page.controls.readBeforePanel();
+    idle.shift()();
+    assert.equal(timesOf(), 2);
+});
+
+test('what went wrong on the way, and how long the page takes, are told without a reading', () => {
+    let notice = null;
+    const page = startTrial((window) => {
+        window.PerformanceObserver = class {
+            static supportedEntryTypes = ['longtask'];
+            constructor(callback) { notice = callback; }
+            observe() {}
+        };
+    });
+    notice({ getEntries: () => [{ duration: 180.4 }] });
+    page.video.attributes.style = 'width: 732px;';
+    page.window.emit('resize');
+    page.wait();
+    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-2R-0123456789' }, []));
+    assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
+    const lines = events.map((line) => line.split(' ').slice(1).join(' '));
+    assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());
+    assert.ok(lines.some((line) => /^fullscreenVideo CONFLICT:/.test(line)), lines.join());
 });

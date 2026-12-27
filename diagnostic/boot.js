@@ -28,7 +28,7 @@
             pageTarget: window.YouTubeNarrowViewPageTarget,
             layoutSnapshot: window.YouTubeNarrowViewLayoutSnapshot,
             featureCapability: window.YouTubeNarrowViewFeatureCapability,
-            probe: diagnostics.probe,
+            probe: trial?.timeProbe?.(diagnostics.probe) ?? diagnostics.probe,
             signals,
             policies: trial?.policies
         });

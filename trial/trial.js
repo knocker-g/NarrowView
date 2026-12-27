@@ -9,8 +9,12 @@
     const { createControlLog, exportLog } = window.YouTubeNarrowViewControlLog;
     const MEDIA_EVENTS = Object.freeze(['emptied', 'loadeddata', 'playing']);
     // What moves when the controls or their menu come and go.
-    const MOVED_PARTS = Object.freeze(['bar', 'top', 'menu']);
-    const MOVED_BY = Object.freeze(['opacity', 'visibility', 'transform', 'bottom']);
+    const MOVED_PARTS = Object.freeze(['bar', 'top', 'menu', 'volumePanel', 'popover']);
+    const MOVED_BY = Object.freeze(['opacity', 'visibility', 'transform', 'bottom', 'width', 'margin-bottom']);
+    // States of a correction that is still on its way, and those that tell of trouble.
+    const IS_MOVING = /^WAITING|unconfirmed/;
+    const IS_TROUBLE = /^(?:RELEASED|STOPPED|CONFLICT|FAILED|REJECTED)/;
+    const IDLE_WITHIN_MS = 1000;
     // To compare the page with and without the corrections, without another build. Off
     // means that every rule says no: what was written is taken back by the same way as
     // always, and everything is still measured. That is not the same as an extension
@@ -37,6 +41,15 @@
         readDetails: () => readDetails?.(),
         readBeforePanel: () => readBeforePanel?.(),
         noteCost: (kind, duration) => noteCost?.(kind, duration),
+        // Between the runtime and what records it: how long its own work takes.
+        timeProbe(probe) {
+            let start = 0;
+            return (name, detail) => {
+                if (name === 'measure-start') start = window.performance.now();
+                if (name === 'measured') noteCost?.('runtimeRead', window.performance.now() - start);
+                return probe(name, detail);
+            };
+        },
         // The caller has to measure afterwards. Returns whether they are off now.
         toggleCorrections() {
             readMarks?.(); // of the page as it has been until now
@@ -182,6 +195,9 @@
         let hasLeftFullscreen = false;
         let wasInFullscreen = false;
         let gates = {};
+        let waiting = null; // the cause of the reading that is asked for
+        let states = {};
+        let change = null; // { kind, t } of fullscreen, until the corrections are at rest
         note = (kind, detail) => log.note(now(), kind, detail);
 
         // A reading that fails is counted, and holds up nothing.
@@ -228,6 +244,33 @@
                 log.recordControls(head, reads.read());
             });
         }
+        // To read everything takes longer than the runtime itself, and several corrections
+        // change one after the other. So it is done once, when the page has nothing to do.
+        function sampleLater(cause) {
+            if (waiting) return;
+            waiting = cause;
+            const take = () => {
+                const asked = waiting;
+                waiting = null;
+                if (asked) sample(asked); // or the panel has been faster
+            };
+            if (page.requestIdleCallback) page.requestIdleCallback(take, { timeout: IDLE_WITHIN_MS });
+            else take();
+        }
+        // What went wrong on the way is not in a later reading.
+        function followStates() {
+            const next = Object.fromEntries(Object.entries(NAMES).filter(([name]) => isOfInterest(name)).map(([name, key]) => {
+                const status = corrections[key]?.getStatus();
+                return [name, status ? `${status.state}:${status.reason}` : 'NOT_CONNECTED'];
+            }));
+            for (const [name, state] of Object.entries(next)) {
+                if (states[name] !== state && IS_TROUBLE.test(state)) note(name, state);
+            }
+            states = next;
+            if (!change || Object.values(next).some((state) => IS_MOVING.test(state))) return;
+            log.cost(`${change.kind}ToRest`, page.performance.now() - change.t);
+            change = null;
+        }
         const watch = (type, listener) => page.document.addEventListener(type, (event) => {
             try {
                 listener(event);
@@ -247,15 +290,27 @@
                 const widthOf = (name) => Math.round(elements[name].rect?.width ?? -1);
                 const next = JSON.stringify([fullscreen.state, clientViewport.width, clientViewport.height, elements.nativeChat.status, elements.playlist.status,
                     ...['player', 'video', 'nativeChat'].map(widthOf), mode(), Object.values(describeCorrections())]);
-                if (next !== layout) sample('MEASUREMENT');
+                followStates();
+                if (next !== layout) sampleLater('MEASUREMENT');
                 layout = next;
             }
         });
         // Several parts move for one coming or going; the first one is enough.
         watch('transitionend', ({ target: moved, propertyName }) => {
             if (!MOVED_BY.includes(propertyName) || !isInFullscreen() || !MOVED_PARTS.includes(reads.nameOf(moved))) return;
-            if (signature !== `${mode()}|${reads.readSignature()}`) sample('CONTROLS_MOVED');
+            if (signature !== `${mode()}|${reads.readSignature()}`) sampleLater('CONTROLS_MOVED');
         });
+        watch('fullscreenchange', () => {
+            change = { kind: isInFullscreen() ? 'enter' : 'exit', t: page.performance.now() };
+            note('fullscreen', change.kind);
+        });
+        // How long the page could not answer, whoever was the reason.
+        if (page.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
+            new page.PerformanceObserver((list) => list.getEntries().forEach(({ duration }) => {
+                log.cost('longtask', duration);
+                note('longtask', Math.round(duration));
+            })).observe({ entryTypes: ['longtask'] });
+        }
         watch('click', ({ target: clicked }) => {
             if (isInFullscreen() && !isOwnOverlay(clicked)) note('click', reads.nameOf(clicked));
         });
@@ -269,6 +324,10 @@
                 marksLeft: marks, input: reads.readInput()
             }, { purposes, right: RIGHT, exportTransition: (limit) => diagnostics.exportCompact('transition', {}, limit) });
         };
-        return { sample, timed, cost: log.cost };
+        const takeNow = (cause) => {
+            waiting = null;
+            sample(cause);
+        };
+        return { sample: takeNow, timed, cost: log.cost };
     }
 })(window);
