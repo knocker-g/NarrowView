@@ -72,6 +72,11 @@
         ...TOUCH.map((name) => describeCorrection(name,
             () => take('./touch-controls-policy.js', 'TouchControlsPolicy').POLICIES.find(({ FEATURE }) => FEATURE === name),
             reportNothing, ANYWHERE)),
+        // Where they are goes by the player too. What is above the row and beside it follows.
+        describeCorrection('controlPlaces', () => take('./control-places-policy.js', 'ControlPlacesPolicy').POLICIES[0],
+            reportNothing, ANYWHERE),
+        describeCorrection('panelButtons', () => take('./control-places-policy.js', 'ControlPlacesPolicy').POLICIES[1],
+            reportNothing, 'DOCUMENT'),
         describeCorrection('fullscreenControls', () => take('./fullscreen-controls-policy.js', 'FullscreenControlsPolicy'),
             reportNothing, 'DOCUMENT'),
         describeCorrection('fullscreenGrid', () => take('./fullscreen-grid-policy.js', 'FullscreenGridPolicy'),

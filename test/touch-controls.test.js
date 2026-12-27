@@ -93,7 +93,7 @@ test('into fullscreen and back, through videos and turns: the marks stay, and ar
         session.change(UPRIGHT);
         assert.deepEqual(session.ours().sort(), [...MARKS].sort());
     }
-    assert.deepEqual([...new Set(seen)], ['data-ynv-theatre-button'], 'what others go by never comes and goes');
+    assert.deepEqual([...new Set(seen)].filter((name) => name !== 'data-ynv-control-places'), ['data-ynv-theatre-button'], 'what others go by never comes and goes');
     assert.deepEqual(session.told, []);
 });
 

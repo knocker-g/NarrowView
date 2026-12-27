@@ -99,10 +99,18 @@
     const FOLDED = '.ytp-xsmall-width-mode'; // some buttons are behind another one then
     // The page uses the same boxes for something else, or the corrections stand back.
     const SET_ASIDE = '.ad-showing, .ad-interrupting, .ended-mode, .ytp-player-minimized, .ytp-fullscreen-grid-active';
-    const TOUCH_MARKERS = Object.freeze(['data-ynv-touch-controls']);
+    const TOUCH_MARKERS = Object.freeze(['data-ynv-touch-controls', 'data-ynv-control-places']);
     const TOUCH_BUTTONS = Object.freeze({
         play: '.ytp-play-button', settings: '.ytp-settings-button', fullscreen: '.ytp-fullscreen-button'
     });
+    const PLACED_PARTS = '.ytp-chrome-controls .ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
+    const SEEK_BAR = '.ytp-progress-bar-container';
+    // What the page shows in fullscreen for the video (likes, share, …). The button of the
+    // chat has no name of its own in it. It is the last of those that stay pressed while
+    // a panel is open; the page makes it so in every public script that was looked at.
+    const QUICK_ACTIONS = '.ytp-fullscreen-quick-actions';
+    const PANEL_TOGGLES = 'yt-player-quick-action-buttons > toggle-button-view-model';
+    const PLAYLIST_BUTTON = '.ytp-playlist-menu-button';
 
     const STATUS = Object.freeze({
         MEASURED: 'MEASURED', // valid numbers, which may be 0
@@ -412,11 +420,43 @@
             return {
                 status: STATUS.MEASURED, left: list(left, LEFT_PARTS), right: list(locatePlayerBox(root, 'rightControls').element, '.ytp-button'),
                 time: time.length ? { left: start, width: Math.max(...time.map(({ left: from, width }) => from + width)) - start } : null, flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
-                isGridOpen: player.matches(GRID_OPEN), isAutoHidden: player.matches(AUTO_HIDDEN)
+                isGridOpen: player.matches(GRID_OPEN),
+                isPlaced: isSized(player) && player.getAttribute('data-ynv-control-places') === 'fullscreen', isAutoHidden: player.matches(AUTO_HIDDEN)
             };
         }
 
         const isTouch = () => readsTouch && window.matchMedia?.(FINGER).matches === true;
+
+        // The arrangement has no effect without the size for a finger (control-places.css).
+        const isSized = (player) => player.getAttribute('data-ynv-touch-controls') !== null;
+
+        const boxOf = (element) => {
+            const { left, top, width, height } = element.getBoundingClientRect();
+            return { left, top, width, height };
+        };
+        // Only while they are placed: where they have come to lie.
+        function readPlaces(player, bar, buttons) {
+            const places = player.getAttribute('data-ynv-control-places');
+            if (!places) return { places: null, isSized: isSized(player) };
+            const seekBar = bar.querySelector(SEEK_BAR);
+            return {
+                places, isSized: isSized(player), seekBar: seekBar && boxOf(seekBar),
+                parts: [...bar.querySelectorAll(PLACED_PARTS)].filter(isRendered).slice(0, MAX_PLAYER_PARTS).map((part) => ({
+                    name: Object.keys(buttons).find((name) => buttons[name] === part) ?? null, ...boxOf(part)
+                }))
+            };
+        }
+
+        // The buttons that open the chat and the playlist, in fullscreen only.
+        const locatePlaylistButton = (root) => locate(find(root, 'player'), [PLAYLIST_BUTTON]);
+        function readPanelToggles(root) {
+            const toggles = [...(find(root, 'player')?.querySelectorAll(`${QUICK_ACTIONS} ${PANEL_TOGGLES}`) ?? [])];
+            const button = toggles.at(-1)?.querySelector('button') ?? null;
+            return {
+                status: STATUS.MEASURED, count: toggles.length, pressed: button?.getAttribute('aria-pressed') ?? null,
+                last: button && isRendered(button) ? boxOf(button) : null
+            };
+        }
 
         function readTouchControls(root) {
             if (!isTouch()) return { status: STATUS.MEASURED, isTouch: false };
@@ -429,7 +469,7 @@
             if (missing.length) return { status: STATUS.MISSING, missing };
             const { width, height } = buttons.play.getBoundingClientRect();
             return {
-                status: STATUS.MEASURED, isTouch: true, isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
+                status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
                 isSetAside: player.matches(SET_ASIDE), play: { width, height },
                 isFullscreenShown: isRendered(buttons.fullscreen)
             };
@@ -1344,6 +1384,11 @@
                 elements.chatPanel = {
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateChatPanel(root.element)))
                 };
+                if (isTouch()) {
+                    elements.playlistButton = {
+                        selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlaylistButton(root.element)))
+                    };
+                }
             }
             return {
                 identity: readIdentity(),
@@ -1365,6 +1410,7 @@
                 ...(chatStack && { chatStack }),
                 ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
                 ...(readsTouch && { touchControls: attempt(() => readTouchControls(root.element)) }),
+                ...(isFullscreenRead && isTouch() && { panelToggles: attempt(() => readPanelToggles(root.element)) }),
                 ...(readsDetails && isPage && { parts: readParts(root.element) }),
                 ...(unwatched.size > 0 && { unwatched: [...unwatched] }),
                 overflow: {
@@ -1489,6 +1535,9 @@
                     return ['controlBar', 'leftControls', 'rightControls', ...(isPlaced ? [] : ['gridButton'])]
                         .map((name) => locatePlayerBox(root, name).element);
                 })) : []),
+                // It comes and goes with a playlist, without a change of the other boxes.
+                ...(isReadingFullscreen() && isTouch() ? findOptional('playlistButton',
+                    inRoots((root) => [locatePlaylistButton(root).element])) : []),
                 // No event tells that content has made the page wider. A phone then
                 // lays out what is fixed as wide as the page.
                 ...(readsColumn && isPage && roots.length ? findOptional('header', () => [document.querySelector(HEADER)]) : [])
@@ -1537,6 +1586,9 @@
             if (isAnyOf(relevantSelector)) return true;
             // Where this cannot be told it counts as relevant: one measurement more.
             return attempt(() => (readsDetails && isReadingPage() && isPartMutation(record)) ||
+                // The page fills in the buttons of the video one by one.
+                (isReadingFullscreen() && isTouch() && nodes.length > 0 &&
+                    (isIn(record.target, QUICK_ACTIONS) || isAnyOf(PLAYLIST_BUTTON))) ||
                 // Controls that come or go. Text that is updated is not of interest.
                 (readsColumn && isReadingPage() && isInDetails(record.target) && isAnyOf(CONTROLS))) !== false;
         }

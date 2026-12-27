@@ -8,6 +8,10 @@
 // has a place above the row, at the left end, where nothing of that reaches it: away from
 // the middle of the picture, from subtitles and from what the page shows at the right.
 //
+// Where the controls are placed for a finger (control-places-policy.js), what the page
+// shows for the video is at its height. The button then goes to the middle of the row above
+// the seek bar, between the time and the way out of fullscreen.
+//
 // It decides last, by where the other controls are, and none of them depends on it.
 (function (global) {
     const { findRoom } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
@@ -23,6 +27,7 @@
     // above its lower edge, which is the upper edge of the bar.
     const SEEK_REACH_PX = 29;
     const ABOVE_PX = SEEK_REACH_PX + GAP_PX;
+    const PLACED_ROW_PX = 110; // lower edge of that row, above the lower edge of the bar
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
 
     const right = ({ left, width }) => left + width;
@@ -52,6 +57,7 @@
 
     // own: the box where the page has put it. growth: what the left side may still need.
     function isInTheWay(own, snapshot, growth) {
+        if (snapshot.playerParts.isPlaced) return true;
         if (snapshot.playerParts.flexible.length) return true; // takes all the room it gets
         return findReach(snapshot) + growth > own.left || right(own) + GAP_PX > findGroupLeft(readBoxes(snapshot));
     }
@@ -77,7 +83,8 @@
         const own = findOwn(snapshot, applied);
         // Once it is moved it needs clearly more room to go back, or it could go to and fro.
         if (!isInTheWay(own, snapshot, applied ? 2 * GROWTH_PX : GROWTH_PX)) return null;
-        const [x, y] = [round(bar.left - own.left), round(bar.top - ABOVE_PX - bottom(own))];
+        const [x, y] = snapshot.playerParts.isPlaced ? [0, round(bottom(bar) - PLACED_ROW_PX - bottom(own))]
+            : [round(bar.left - own.left), round(bar.top - ABOVE_PX - bottom(own))];
         const isSame = applied && Math.abs(applied.x - x) < REWRITE_PX && Math.abs(applied.y - y) < REWRITE_PX;
         return isSame ? applied : { x, y, own: applied?.own ?? { width: own.width, height: own.height, below: own.top - bar.top } };
     }
@@ -107,7 +114,7 @@
     // Only what decides the place. The parts of the left side change all the time.
     function describeSituation(snapshot) {
         const { clientViewport, identity, playerParts } = snapshot;
-        return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, playerParts?.isGridOpen ?? null,
+        return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, playerParts?.isGridOpen ?? null, playerParts?.isPlaced ?? null,
             ...Object.values(readBoxes(snapshot)).map((box) => box && [box.left, box.top, box.width, box.height].map(Math.round))]);
     }
 

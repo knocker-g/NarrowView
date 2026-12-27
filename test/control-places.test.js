@@ -1,0 +1,354 @@
+// Where the controls of the player are under a finger, and the buttons of the chat and the
+// playlist, in the product as it is loaded. The page is synthetic; the style sheet is
+// judged in a browser.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadProduct } = require('./fixtures/product-page.js');
+const { allowWrites } = require('./fixtures/fake-browser.js');
+const { UPRIGHT, TURNED, createTouchPage } = require('./fixtures/touch-page.js');
+const { POLICIES: [places, panels] } = require('../src/control-places-policy.js');
+
+const BESIDE = { player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] };
+const ALONE = { player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], chat: [923.4, 60, 402, 596] };
+const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
+const TOUCH = ['touch-controls', 'open-controls', 'button-hints'];
+
+function open({ missing, edit, before, hasList = false } = {}) {
+    const page = createTouchPage();
+    page.lifecycle.destroy();
+    allowWrites(page.listButton);
+    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    page.arrange(UPRIGHT);
+    before?.(page);
+    const told = loadProduct(page.window, { missing, edit });
+    page.wait();
+    if (hasList) page.setPlaylist(true);
+    const runtime = page.window.YouTubeNarrowViewRuntime;
+    const read = (name) => page.buttons.read(page.player.querySelector(`.ytp-${name}`));
+    return Object.assign(page, {
+        told, runtime, read,
+        kind: () => page.player.getAttribute('data-ynv-control-places'),
+        panelsOf: () => page.player.getAttribute('data-ynv-panel-buttons'),
+        grid: () => page.gridButtons.getAttribute('data-ynv-fullscreen-grid'),
+        row: () => page.controlRow.getAttribute('data-ynv-fullscreen-controls'),
+        // The main ones, from the edges of what is seen of the player.
+        main: () => Object.fromEntries(['play-button', 'prev-button', 'next-button', 'settings-button', 'subtitles-button', 'mute-button', 'time-wrapper', 'fullscreen-button']
+            .map((name) => { const { left, top } = read(name); return [name, [Math.round(left), Math.round(top)]]; })),
+        change(overrides) {
+            if (overrides) page.arrange(overrides);
+            page.window.emit('resize');
+            page.wait();
+        },
+        go(overrides) {
+            page.enter(overrides);
+            page.wait();
+        },
+        visit(id) {
+            page.browser.navigate(urlOf(id));
+            page.root.attributes['video-id'] = id.repeat(11);
+            page.window.emit('resize');
+            page.wait();
+        },
+        blockOf: (name) => runtime.getCurrent().eligibility[name].reason
+    });
+}
+// As the P6-2R layout has it, without any place of its own.
+function assertFallback(session, text) {
+    assert.deepEqual([session.kind(), session.panelsOf()], [null, null], text);
+    assert.deepEqual(session.marks().filter((name) => TOUCH.includes(name)), TOUCH, text);
+    assert.deepEqual([session.buttons.hasOverlap(), ['subtitles', 'settings', 'exit'].every(session.buttons.isReachable)], [false, true], text);
+}
+
+test('upright and in fullscreen: each arrangement, by the part of the player that is seen', () => {
+    const session = open();
+    assert.deepEqual([session.kind(), session.value('--ynv-places-width'), session.value('--ynv-places-height')], ['page', '387.4px', '231.4px']);
+    session.go(BESIDE);
+    assert.deepEqual([session.kind(), session.value('--ynv-places-width'), session.value('--ynv-places-height')], ['fullscreen', '576px', '411.4px']);
+    const { left, width } = session.read('play-button');
+    assert.equal(left + width / 2, 300, 'the middle beside the chat');
+    session.leave();
+    session.wait();
+    assert.equal(session.kind(), 'page');
+    assert.deepEqual([session.browser.timers.size, session.browser.frames.size, session.wait()], [0, 0, 0]);
+    assert.deepEqual(session.told, []);
+});
+
+test('the matrix: chat and playlist to the right, and none of the main buttons moves for them', () => {
+    let first = null;
+    for (const [name, hasList, toggles, expected] of [
+        ['A: alone, without a chat', false, 1, null], ['B: alone, with a chat', false, 2, 'chat'],
+        ['C: a playlist, without a chat', true, 1, 'playlist'], ['D: a playlist, with a chat', true, 2, 'chat playlist']
+    ]) {
+        const session = open({ hasList, before: (page) => { page.setToggles(toggles); if (toggles === 1) page.chat.detach(); } });
+        session.go(ALONE);
+        assert.deepEqual([session.kind(), session.panelsOf()], ['fullscreen', expected], name);
+        first ??= session.main();
+        assert.deepEqual(session.main(), first, name);
+        if (hasList) assert.deepEqual([session.read('playlist-menu-button').left, session.read('playlist-menu-button').top].map(Math.round), [863, 359], name);
+    }
+});
+
+test('a playlist that is open or closed, a chat that is opened and closed: both buttons stay where they are', () => {
+    const session = open({ hasList: true });
+    session.go(BESIDE);
+    assert.equal(session.panelsOf(), 'chat playlist');
+    for (let count = 0; count < 3; count += 1) {
+        session.change(ALONE);
+        assert.equal(session.panelsOf(), 'chat playlist');
+        assert.equal(Math.round(session.read('playlist-menu-button').left), 863);
+        session.change(BESIDE);
+        assert.equal(session.panelsOf(), 'chat playlist');
+        assert.equal(Math.round(session.read('playlist-menu-button').left), 540);
+    }
+    session.setPlaylist(false);
+    session.wait();
+    assert.deepEqual([session.panelsOf(), session.value('--ynv-playlist-x')], ['chat', '']);
+    session.setPlaylist(true);
+    session.wait();
+    assert.equal(session.panelsOf(), 'chat playlist');
+});
+
+test('the bar of the page is one step late: closing and opening the chat, other videos and turns', () => {
+    const session = open({ hasList: true });
+    session.go(BESIDE);
+    const { state } = session.buttons;
+    let alone = null;
+    for (let count = 0; count < 3; count += 1) {
+        state.barWidth = 576;
+        session.change(ALONE);
+        const { left, width } = session.read('fullscreen-button');
+        assert.ok(Math.abs(left + width - 911.4) < 1, 'at the end of the player');
+        alone ??= session.main();
+        assert.deepEqual([session.main(), session.kind(), session.grid()], [alone, 'fullscreen', 'raised']);
+        state.barWidth = null;
+        session.change(BESIDE);
+        assert.equal(Math.round(session.read('fullscreen-button').left), 540);
+    }
+    for (const id of ['B', 'C', 'D']) {
+        session.visit(id);
+        assert.deepEqual([session.kind(), session.panelsOf()], ['fullscreen', 'chat playlist'], id);
+    }
+    session.change({ ...BESIDE, view: [411.4, 923.4], player: [0, 0, 411.4, 231.4], chat: [0, 231.4, 411.4, 400] });
+    assert.equal(session.kind(), null, 'upright in fullscreen');
+    session.change(BESIDE);
+    assert.equal(session.kind(), 'fullscreen');
+    assert.ok(Object.values(session.runtime.getStatus().features).every(({ state: is, failedVideos }) => is === 'CONNECTED' && failedVideos === 0));
+});
+
+test('where there is no room for it, the larger buttons and the way out remain', () => {
+    const session = open();
+    session.go({ ...BESIDE, view: [923.4, 340], player: [0, 0, 600, 297], chat: [600, 0, 323.4, 297] });
+    assert.equal(session.blockOf('controlPlaces'), 'player-too-small');
+    assertFallback(session, 'too low');
+    session.change(BESIDE);
+    assert.equal(session.kind(), 'fullscreen');
+    session.setClass('ytp-xsmall-width-mode', true);
+    session.change();
+    assert.deepEqual([session.blockOf('controlPlaces'), session.kind()], ['folded', null]);
+    assert.deepEqual(['subtitles', 'settings', 'exit'].every(session.buttons.isReachable), true);
+});
+
+test('without effect it is taken back and given up, and the button for the recommendations is placed anew', () => {
+    const session = open({ before: (page) => { page.input.arePlacesEffective = false; } });
+    assert.deepEqual([session.kind(), session.marks().includes('touch-controls')], [null, true]);
+    session.go(BESIDE);
+    assertFallback(session, 'beside the chat');
+    const { left, top, height } = session.read('fullscreen-grid-buttons-container');
+    assert.deepEqual([Math.round(left), Math.round(session.buttons.read(session.buttons.bar).top - top - height)], [12, 37], 'where it is without the arrangement');
+    session.buttons.state.barWidth = 576;
+    session.change(ALONE);
+    assertFallback(session, 'and with a bar that stays short');
+    const { writes } = session.player;
+    session.change();
+    assert.equal(session.player.writes, writes, 'not tried forever');
+});
+
+test('without the size for a finger it is not taken for arranged, and not tried forever', () => {
+    const session = open({ edit: { 'src/touch-controls-policy.js': (code) => code.replace("[mark('touch-controls')]", "[mark('other')]") } });
+    session.go(BESIDE);
+    for (let count = 0; count < 3; count += 1) session.change();
+    assert.deepEqual([session.kind(), session.runtime.getCurrent().snapshot.touchControls.isSized, session.buttons.hasOverlap()], [null, false, false]);
+    const { writes } = session.player;
+    session.change();
+    assert.equal(session.player.writes, writes);
+});
+
+test('applied and taken back, the button for the recommendations follows each time', () => {
+    const session = open();
+    session.go(BESIDE);
+    const yOf = () => Math.round(Number.parseFloat(session.gridButtons.style.getPropertyValue('--ynv-grid-y')));
+    const placed = yOf();
+    assert.equal(Math.round(session.read('fullscreen-grid-buttons-container').left + 24), 300, 'in the middle of the row');
+    session.setClass('ytp-xsmall-width-mode', true);
+    session.change();
+    assert.notEqual(yOf(), placed);
+    assert.equal(Math.round(session.read('fullscreen-grid-buttons-container').left), 12);
+    session.setClass('ytp-xsmall-width-mode', false);
+    session.change();
+    assert.deepEqual([yOf(), Math.round(session.read('fullscreen-grid-buttons-container').left + 24)], [placed, 300]);
+});
+
+test('without a part of it: the rest goes on', () => {
+    for (const [file, kind, panelMark] of [
+        ['src/control-places-policy.js', null, null], ['src/touch-controls-policy.js', null, null], ['src/fullscreen-grid-policy.js', 'fullscreen', 'chat'],
+        ['src/fullscreen-controls-policy.js', 'fullscreen', 'chat'], ['src/fullscreen-chat-policy.js', 'fullscreen', 'chat']
+    ]) {
+        const session = open({ missing: [file] });
+        session.go(BESIDE);
+        assert.deepEqual([session.kind(), session.panelsOf()], [kind, panelMark], file);
+        if (!kind) assert.deepEqual([session.buttons.hasOverlap(), ['subtitles', 'settings', 'exit'].every(session.buttons.isReachable)], [false, true], file);
+    }
+});
+
+test('the buttons under it are replaced or gone, or lie on each other: nothing that does not work stays', () => {
+    const session = open();
+    session.go(BESIDE);
+    const button = session.player.querySelector('.ytp-fullscreen-button');
+    button.classes = ['ytp-button'];
+    session.change();
+    assert.deepEqual([session.kind(), session.blockOf('controlPlaces')], [null, 'capability:touchControls:MISSING']);
+    assert.equal(session.row(), 'active', 'the row is still corrected');
+    button.classes = ['ytp-button', 'ytp-fullscreen-button'];
+    session.change();
+    assert.equal(session.kind(), 'fullscreen');
+    session.input.shift = 230; // the upper ones come down on the row
+    session.change({ ...BESIDE, player: [0, 0, 590, 411.4] });
+    assertFallback(session, 'overlapping');
+});
+
+test('during an advertisement it is kept, and what the page shows is not judged', () => {
+    const session = open();
+    session.go(BESIDE);
+    session.setClass('ad-showing', true);
+    session.input.arePlacesEffective = false;
+    session.change();
+    session.change();
+    assert.equal(session.kind(), 'fullscreen');
+    session.setClass('ad-showing', false);
+    session.input.arePlacesEffective = true;
+    session.change();
+    assert.equal(session.kind(), 'fullscreen');
+    assert.equal(session.runtime.getStatus().features.controlPlaces.failedVideos, 0);
+});
+
+test('the button of the chat is told by its state, and in doubt all stay together', () => {
+    for (const [toggles, pressed, expected] of [[2, 'false', null], [2, 'true', 'chat'], [1, 'mixed', null], [0, null, null]]) {
+        const session = open({ before: (page) => page.setToggles(toggles, pressed) });
+        session.go(BESIDE);
+        assert.deepEqual([session.panelsOf(), session.kind()], [expected, 'fullscreen'], `${toggles} ${pressed}`);
+    }
+});
+
+test('the button of the playlist: from wherever the page has it, in a few steps, or not at all', () => {
+    const session = open({ hasList: true });
+    session.ownList.step = 0.9; // the page adds to it by itself
+    session.go(ALONE);
+    const { left } = session.read('playlist-menu-button');
+    assert.ok(Math.abs(left - 863.4) <= 2, String(left));
+    session.ownList.place = [100, 300];
+    session.change({ ...ALONE, player: [0, 0, 900, 411.4] });
+    assert.ok(Math.abs(session.read('playlist-menu-button').left - 840) <= 2);
+    const { writes } = session.player;
+    session.change();
+    assert.equal(session.player.writes, writes);
+
+    const other = open({ hasList: true });
+    other.ownList.isEffective = false;
+    other.go(ALONE);
+    other.change();
+    assert.deepEqual([other.panelsOf(), other.kind()], [null, 'fullscreen'], 'the page has its own way');
+});
+
+// --- the rules ---
+
+const box = (left, top, width, height) => ({ rect: { left, top, width, height } });
+const part = (name, left, top, width = 48, height = 48) => ({ name, left, top, width, height });
+const PARTS = [part('play', 270, 170, 60, 60), part('settings', 540, 8), part('fullscreen', 540, 253.4), part(null, 12, 253.4, 121)];
+const snapshotOf = ({ player = box(0, 0, 600, 411.4), bar = box(12, 339.4, 576, 72), view = [923.4, 411.4], fullscreen = 'DOCUMENT', ...touchControls } = {}) => ({
+    identity: { rootKey: 1 }, clientViewport: { width: view[0], height: view[1] }, fullscreen: { state: fullscreen },
+    elements: { player, controlBar: bar, nativeChat: { status: 'MEASURED', rect: { left: 600, width: 300 } } }, stage: { chatVisible: { value: true } },
+    touchControls: {
+        isTouch: true, isKnown: true, isSized: true, isFolded: false, isSetAside: false, places: 'fullscreen', seekBar: { left: 12, top: 334, width: 576, height: 5 }, parts: PARTS, ...touchControls
+    }
+});
+
+test('rules: where it stays away, and at which size it begins', () => {
+    const { findBlock, plan } = places;
+    assert.equal(findBlock(snapshotOf()), null);
+    for (const [change, reason] of [
+        [{ isTouch: false }, 'no-touch-input'], [{ isKnown: false }, 'unknown-look'], [{ view: [411, 411] }, 'not-landscape'], [{ isFolded: true }, 'folded'],
+        [{ player: box(400, 0, 600, 411.4) }, 'player-outside-viewport'], [{ player: box(20, 0, 600, 411.4) }, 'bar-not-in-player'],
+        [{ bar: box(12, 339.4, 576, 0) }, 'bar-not-in-player'], [{ player: box(0, 113.4, 600, 298), bar: box(12, 339, 576, 72) }, 'player-too-small'],
+        [{ player: box(0, 0, 323, 411.4) }, 'player-too-small']
+    ]) assert.equal(findBlock(snapshotOf(change)), reason);
+    assert.equal(findBlock(snapshotOf({ player: box(0, 113.4, 600, 298) })), null);
+    assert.equal(findBlock(snapshotOf({ player: box(0, 0, 324, 411.4) })), null);
+    const page = (width, height) => snapshotOf({ fullscreen: 'NONE', isFolded: true, view: [411, 740], player: box(0, 0, width, height), bar: box(12, height - 72, width - 24, 72) });
+    assert.deepEqual([findBlock(page(360, 165)), findBlock(page(359, 165)), findBlock(page(360, 164))], [null, 'player-too-small', 'player-too-small']);
+    const values = plan(snapshotOf());
+    assert.deepEqual(values, { kind: 'fullscreen', width: 576, height: 411.4 });
+    assert.equal(plan(snapshotOf({ player: box(0, 0, 600.4, 411.4) }), values), values, 'half a pixel');
+    assert.deepEqual(plan(snapshotOf({ bar: box(12, 339.4, 900, 72) }), values), values, 'however wide the bar of the page is');
+    assert.equal(plan(snapshotOf({ fullscreen: 'NONE' }), values).kind, 'page');
+});
+
+test('rules: what is no arrangement', () => {
+    const { findFailure } = places;
+    const failureOf = (...changed) => findFailure(snapshotOf({ parts: [...PARTS.filter(({ name }) => !changed.some((other) => other.name === name)), ...changed] }));
+    assert.equal(findFailure(snapshotOf()), null);
+    assert.equal(findFailure(snapshotOf({ parts: undefined })), 'unreadable');
+    assert.equal(findFailure(snapshotOf({ seekBar: null })), 'unreadable');
+    assert.equal(findFailure(snapshotOf({ parts: undefined, isSetAside: true })), null);
+    assert.equal(findFailure(snapshotOf({ isSized: false, isSetAside: true })), 'controls-not-sized');
+    assert.notEqual(places.describeCondition(snapshotOf({ isSized: false })), places.describeCondition(snapshotOf()));
+    assert.equal(failureOf(part('play', 60, 170, 60, 60)), 'not-effective');
+    assert.equal(failureOf(part('settings', 540, 30)), 'not-effective');
+    assert.equal(failureOf(part('fullscreen', 360, 253.4)), 'not-effective');
+    assert.equal(failureOf(part('other', 560, 100)), 'outside-player');
+    assert.equal(failureOf(part('other', 200, 265)), 'over-seek-bar');
+    assert.equal(failureOf(part('other', 200, 339)), 'over-seek-bar');
+    assert.equal(failureOf(part('other', 200, 262 + 1)), null, 'just above it');
+    assert.equal(failureOf(part('other', 200, 350)), null, 'just below it');
+    assert.equal(failureOf(part('other', 300, 200)), 'overlap');
+    assert.equal(findFailure(snapshotOf({ parts: PARTS.filter(({ name }) => name !== 'settings') })), null, 'a missing one is no failure');
+});
+
+test('rules: the chat and the playlist', () => {
+    const { findBlock, findStartBlock, plan, toOperations } = panels;
+    const at = (panelToggles, playlistButton, more) => { const snapshot = snapshotOf(more); return { ...snapshot, panelToggles, elements: { ...snapshot.elements, playlistButton } }; };
+    const chat = { count: 2, pressed: 'true' };
+    assert.equal(findBlock(at(chat, null, { places: null })), 'controls-not-placed');
+    assert.equal(findBlock(at(chat, null, { places: null, isTouch: false })), 'no-touch-input');
+    assert.equal(findBlock(at(chat, null, { isSized: false })), 'controls-not-placed');
+    assert.equal(findStartBlock(at(chat)), null);
+    assert.equal(findStartBlock(at({ count: 2, pressed: null })), 'no-panel-button');
+    assert.equal(findStartBlock({ ...at(chat), elements: { ...at(chat).elements, nativeChat: { status: 'MISSING' } } }), 'no-panel-button');
+    const first = plan(at(chat, box(500, 20, 48, 48)));
+    assert.deepEqual(first, { hasChat: true, count: 2, playlist: { x: 40, y: 339.4, steps: 1, place: { left: 540, top: 359.4 } } });
+    assert.equal(plan(at(chat, box(540, 359.4, 48, 48)), first), first);
+    // Its button is pressed a moment before the chat is there, which changes nothing.
+    assert.equal(plan(at({ count: 2, pressed: 'false' }, box(540, 359.4, 48, 48)), first), first);
+    assert.equal(plan(at({ count: 3, pressed: 'false' }, box(540, 359.4, 48, 48)), first).hasChat, false, 'another button may be the last one');
+    let values = first;
+    for (let step = 0; step < 6; step += 1) values = plan(at(chat, box(100, 20, 48, 48)), values);
+    assert.equal(values.playlist.steps, 3, 'it does not run after the button forever');
+    assert.equal(plan(at({ count: 0, pressed: null })), null);
+    assert.deepEqual(toOperations(first).map(({ name, value }) => [name, value]), [['--ynv-playlist-x', '40px'], ['--ynv-playlist-y', '339.4px'], ['data-ynv-panel-buttons', 'chat playlist']]);
+});
+
+test('the style sheet: only under a finger, only with both marks, and never what the page seeks by', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.deepEqual([...css.matchAll(/@media ([^{]+)\{/g)].map(([, query]) => query.trim()), ['(pointer: coarse)']);
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*:[^{}]*)\}/g)].map(([, selector, body]) => [selector.replace(/@media[^{]*\{/, '').trim(), body]);
+    assert.ok(rules.length > 25);
+    for (const [selector, body] of rules) {
+        assert.match(selector, /#movie_player\[data-ynv-touch-controls\]/, selector);
+        assert.match(selector, /\[data-ynv-control-places="(page|fullscreen)"\]/, selector);
+        for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
+        if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|margin|padding|transform|scale/, selector);
+        assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
+    }
+    assert.equal(TURNED.view[0] > TURNED.view[1], true);
+});

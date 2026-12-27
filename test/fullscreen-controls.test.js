@@ -511,6 +511,10 @@ test('rules: less wide buttons, within limits, and with what comes later', () =>
     assert.equal(plan(at(440, 30), values).button, null);
     assert.deepEqual(toOperations(values).map(({ name, value }) => [name, value]), [
         ['--ynv-controls-width', '416px'], ['--ynv-controls-button', '41px'], ['data-ynv-fullscreen-controls', 'tight narrow']]);
+    // Placed for a finger the buttons are not in this row, and keep their size.
+    const placed = at(440, 113);
+    placed.playerParts.isPlaced = true;
+    assert.deepEqual([plan(placed).isTight, plan(placed).button], [true, null]);
     // A box that has given way already, with its text cut off, needs as much.
     const cut = at(440, 113);
     cut.playerParts.left[4].width = 24;

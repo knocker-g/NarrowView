@@ -13,8 +13,12 @@ const { createTouchPage, UPRIGHT } = require('./fixtures/touch-page.js');
 
 const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle'];
 const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton'];
-const FEATURES = ['fullscreenChat', 'fullscreenVideo', ...TOUCH, 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
-const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid'];
+const PLACES = ['controlPlaces', 'panelButtons'];
+// What cannot work without another one: it is taken back with it.
+const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'] };
+const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
+const FEATURES = ['fullscreenChat', 'fullscreenVideo', ...TOUCH, ...PLACES, 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
@@ -25,7 +29,7 @@ const PAGES = {
         create: () => createColumnPage({ connect: false, readsColumn: false }),
         isCorrected: (page) => page.isApplied() && page.excess() === 0,
         isUntouched: (page) => Object.keys(page.primary.attributes).length === 0,
-        wait: (page) => page.wait(10, 13) // one timer for each correction outside of fullscreen
+        wait: (page) => page.wait(10, 14) // one timer for each correction outside of fullscreen
     },
     chatFit: {
         create: () => createChatPage({ connect: false }),
@@ -65,11 +69,15 @@ const PAGES = {
         isUntouched: ({ gridButtons }) => hasNothing(gridButtons),
         wait: (page) => page.wait()
     },
-    ...Object.fromEntries(TOUCH.map((name) => {
+    ...Object.fromEntries([...TOUCH, ...PLACES].map((name) => {
         const isMarked = (page) => page.marks().includes(name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
         return [name, {
             create: createTouchPage,
-            prepare: (page) => page.arrange(UPRIGHT),
+            prepare: (page) => {
+                if (name !== 'panelButtons') return page.arrange(UPRIGHT);
+                page.player.append(page.listButton);
+                return page.enter({ player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] });
+            },
             isCorrected: isMarked,
             isUntouched: (page) => !isMarked(page),
             wait: (page) => { page.window.emit('resize'); page.wait(); }
@@ -156,8 +164,9 @@ const NEEDED_BY = {
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/chat-state.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/touch-controls-policy.js': TOUCH,
-    'src/player-room.js': ['fullscreenControls', 'fullscreenGrid'],
+    'src/touch-controls-policy.js': [...TOUCH, ...PLACES],
+    'src/control-places-policy.js': PLACES,
+    'src/player-room.js': [...PLACES, 'fullscreenControls', 'fullscreenGrid'],
     'src/video-content.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
 };
@@ -229,7 +238,7 @@ test('what one feature needs observed cannot be found: only that one waits, and 
         ['function locatePart(root, name) {', throwFor('title'), ['titleText'], 'title'],
         ['function locatePart(root, name) {', throwFor('chatEntry'), ['entryWait', 'landscapeCards'], 'chatEntry'],
         ['const locatePlayerBox = (root, name) => {', "if (window.faults('watch')) throw new Error('injected');",
-            ['fullscreenControls', 'fullscreenGrid'], 'playerControls', IN_FULLSCREEN],
+            ['fullscreenControls', 'fullscreenGrid', 'panelButtons'], 'playerControls', IN_FULLSCREEN],
         ['function locateChatPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenChat'], 'chatPanel', IN_FULLSCREEN]
     ];
     for (const [place, code, blind, part, kinds = Object.keys(PAGES)] of cases) {
@@ -329,7 +338,7 @@ for (const place of ['context', 'result', 'timer', 'release']) {
                 if (place === 'release') session.visit('A');
                 // Only what has something to do has a timer.
                 if (place !== 'timer' || broken === kind) assert.equal(thrown > 0, true, `${broken} on ${kind} has run`);
-                const isLeftOut = broken === kind && place !== 'release';
+                const isLeftOut = isLostWith(kind, broken) && place !== 'release';
                 assert.equal(isLeftOut ? session.isUntouched() : session.isCorrected(), true, `${broken} on ${kind}`);
                 assert.equal(session.told.every((line) => line.endsWith(`:${broken}`)), true);
                 isBroken = false;
@@ -561,12 +570,13 @@ test('a page that cannot be read in the middle of the work is no failure either'
 const POLICY_FILES = {
     watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js',
     fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
-    ...Object.fromEntries(TOUCH.map((name) => [name, 'src/touch-controls-policy.js']))
+    ...Object.fromEntries(TOUCH.map((name) => [name, 'src/touch-controls-policy.js'])),
+    ...Object.fromEntries(PLACES.map((name) => [name, 'src/control-places-policy.js']))
 };
 const breakPolicy = (name) => ({
     [POLICY_FILES[name]]: TOUCH.includes(name)
         ? insertAfter('findBlock: (snapshot) =>', "window.faults('policy', FEATURE) ? (() => { throw new Error('SECRET'); })() :")
-        : insertAfter('function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
+        : insertAfter(name === 'panelButtons' ? 'function findPanelBlock(snapshot) {' : 'function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
 });
 
 test('a policy that throws is a failure of its feature: told, taken back, and after three videos retired', () => {
@@ -577,7 +587,8 @@ test('a policy that throws is a failure of its feature: told, taken back, and af
             assert.equal(session.isCorrected(), true);
             isBroken = true;
             session.change();
-            assert.equal(broken === kind ? session.isUntouched() : session.isCorrected(), true, `${broken} on ${kind}`);
+            if (isLostWith(kind, broken) && broken !== kind) session.change(); // what builds on it follows
+            assert.equal(isLostWith(kind, broken) ? session.isUntouched() : session.isCorrected(), true, `${broken} on ${kind}`);
             // The rules are only asked where the feature could work.
             if (broken !== kind) continue;
             const reason = () => session.runtime.getCurrent().eligibility[kind].reason;

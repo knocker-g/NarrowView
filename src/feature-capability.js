@@ -12,12 +12,12 @@
         ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
     });
     // Features that work in fullscreen; all others belong to the normal page.
-    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid']);
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
     // The controls of the player, for a finger: on the normal page and in fullscreen.
-    const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton']);
+    const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'controlPlaces']);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
 
     // What a feature needs observed besides the player, the picture and the chat. When it
@@ -25,6 +25,7 @@
     const IN_COLUMN = ['column', 'details'];
     const WATCHED = Object.freeze({
         fullscreenChat: ['chatPanel'],
+        panelButtons: ['playerControls', 'playlistButton'],
         fullscreenControls: ['playerControls'],
         fullscreenGrid: ['playerControls'],
         watchColumn: [...IN_COLUMN, 'controls', 'header'],
@@ -113,6 +114,10 @@
         openControls: requireTouch,
         buttonHints: requireTouch,
         theatreButton: requireTouch,
+        controlPlaces: requireTouch,
+        // Neither of the two buttons has to be there, which its rules know about.
+        panelButtons: (snapshot) => (snapshot.fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')
+            : requireTouch(snapshot)),
 
         // The column is read only where a feature needs it, not in the product.
         watchColumn: ({ clientViewport, scroll, elements, overflow, column }) => firstUnmeasured({
