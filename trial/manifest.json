@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Narrow View Trial P6-3R",
-  "version": "0.1.0.35",
-  "version_name": "0.1.0 P6-3R",
+  "name": "Narrow View Trial P6-4",
+  "version": "0.1.0.36",
+  "version_name": "0.1.0 P6-4",
   "description": "Local trial build. Corrects like the product, and records the page layout, the player controls and fullscreen transitions. Not for distribution.",
   "content_scripts": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "matches": ["https://www.youtube.com/*"],
-      "css": ["src/fullscreen-chat.css", "src/fullscreen-playlist.css", "src/fullscreen-video.css", "src/touch-controls.css", "src/control-places.css", "src/fullscreen-controls.css", "src/fullscreen-grid.css", "src/watch-column.css", "src/chat-fit.css", "src/watch-details.css", "src/entry-wait.css"],
+      "css": ["src/fullscreen-chat.css", "src/fullscreen-playlist.css", "src/fullscreen-video.css", "src/touch-controls.css", "src/control-places.css", "src/fullscreen-controls.css", "src/fullscreen-grid.css", "src/theatre-chat.css", "src/watch-column.css", "src/chat-fit.css", "src/watch-details.css", "src/entry-wait.css"],
       "js": [
         "src/page-target.js",
         "src/youtube-adapter.js",
@@ -39,6 +39,7 @@
         "src/control-places-policy.js",
         "src/fullscreen-controls-policy.js",
         "src/fullscreen-grid-policy.js",
+        "src/theatre-chat-policy.js",
         "src/watch-column-policy.js",
         "src/native-chat-layout-core.js",
         "src/chat-fit-policy.js",

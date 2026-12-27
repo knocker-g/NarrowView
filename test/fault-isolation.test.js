@@ -13,11 +13,12 @@ const { createTouchPage, UPRIGHT } = require('./fixtures/touch-page.js');
 
 const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle'];
 const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton'];
+const THEATRE = ['theatreChat', 'theatreVideo'];
 const PLACES = ['controlPlaces', 'panelButtons'];
 // What cannot work without another one: it is taken back with it.
 const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
-const FEATURES = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...TOUCH, ...PLACES, 'fullscreenControls', 'fullscreenGrid', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const FEATURES = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...TOUCH, ...PLACES, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
 const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
@@ -110,7 +111,7 @@ function open(kind, { missing, edit = {}, faults = () => false, before = null } 
             'src/settled-correction.js': (code) => [
                 ['function onResult({ snapshot, featureApplicability, eligibility }) {', 'result'],
                 ['const live = adapter.readIdentity();', 'timer'],
-                ["release() { stop('released');", 'release'],
+                ['release(detail) {', 'release'],
                 ['const reason = findOutOfScope(status);', 'context']
             ].reduce((text, [place, name]) => insertAfter(place, fault(name))(text), code),
             ...edit
@@ -165,6 +166,7 @@ const NEEDED_BY = {
     'src/side-panel.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo'],
     'src/fullscreen-controls-policy.js': ['fullscreenControls'],
     'src/fullscreen-grid-policy.js': ['fullscreenGrid'],
+    'src/theatre-chat-policy.js': THEATRE,
     'src/watch-column-policy.js': ['watchColumn'],
     'src/chat-fit-policy.js': ['chatFit'],
     'src/chat-fit.js': ['chatFit'],
@@ -173,11 +175,11 @@ const NEEDED_BY = {
     'src/watch-details-policy.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/chat-state.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/chat-state.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/touch-controls-policy.js': [...TOUCH, ...PLACES],
     'src/control-places-policy.js': PLACES,
     'src/player-room.js': [...PLACES, 'fullscreenControls', 'fullscreenGrid'],
-    'src/video-content.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/video-content.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
 };
 

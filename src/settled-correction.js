@@ -21,6 +21,10 @@
     //   findFailure(snapshot, trial)  why the applied correction does not work, or null
     //   isOrdinaryPause(snapshot, block), describeSituation(snapshot)
     //   isForeign(block)              optional: a block no correction can have caused
+    //   isStanding                    optional: it says nothing about a video and measures
+    //                                 nothing. It starts with the first measurement that
+    //                                 allows it, and stays while the watch page gets
+    //                                 another video (standing in mutation-controller.js)
     //   describeDetail(snapshot)      optional: more of the situation, which matters
     //                                 only after a failure or a confirmation
     //   describeCondition(snapshot)   optional: not tried again where it failed
@@ -526,6 +530,8 @@
                 if (trial) returnToFormer(snapshot, failure, failures);
                 else endRecheck(snapshot, block);
             }
+            // Between two videos nothing is known about the page, so nothing speaks against it.
+            if (trial && policy.isStanding && snapshot.targetBinding !== 'MATCH' && controller.isApplied(feature)) return;
             // The controller has already undone what is blocked or was replaced.
             if (trial && (block || !controller.isApplied(feature))) {
                 const isCounted = !trial.confirmed && !isForeign(block);
@@ -579,7 +585,7 @@
                     start(snapshot);
                 } else if (trigger && timer !== null) report('WAITING', 'settling');
                 else report('STOPPED', isRejected ? 'failed-here-before' : 'did-not-last');
-            } else if (settled) start(snapshot);
+            } else if (settled || policy.isStanding) start(snapshot);
             else if (timer !== null) report('WAITING', 'settling');
         }
 
@@ -605,6 +611,14 @@
             report('INACTIVE', reason);
         }
 
+        // The next video of the same watch page: it is checked again there.
+        function goOn() {
+            disarm();
+            isSettled = false;
+            situation = null;
+            detail = null;
+        }
+
         const unsubscribe = lifecycle.subscribe({
             // Leaving the scope does not wait for the next measurement.
             context(status) {
@@ -613,7 +627,10 @@
                 if (reason) stop(reason);
             },
             result: onResult,
-            release() { stop('released'); }
+            release(detail) {
+                if (detail?.isNextVideo && policy.isStanding && trial) goOn();
+                else stop('released');
+            }
         });
 
         function destroy() {

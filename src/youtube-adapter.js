@@ -64,6 +64,11 @@
     const GRID_MARKER = 'data-ynv-fullscreen-grid';
     const DOM_VIDEO_ID_ATTRIBUTE = 'video-id';
     const THEME_ATTRIBUTE = 'dark'; // of the document
+    // How the page has arranged player and chat: names of its public script of December 2026,
+    // which were seen on a device. The width is the one it keeps for its panels.
+    const ARRANGEMENT = Object.freeze({ isTheatre: 'theater', isFixed: 'fixed-panels', isSingle: 'is-single-column' });
+    const PANEL_WIDTH = '--ytd-watch-flexy-sidebar-width';
+    const THEATRE_MARKER = 'data-ynv-theatre-chat';
     const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
     const BASE_ELEMENTS = Object.freeze(['player', 'video', 'nativeChat']);
     const RELEVANT_SELECTOR = Object.values(SELECTORS).flat().join(', ');
@@ -148,11 +153,12 @@
     // of the details and of the closed chat.
     // readsFullscreen adds the controls of the player and the panel of the chat, only while it is in fullscreen.
     // readsTouch adds what the corrections for a finger need, only where a finger is the main input.
+    // readsTheatre adds how the page has arranged player and chat, for the theatre mode of a phone.
     // watchesMore observes what only a report is about, which causes measurements that
     // the product does not have. Without it a report shows what the product would do.
     function createAdapter({
         window, document, diagnose = null, trace = false, isOwnOverlay = () => false, readsColumn = false, readsChat = false,
-        readsDetails = false, readsFullscreen = false, readsTouch = false, watchesMore = trace
+        readsDetails = false, readsFullscreen = false, readsTouch = false, readsTheatre = false, watchesMore = trace
     }) {
         const relevantSelector = readsColumn ? `${RELEVANT_SELECTOR}, ${COLUMN.selector}` : RELEVANT_SELECTOR;
         let diagnosis = null; // what diagnose() has made
@@ -362,6 +368,8 @@
                 intrinsicHeight: video.videoHeight,
                 clientWidth,
                 clientHeight,
+                // What the page itself has written, whatever is in effect.
+                ...(readsTheatre && { written: readWrittenSize(video) }),
                 objectFit: style.objectFit,
                 objectPosition: style.objectPosition,
                 // Used values in px for a positioned element.
@@ -480,7 +488,8 @@
             };
         }
 
-        const isTouch = () => readsTouch && window.matchMedia?.(FINGER).matches === true;
+        const isFinger = () => window.matchMedia?.(FINGER).matches === true;
+        const isTouch = () => readsTouch && isFinger();
 
         // The arrangement has no effect without the size for a finger (control-places.css).
         const isSized = (player) => player.getAttribute('data-ynv-touch-controls') !== null;
@@ -527,6 +536,28 @@
                 status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
                 isSetAside: player.matches(SET_ASIDE), play: { width, height },
                 isFullscreenShown: isRendered(buttons.fullscreen)
+            };
+        }
+
+        // The page writes the size of the picture on the video itself.
+        function readWrittenSize(video) {
+            const text = video.getAttribute('style') ?? '';
+            const read = (name) => Number.parseFloat(new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)px`).exec(text)?.[1]);
+            return { width: read('width'), height: read('height') };
+        }
+
+        // Only what says how the page is arranged: nothing of it needs a layout.
+        function readTheatre(root) {
+            if (!root) return { status: STATUS.UNAVAILABLE };
+            if (!isFinger()) return { status: STATUS.MEASURED, isTouch: false, isMarked: false }; // the rest is not asked for
+            const has = (name) => root.getAttribute(name) !== null;
+            const panelWidth = Number.parseFloat(window.getComputedStyle(root).getPropertyValue?.(PANEL_WIDTH));
+            const { width, height } = window.screen ?? {};
+            return {
+                status: STATUS.MEASURED, isTouch: true, isMarked: has(THEATRE_MARKER),
+                ...Object.fromEntries(Object.entries(ARRANGEMENT).map(([name, attribute]) => [name, has(attribute)])),
+                panelWidth: panelWidth > 0 ? panelWidth : null,
+                isScreenPortrait: allFinite([width, height]) ? width < height : null
             };
         }
 
@@ -1476,6 +1507,7 @@
                 stage,
                 ...(readsColumn && isPage && { column: attempt(() => readColumn(root.element)) }),
                 ...(chatStack && { chatStack }),
+                ...(readsTheatre && { theatre: attempt(() => readTheatre(root.element)) }),
                 ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
                 ...(readsTouch && { touchControls: attempt(() => readTouchControls(root.element)) }),
                 ...(isFullscreenRead && isTouch() && { panelToggles: attempt(() => readPanelToggles(root.element)) }),

@@ -18,9 +18,10 @@
     const TAP_EVENTS = Object.freeze(['pointerdown', 'pointercancel', 'click']);
     const DETAILS = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle']);
     // What the adapter has to read for them.
-    const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true, readsTouch: true });
+    const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true, readsTouch: true, readsTheatre: true });
 
     const TOUCH = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton']);
+    const THEATRE = Object.freeze(['theatreChat', 'theatreVideo']);
     const ANYWHERE = Object.freeze(['NONE', 'DOCUMENT']); // on the normal page and in fullscreen
 
     const findOutOfScopeFor = (kinds) => ({ fullscreen }) => (kinds.includes(fullscreen) ? null : `fullscreen-${fullscreen}`);
@@ -83,6 +84,10 @@
             reportNothing, 'DOCUMENT'),
         describeCorrection('fullscreenGrid', () => take('./fullscreen-grid-policy.js', 'FullscreenGridPolicy'),
             reportNothing, 'DOCUMENT'),
+        // Chat and player below each other come before what fits them to the screen.
+        ...THEATRE.map((name) => describeCorrection(name,
+            () => take('./theatre-chat-policy.js', 'TheatreChatPolicy').POLICIES.find(({ FEATURE }) => FEATURE === name),
+            reportNothing, name === 'theatreChat' ? ANYWHERE : 'NONE')),
         describeCorrection('watchColumn', () => take('./watch-column-policy.js', 'WatchColumnPolicy'), ({ probe, column }) => ({
             ...column, probe: probe && ((detail) => probe('watch-column', detail))
         })),
@@ -142,7 +147,7 @@
         const readingErrors = new WeakSet();
         const readings = watchReadings(adapter, readingErrors);
         const controller = createMutationController({
-            lifecycle, adapter, createLedger, probe, onFailure: (name) => scopes.get(name)?.noteFailure()
+            lifecycle, adapter, createLedger, probe, standing: FEATURES.filter(({ policy }) => policy?.isStanding).map(({ name }) => name), onFailure: (name) => scopes.get(name)?.noteFailure()
         });
         const connected = {};
         for (const { name, connect } of FEATURES) {
@@ -161,8 +166,8 @@
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
-        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit } = connected;
-        return { controller, fullscreenChatFit, playlistFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, columnFit, chatFit, entryWait };
+        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
+        return { controller, fullscreenChatFit, playlistFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

@@ -75,6 +75,7 @@ test('chat absence is UNSUPPORTED for chat only', () => {
         fullscreenChat: 'UNSUPPORTED', fullscreenPlaylist: 'UNSUPPORTED', fullscreenVideo: 'UNSUPPORTED', fullscreenControls: 'UNSUPPORTED', fullscreenGrid: 'UNSUPPORTED',
         touchControls: 'UNKNOWN', openControls: 'UNKNOWN', buttonHints: 'UNKNOWN', theatreButton: 'UNKNOWN', // not asked for
         controlPlaces: 'UNKNOWN', panelButtons: 'UNSUPPORTED',
+        theatreChat: 'UNKNOWN', theatreVideo: 'UNKNOWN',
         watchColumn: 'UNKNOWN', // the product does not read the column
         chatFit: 'UNSUPPORTED',
         // Neither does it read the parts of the details.

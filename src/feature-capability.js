@@ -15,9 +15,11 @@
     const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
-    const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
+    const WATCH_FEATURES = Object.freeze(['theatreVideo', 'watchColumn', 'chatFit', ...DETAILS_FEATURES]);
     // The controls of the player, for a finger: on the normal page and in fullscreen.
     const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'controlPlaces']);
+    // Before the page is arranged like that, wherever that happens.
+    const STANDING_FEATURES = Object.freeze(['theatreChat']);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
 
     // What a feature needs observed besides the player, the picture and the chat. When it
@@ -133,6 +135,12 @@
         panelButtons: (snapshot) => (snapshot.fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')
             : requireTouch(snapshot)),
 
+        // The mark is for the watch page, with any video or none that can be measured.
+        theatreChat: ({ clientViewport, theatre }) => firstUnmeasured({ theatre, clientViewport }) ?? supported(),
+        theatreVideo: ({ clientViewport, elements, stage, theatre }) => firstUnmeasured({
+            theatre, clientViewport, player: elements.player, video: elements.video, videoStyle: stage?.video
+        }) ?? supported(),
+
         // The column is read only where a feature needs it, not in the product.
         watchColumn: ({ clientViewport, scroll, elements, overflow, column }) => firstUnmeasured({
             column, clientViewport, scroll, documentOverflow: overflow.document,
@@ -213,7 +221,7 @@
             [watch, fullscreen].find((state) => state !== 'NOT_APPLICABLE') ?? 'NOT_APPLICABLE';
         return Object.freeze(Object.fromEntries(Object.keys(EVALUATORS).map((name) => [name,
             FULLSCREEN_FEATURES.includes(name) ? fullscreen : WATCH_FEATURES.includes(name) ? watch
-                : TOUCH_FEATURES.includes(name) ? either : page])));
+                : [...TOUCH_FEATURES, ...STANDING_FEATURES].includes(name) ? either : page])));
     }
 
     // policy(snapshot) returns a reason to stay away, or null when it agrees.

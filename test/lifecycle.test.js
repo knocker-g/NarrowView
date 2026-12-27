@@ -216,6 +216,29 @@ test('crossing into a wide viewport cleans up and returning resumes', () => {
     assert.equal(runtime.getCurrent().applicability, 'APPLICABLE');
 });
 
+test('a release tells when only the video is another one, and everything ends when it ends meanwhile', () => {
+    const { browser, runtime } = started();
+    browser.runFrame();
+    const heard = [];
+    let onRelease = () => {};
+    for (const name of ['a', 'b']) runtime.subscribe({ release(detail) { heard.push([name, detail?.isNextVideo ?? false]); onRelease(name); } });
+    browser.navigate(B);
+    assert.deepEqual(heard.splice(0), [['a', true], ['b', true]]);
+    browser.navigate(HOME);
+    assert.deepEqual(heard.splice(0), [['a', false], ['b', false]]);
+    browser.navigate(A);
+    browser.navigate(B);
+    heard.length = 0;
+    browser.window.emit('pagehide');
+    assert.deepEqual(heard.splice(0).map(([, isNext]) => isNext), [false, false]);
+    browser.window.emit('pageshow');
+    heard.length = 0;
+    // The first one ends the runtime while the second has not heard of anything yet.
+    onRelease = (name) => { if (name === 'a') { onRelease = () => {}; runtime.destroy(); } };
+    browser.navigate(A);
+    for (const name of ['a', 'b']) assert.equal(heard.findLast(([who]) => who === name)[1], false, name);
+});
+
 test('without the Navigation API popstate still drives navigation', () => {
     const { browser, runtime } = started({ navigation: false, visualViewport: false });
     assert.equal(runtime.getStatus().navigationSource, 'popstate-only');

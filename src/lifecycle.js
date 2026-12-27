@@ -38,6 +38,7 @@
         const scopes = new Map(); // name of a feature -> its owner
         const failures = { context: 0, result: 0, release: 0, callback: 0, policy: 0, report: 0 };
         let releaseQueue = null; // subscribers of the release that is running
+        let isWholeRelease = false; // that one has become one of everything
         let asked = null; // delay -> what is to run after it, while a result is told
 
         const isActive = () => running && !suspended;
@@ -95,14 +96,20 @@
 
         // Reaches every given subscriber once. A release requested meanwhile
         // joins the running one; measurements requested meanwhile are ignored.
-        function release(targets) {
+        // detail: { isNextVideo: true } when the watch page stays and gets another video.
+        // Without it everything goes, also what does not depend on the video.
+        function release(targets, detail) {
             if (releaseQueue) {
                 targets.forEach((subscriber) => releaseQueue.add(subscriber));
+                if (!detail) isWholeRelease = true;
                 return;
             }
+            isWholeRelease = false;
             releaseQueue = new Set(targets);
             // Also visits the subscribers added while it runs.
-            for (const subscriber of releaseQueue) deliver(subscriber, 'release');
+            for (const subscriber of releaseQueue) deliver(subscriber, 'release', detail);
+            // Something has ended all of it meanwhile, and some had been told otherwise.
+            if (detail && isWholeRelease) for (const subscriber of [...releaseQueue]) deliver(subscriber, 'release');
             releaseQueue = null;
         }
 
@@ -121,7 +128,7 @@
             }
         }
 
-        const releaseAll = () => release([...owners.keys()].filter((subscriber) => !owners.get(subscriber).isWithdrawn));
+        const releaseAll = (detail) => release([...owners.keys()].filter((subscriber) => !owners.get(subscriber).isWithdrawn), detail);
 
         function notify(name, detail) {
             const startedIn = generation;
@@ -218,7 +225,7 @@
             mutationTargets = [];
         }
 
-        function releaseTarget() {
+        function releaseTarget(detail) {
             if (pendingFrame !== null) window.cancelAnimationFrame(pendingFrame);
             pendingFrame = null;
             disconnectMutationObservers();
@@ -226,7 +233,7 @@
             resizeObserver = null;
             resizeTargets.clear();
             latest = null;
-            releaseAll();
+            releaseAll(detail);
         }
 
         function syncMutationObservers() {
@@ -278,7 +285,8 @@
                 context.page.targetKey !== page.targetKey);
             const changed = !context || navigated || context.observing !== observing;
             if (changed) {
-                releaseTarget();
+                const isNextVideo = navigated && observing && context.observing; // only a watch page is observed
+                releaseTarget(isNextVideo ? { isNextVideo } : undefined);
                 if (!isActive()) return true; // a subscriber destroyed the runtime
                 generation += 1;
             }
@@ -418,7 +426,7 @@
         }
 
         // context(status): page / viewport evaluated. result(latest): new measurement.
-        // release(): the target is gone; undo everything that depends on it.
+        // release(detail): the target is gone; undo everything that depends on it.
         // One that throws gets its own release() and is left out until the next target.
         function subscribeFor(owner, subscriber) {
             owners.set(subscriber, owner);

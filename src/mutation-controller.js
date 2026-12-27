@@ -5,7 +5,9 @@
     const REQUIRED_ELIGIBILITY = 'ELIGIBLE';
 
     // onFailure(feature): writing or undoing has thrown. The ledger has dealt with it.
-    function createMutationController({ lifecycle, adapter, createLedger, probe = null, onFailure = null }) {
+    // standing: features that say nothing about a video. What they have written stays while
+    // the watch page gets another one, as long as its node is the same.
+    function createMutationController({ lifecycle, adapter, createLedger, probe = null, onFailure = null, standing = [] }) {
         const ledgers = new Map(); // feature -> ledger
         const writtenFor = new Map(); // feature -> targetKey its ledger was written for
         const writtenTo = new Map(); // feature -> names of what its ledger was written to
@@ -112,6 +114,10 @@
             return [...ledgers.keys()].map(cleanup);
         }
 
+        const isStanding = (feature) => standing.includes(feature);
+        const release = (detail) => (detail?.isNextVideo
+            ? [...ledgers.keys()].filter((feature) => !isStanding(feature)).forEach(cleanup) : cleanupAll());
+
         // Runs for every new measurement, before features react to it.
         function reconcile(result) {
             const { targetKey } = result.snapshot.identity;
@@ -122,12 +128,14 @@
                 const live = new Set([...writtenTo.get(feature)].map((name) => resolveTarget(name, result.snapshot)));
                 const replaced = [...ledger.elements()].some((element) => !live.has(element));
                 // Entries left over from another target are retried here.
-                const leftover = writtenFor.get(feature) !== targetKey;
-                if (replaced || leftover || findBlock(feature, result)) cleanup(feature);
+                const leftover = writtenFor.get(feature) !== targetKey && !isStanding(feature);
+                // The page still names the video before: it is not known yet, not ruled out.
+                const isBetween = isStanding(feature) && result.snapshot.targetBinding !== 'MATCH';
+                if (replaced || leftover || (!isBetween && findBlock(feature, result))) cleanup(feature);
             }
         }
 
-        const unsubscribe = lifecycle.subscribe({ release: cleanupAll, result: reconcile });
+        const unsubscribe = lifecycle.subscribe({ release, result: reconcile });
 
         function destroy() {
             unsubscribe();

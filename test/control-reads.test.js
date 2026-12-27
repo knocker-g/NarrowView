@@ -518,7 +518,7 @@ test('it tells which phase of the page a reading is from, and on how many videos
     page.wait();
     page.controls.readBeforePanel();
     const [last] = page.copy().layout.readings.filter(({ state }) => state.includes('AFTER_FS'));
-    assert.deepEqual(Object.keys(last.corrections), ['watchColumn', 'chatFit', 'touchControls', 'controlPlaces'], 'those that can work here');
+    assert.deepEqual(Object.keys(last.corrections), ['theatreChat', 'theatreVideo', 'watchColumn', 'chatFit', 'touchControls', 'controlPlaces'], 'those that can work here');
     const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
     assert.ok(phases.includes('FS FIRST'), phases.join());
     assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
@@ -553,7 +553,7 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-3R-0123456789' }, []));
+    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-4-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
     assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());

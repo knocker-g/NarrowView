@@ -222,7 +222,7 @@
         // Why each of these is applied or not, and on how many videos it has failed.
         const NAMES = {
             fullscreenChat: 'fullscreenChatFit', fullscreenPlaylist: 'playlistFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
-            watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit'
+            theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit'
         };
         const ANYWHERE = ['touchControls', 'controlPlaces'];
         const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons'];
