@@ -75,6 +75,72 @@ function addPlaces(page, input) {
     };
 }
 
+const PICTURES = Object.freeze({
+    quality: 'M9 3C8.11 2.99 7.25 3.29 6.54 3.83', speed: 'M12 1c1.44 0 2.87.28 4.21.83a11', subtitles: 'M21.20 3.01L21 3H3L2.79 3.01C2.30',
+    sleep: 'M12.33 1.00C12.22 1.00 12.11', boost: 'M11.48 2.14 3.91 6.68A6 6', cinematic: 'M12 .5C11.73 .5 11.48 .60', annotations: 'M9.65 6.00L9.5 6H2.5'
+});
+const CLASSES = Object.freeze({ audio: 'ytp-audio-menu-item', volume: 'ytp-drc-menu-item' });
+const ITEMS = Object.freeze(['volume', 'boost', 'cinematic', 'annotations', 'audio', 'subtitles', 'sleep', 'speed', 'quality']); // in the page's order
+const LEFT = ['quality', 'speed', 'subtitles', 'audio', 'sleep'];
+
+// The settings menu: its items, where the style sheet puts them, and how the page opens it.
+function addMenu(page, input) {
+    const { player } = page;
+    const button = player.querySelector('.ytp-settings-button');
+    const state = { isOpen: false, cut: null, lost: null, names: ITEMS, isEffective: true };
+    const mark = (name) => (input.isFinger && state.isEffective ? player.getAttribute(`data-ynv-menu-${name}`) : null);
+    const px = (name) => Number.parseFloat(player.style.getPropertyValue(name));
+    const popup = player.append(new FakeElement('div', { classes: ['ytp-settings-menu'], rect: null }));
+    const panel = popup.append(new FakeElement('div', { classes: ['ytp-panel'] }));
+    const list = panel.append(new FakeElement('div', { classes: ['ytp-panel-menu'] }));
+    const isKeyboard = () => player.classes.includes('ytp-probably-keyboard-focus');
+    const isTwo = () => mark('columns') !== null && !isKeyboard() && state.names.includes('quality');
+    const getBox = () => {
+        const [top, left, width, height] = player.rect;
+        if (mark('sheet') !== null) return [top + height - px('--ynv-menu-sheet-height'), left, width, px('--ynv-menu-sheet-height')];
+        const size = isTwo() ? [560, Math.min(256, px('--ynv-menu-columns-height'))] : [340, Math.min(state.names.length * 48 + 16, (height - 72) * 0.82)];
+        const end = Math.min(left + width, state.isWide ? Infinity : page.browser.document.clientWidth);
+        return [top + height - 78 - size[1], end - 12 - size[0], ...size];
+    };
+    const place = (name) => {
+        const [top, left, width] = getBox();
+        if (name === state.lost) return [top, left, 0, 0];
+        if (isTwo()) {
+            const column = state.names.filter((other) => LEFT.includes(other) === LEFT.includes(name));
+            const index = LEFT.includes(name) ? LEFT.filter((other) => column.includes(other)).indexOf(name) : column.indexOf(name);
+            return [top + 8 + 48 * index, left + 8 + (LEFT.includes(name) ? 0 : 272), 264, 48];
+        }
+        const order = mark('order');
+        const names = order === null || isKeyboard() ? state.names : order === 'reverse' ? [...state.names].reverse()
+            : [...LEFT, 'volume', 'boost', 'cinematic', 'annotations'].filter((other) => state.names.includes(other));
+        const index = names.indexOf(name) < 0 ? names.length : names.indexOf(name);
+        return [top + 8 + 48 * index, left + 8, width - 16, 48];
+    };
+    Object.defineProperty(popup, 'rect', { get: () => (state.isOpen ? getBox() : null) });
+    const createItem = (name) => {
+        const label = new FakeElement('div', { classes: ['ytp-menuitem-label'] });
+        Object.defineProperty(label, 'scrollWidth', { get: () => (name === state.cut ? 140 : 100) });
+        const picture = PICTURES[name.split('#')[0]] ?? 'M1 1h22v22H1z';
+        const icon = new FakeElement('div', { classes: ['ytp-menuitem-icon'], children: [new FakeElement('path', { attributes: { d: picture } })] });
+        const item = new FakeElement('div', { classes: ['ytp-menuitem', ...(CLASSES[name] ? [CLASSES[name]] : [])], children: [icon, label] });
+        Object.defineProperty(item, 'rect', { get: () => (state.isOpen ? place(name) : null) });
+        return item;
+    };
+    const fill = (names = ITEMS) => { state.names = names; list.children = []; names.forEach((name) => list.append(createItem(name))); };
+    fill();
+    const tell = (isOpen) => { state.isOpen = isOpen; return page.browser.changeAttribute(button, 'aria-expanded', String(isOpen)); };
+    return {
+        menu: Object.assign(state, {
+            popup, panel, list, fill, ITEMS,
+            open: () => tell(true),
+            close: () => tell(false),
+            // Another level, which has a header.
+            goBelow() { panel.append(new FakeElement('div', { classes: ['ytp-panel-header'] })); },
+            goBack() { panel.children = panel.children.filter((child) => child === list); }
+        })
+    };
+}
+
 // input.isFinger can be changed. isEffective: whether the style sheet has an effect.
 function createTouchPage({ controls = {}, ...options } = {}) {
     const input = { isFinger: true, isEffective: true, arePlacesEffective: true, shift: 0 };
@@ -101,7 +167,8 @@ function createTouchPage({ controls = {}, ...options } = {}) {
     };
     page.isFullscreen = () => document.fullscreenElement === document;
     const panels = addPlaces(page, input);
-    return Object.assign(page, panels, {
+    const menu = addMenu(page, input);
+    return Object.assign(page, panels, menu, {
         input, setClass,
         arrange(overrides) {
             arrange(overrides);

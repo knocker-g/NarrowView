@@ -118,6 +118,19 @@
     const QUICK_ACTIONS = '.ytp-fullscreen-quick-actions';
     const PANEL_TOGGLES = 'yt-player-quick-action-buttons > toggle-button-view-model';
     const PLAYLIST_BUTTON = '.ytp-playlist-menu-button';
+    // The settings menu. Its button tells whether it is open, and changes with nothing else.
+    // What an item is for: its class, or how the page's picture of it begins. The same
+    // list is in settings-menu.css.
+    const MENU = '.ytp-settings-menu';
+    const MENU_OPEN = 'aria-expanded';
+    const MENU_MARKERS = Object.freeze(['data-ynv-menu-look', 'data-ynv-menu-order', 'data-ynv-menu-columns', 'data-ynv-menu-sheet']);
+    const KEYBOARD = '.ytp-probably-keyboard-focus';
+    const MENU_CLASSES = Object.freeze({ audio: '.ytp-audio-menu-item, .ytp-audio-settings-menu-item', volume: '.ytp-drc-menu-item' });
+    const MENU_PICTURES = Object.freeze({
+        quality: 'M9 3C8.11 2.99 7.25 3.29', speed: 'M12 1c1.44 0 2.87.28 4.21.83', subtitles: 'M21.20 3.01L21 3H3L2.79 3.01',
+        sleep: 'M12.33 1.00C12.22 1.00', boost: 'M11.48 2.14 3.91 6.68A6', cinematic: 'M12 .5C11.73 .5 11.48'
+    });
+    const MAX_MENU_ITEMS = 30;
 
     const STATUS = Object.freeze({
         MEASURED: 'MEASURED', // valid numbers, which may be 0
@@ -522,6 +535,49 @@
             };
         }
 
+        function findItemKind(item) {
+            const named = Object.keys(MENU_CLASSES).find((kind) => item.matches(MENU_CLASSES[kind]));
+            if (named) return named;
+            const pictures = [...item.querySelectorAll('.ytp-menuitem-icon path')].map((path) => path.getAttribute('d') ?? '');
+            return Object.keys(MENU_PICTURES).find((kind) => pictures.some((picture) => picture.startsWith(MENU_PICTURES[kind]))) ?? null;
+        }
+
+        // Of a closed menu only that it is closed. Of its text nothing but whether it is cut off.
+        function readMenu(player, button) {
+            if (button.getAttribute(MENU_OPEN) !== 'true') return { isOpen: false };
+            const menu = player.querySelector(MENU);
+            if (!menu || !isRendered(menu)) return { isOpen: true, isKeyboard: player.matches(KEYBOARD), box: null, items: null };
+            const panels = [...menu.querySelectorAll('.ytp-panel')];
+            // Two while one level gives way to another. Only the first level has no header.
+            const isFirst = panels.length === 1 && !panels[0].querySelector('.ytp-panel-header');
+            if (isFirst) checkedMenu = describeMenu(player);
+            return {
+                isOpen: true, isKeyboard: player.matches(KEYBOARD), box: panels.length === 1 ? boxOf(menu) : null,
+                items: isFirst ? [...panels[0].querySelectorAll('.ytp-menuitem')].slice(0, MAX_MENU_ITEMS).map((item) => {
+                    const label = item.querySelector('.ytp-menuitem-label');
+                    return { kind: findItemKind(item), ...boxOf(item), isCut: Boolean(label) && label.scrollWidth > label.clientWidth + 1 };
+                }) : null
+            };
+        }
+
+        // It is looked at when it is opened, once for the same marks and number of items. When
+        // these have changed while it was open, what had to wait for its end can begin.
+        const describeMenu = (player) => [...MENU_MARKERS.map((name) => player.getAttribute(name)),
+            player.querySelectorAll(`${MENU} .ytp-menuitem`).length].join('|');
+        const describeMarks = (player) => MENU_MARKERS.map((name) => player.getAttribute(name)).join('|');
+        let checkedMenu = null;
+        let openedMarks = null;
+        function isMenuNews(button) {
+            let player = button;
+            while (player?.nodeType === 1 && !player.matches(SELECTORS.player[0])) player = player.parentNode;
+            if (player?.nodeType !== 1) return false;
+            const marks = describeMarks(player);
+            const isOpen = button.getAttribute(MENU_OPEN) === 'true';
+            const isNews = isOpen ? describeMenu(player) !== checkedMenu : marks !== openedMarks;
+            openedMarks = isOpen ? marks : null;
+            return isNews;
+        }
+
         function readTouchControls(root) {
             if (!isTouch()) return { status: STATUS.MEASURED, isTouch: false };
             const player = find(root, 'player');
@@ -535,7 +591,7 @@
             return {
                 status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
                 isSetAside: player.matches(SET_ASIDE), play: { width, height },
-                isFullscreenShown: isRendered(buttons.fullscreen)
+                isFullscreenShown: isRendered(buttons.fullscreen), menu: readMenu(player, buttons.settings)
             };
         }
 
@@ -1593,6 +1649,8 @@
                 // In fullscreen other corrections go by these, and no size may tell.
                 ...(isTouch() && readFullscreenKind() !== 'NONE' ? roots.map((root) => find(root, 'player')).filter(Boolean)
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: [...TOUCH_MARKERS] } })) : []),
+                ...(isTouch() ? roots.map((root) => find(root, 'player')?.querySelector(TOUCH_BUTTONS.settings)).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: [MENU_OPEN] } })) : []),
                 ...(isReadingFullscreen() ? roots.map((root) => find(root, 'player')?.querySelector(TIME_DISPLAY)).filter(Boolean)
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: ['class'] } })) : []),
                 // The chat can be toggled without a size change. The playlist is of
@@ -1683,7 +1741,7 @@
             ((isIn(target, PARTS.title) || isIn(target, CHANNEL_NAMES)) && isInDetails(target));
 
         function isRelevantMutation(record) {
-            if (record.type === 'attributes') return true;
+            if (record.type === 'attributes') return record.attributeName !== MENU_OPEN || isMenuNews(record.target);
             const nodes = [...record.addedNodes, ...record.removedNodes].filter(({ nodeType }) => nodeType === 1);
             const isAnyOf = (selector) => nodes.some((node) => node.matches(selector) || node.querySelector(selector) !== null);
             if (isAnyOf(relevantSelector)) return true;
@@ -1712,7 +1770,7 @@
         };
     }
 
-    const api = { SELECTORS, STATUS, createAdapter };
+    const api = { SELECTORS, STATUS, MENU_CLASSES, MENU_PICTURES, createAdapter };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

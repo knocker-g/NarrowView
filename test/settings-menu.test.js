@@ -1,0 +1,321 @@
+// The settings menu of the page and the slider of the volume under a finger, in the product
+// as it is loaded. The page is synthetic: how it looks is judged in a browser, not here.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadProduct } = require('./fixtures/product-page.js');
+const { allowWrites } = require('./fixtures/fake-browser.js');
+const { UPRIGHT, TURNED, createTouchPage } = require('./fixtures/touch-page.js');
+const { POLICIES, TWO_COLUMNS_PX, AT_LEFT } = require('../src/settings-menu-policy.js');
+const { MENU_CLASSES, MENU_PICTURES } = require('../src/youtube-adapter.js');
+
+const NAMES = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'volumeSlider'];
+const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
+const PHONE = { player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], view: [923.4, 411.4] };
+
+function open({ place = UPRIGHT, isFinger = true, missing, edit, before, isFullscreen = false } = {}) {
+    const page = createTouchPage({});
+    page.lifecycle.destroy();
+    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    page.input.isFinger = isFinger;
+    page.arrange(place);
+    before?.(page);
+    const told = loadProduct(page.window, { missing, edit });
+    const runtime = page.window.YouTubeNarrowViewRuntime;
+    let measured = 0;
+    const result = Object.assign(page, {
+        told, runtime,
+        mark: (name) => page.player.getAttribute(`data-ynv-${name}`),
+        ours: () => page.marks().filter((name) => /^(menu-|volume-)/.test(name)).sort(),
+        count: () => measured,
+        opened() { const heard = page.menu.open(); page.wait(); return heard; },
+        closed() { const heard = page.menu.close(); page.wait(); return heard; },
+        change(overrides) { if (overrides) page.arrange(overrides); page.window.emit('resize'); page.wait(); },
+        blockOf: (name) => runtime.getCurrent().eligibility[name].reason,
+        failed: (name) => runtime.getStatus().features[name].failedVideos,
+        visit(id) {
+            page.browser.navigate(urlOf(id));
+            page.root.attributes['video-id'] = id.repeat(11);
+            page.window.emit('resize');
+            page.wait();
+        }
+    });
+    runtime?.subscribe({ result() { measured += 1; } });
+    if (isFullscreen) page.enter(place === UPRIGHT ? undefined : place);
+    page.wait();
+    return result;
+}
+
+test('upright a sheet, on its side two columns, and never both', () => {
+    const session = open();
+    assert.deepEqual(session.ours(), ['menu-look', 'menu-order', 'menu-sheet', 'volume-slider']);
+    assert.equal(session.mark('menu-order'), 'named');
+    assert.equal(session.value('--ynv-menu-sheet-height'), '208px', 'four items');
+    assert.equal(session.blockOf('menuColumns'), 'not-landscape');
+    session.change({ ...UPRIGHT, player: [0, 56, 411.4, 600] });
+    assert.equal(session.value('--ynv-menu-sheet-height'), '552px', 'what is left above it closes it');
+    session.change({ ...UPRIGHT, player: [0, 56, 411.4, 200] });
+    assert.equal(session.value('--ynv-menu-sheet-height'), '192px', 'never higher than the player');
+    session.change(TURNED);
+    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], [null, 'page']);
+    session.enter();
+    session.wait();
+    assert.equal(session.mark('menu-columns'), 'fullscreen');
+    session.leave();
+    session.wait();
+    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], ['on', null]);
+    assert.deepEqual(session.told, []);
+});
+
+test('two columns from 584 of the player that can be seen, not of the screen', () => {
+    const inPlayer = (width, left = 0) => ({ view: [923.4, 411.4], player: [left, 0, width, 411.4], video: [left, 0, width, 411.4] });
+    for (const [place, expected] of [[inPlayer(583), null], [inPlayer(584), 'page'], [inPlayer(585), 'page'],
+        [inPlayer(923.4, 340), null], [inPlayer(923.4, 339), 'page'], [inPlayer(600, -17), null]]) {
+        assert.equal(open({ place }).mark('menu-columns'), expected, JSON.stringify(place.player));
+    }
+    assert.equal(TWO_COLUMNS_PX, 584);
+    const tablet = open({ place: { view: [800, 1280], player: [0, 0, 800, 450], video: [0, 0, 800, 450] } });
+    assert.deepEqual([tablet.blockOf('menuColumns'), tablet.blockOf('menuSheet')], ['not-landscape', 'not-upright'], 'a tablet held upright: order and background alone');
+    const small = open({ place: { view: [560, 320], player: [0, 0, 560, 315], video: [0, 0, 560, 315] } });
+    assert.deepEqual([small.blockOf('menuColumns'), small.blockOf('menuSheet')], ['no-room', 'not-upright'], 'a small phone on its side');
+    const upright = open();
+    upright.enter({ view: [411.4, 840], player: [0, 0, 411.4, 840], video: [0, 304, 411.4, 231.4] });
+    upright.wait();
+    assert.deepEqual([upright.blockOf('menuColumns'), upright.blockOf('menuSheet')], ['not-landscape', 'fullscreen'], 'fullscreen held upright');
+});
+
+test('with a mouse nothing is read and nothing is written, and the menu is not listened to', () => {
+    const session = open({ isFinger: false });
+    assert.deepEqual([session.ours(), session.player.writes, session.opened(), session.runtime.getCurrent().snapshot.touchControls.menu], [[], 0, 0, undefined]);
+});
+
+test('a closed menu costs nothing: no box and no item is looked at', () => {
+    const session = open();
+    const asked = [];
+    const { querySelectorAll } = session.menu.popup;
+    session.menu.popup.querySelectorAll = (...args) => { asked.push(args[0]); return querySelectorAll.apply(session.menu.popup, args); };
+    session.menu.popup.getBoundingClientRect = () => { asked.push('box'); return { left: 0, top: 0, width: 0, height: 0 }; };
+    const { menu } = session.runtime.getCurrent().snapshot.touchControls;
+    assert.deepEqual({ ...menu }, { isOpen: false });
+    session.change();
+    session.enter();
+    session.wait();
+    assert.deepEqual(asked.filter((name) => name === 'box' || /menuitem|ytp-panel/.test(name)), []);
+    assert.deepEqual([session.browser.timers.size, session.browser.frames.size, session.wait()], [0, 0, 0], 'and nothing goes on');
+});
+
+test('it is looked at when it is opened, and not again while its marks and items are the same', () => {
+    const session = open();
+    const before = session.count();
+    session.opened();
+    const first = session.count() - before;
+    assert.ok(first >= 1 && first <= 2, `${first}`);
+    const { writes } = session.player;
+    session.closed();
+    for (let time = 0; time < 5; time += 1) { session.opened(); session.closed(); }
+    assert.equal(session.count(), before + first, 'opened and closed five times more');
+    session.menu.fill(['speed', 'quality']);
+    session.opened();
+    assert.ok(session.count() > before + first, 'with other items once more');
+    assert.equal(session.player.writes, writes);
+    session.closed();
+});
+
+test('another video takes nothing back: the marks say nothing about a video', () => {
+    const session = open();
+    const removed = [];
+    const { removeAttribute } = session.player;
+    session.player.removeAttribute = (name) => { removed.push(name); removeAttribute(name); };
+    for (const id of ['B', 'C', 'A']) session.visit(id);
+    assert.deepEqual(removed.filter((name) => /menu|volume/.test(name)), []);
+    assert.deepEqual(session.ours(), ['menu-look', 'menu-order', 'menu-sheet', 'volume-slider']);
+});
+
+test('without the quality, or with two of one kind, the plain reverse of the order; and back', () => {
+    const session = open();
+    for (const [names, expected] of [
+        [session.menu.ITEMS.filter((name) => name !== 'quality'), 'reverse'],
+        [[...session.menu.ITEMS, 'quality#2'], 'reverse'],
+        [session.menu.ITEMS.filter((name) => !['subtitles', 'audio'].includes(name)), 'named'],
+        [['other#1', ...session.menu.ITEMS, 'other#2'], 'named'],
+        [session.menu.ITEMS, 'named']
+    ]) {
+        session.menu.fill(names);
+        session.opened();
+        assert.equal(session.mark('menu-order'), expected, names.join());
+        session.closed();
+    }
+    assert.equal(session.failed('menuOrder'), 0);
+});
+
+test('what does not work is taken back alone: the others stay', () => {
+    const cases = [
+        ['menuOrder', UPRIGHT, (menu) => { menu.lost = 'sleep'; }, 'menu-order'],
+        ['menuColumns', PHONE, (menu) => { menu.cut = 'speed'; }, 'menu-columns'],
+        ['menuSheet', UPRIGHT, (menu) => { Object.defineProperty(menu.popup, 'rect', { get: () => (menu.isOpen ? [100, 20, 300, 120] : null) }); }, 'menu-sheet'],
+        ['menuColumns', PHONE, (menu) => { Object.defineProperty(menu.popup, 'rect', { get: () => (menu.isOpen ? [100, 420, 560, 256] : null) }); }, 'menu-columns']
+    ];
+    for (const [name, place, harm, mark] of cases) {
+        const session = open({ place });
+        const before = session.ours();
+        assert.ok(before.includes(mark), name);
+        harm(session.menu);
+        session.opened();
+        assert.deepEqual(session.ours(), before.filter((other) => other !== mark), name);
+        session.closed();
+        session.change();
+        assert.equal(session.mark(mark), null, `${name} is not tried again in the same player`);
+        assert.deepEqual(session.told, []);
+    }
+});
+
+test('an item that is lost in the plain reverse is noticed too; while the page sets its controls aside nothing is judged', () => {
+    const session = open();
+    session.menu.fill(['volume', 'sleep', 'speed']);
+    session.opened();
+    assert.equal(session.mark('menu-order'), 'reverse');
+    session.closed();
+    session.menu.lost = 'sleep';
+    session.setClass('ytp-fullscreen-grid-active', true);
+    session.menu.fill(['volume', 'sleep']);
+    session.opened();
+    assert.deepEqual([session.mark('menu-order'), session.failed('menuOrder')], ['reverse', 0]);
+    session.closed();
+    session.setClass('ytp-fullscreen-grid-active', false);
+    session.menu.fill(['volume', 'sleep', 'speed', 'boost']);
+    session.opened();
+    assert.deepEqual([session.mark('menu-order'), session.mark('menu-look')], [null, 'on']);
+});
+
+test('a menu with items for one column only is no failure of two', () => {
+    const session = open({ place: PHONE });
+    for (const names of [['speed', 'quality'], ['quality'], ['audio', 'subtitles', 'sleep', 'speed', 'quality'], session.menu.ITEMS]) {
+        session.menu.fill(names);
+        session.opened();
+        assert.equal(session.mark('menu-columns'), 'page', names.join());
+        session.closed();
+    }
+});
+
+test('a style sheet that has no effect is noticed at the first opening', () => {
+    const session = open({ place: PHONE });
+    session.menu.isEffective = false;
+    session.opened();
+    assert.deepEqual(session.ours(), ['menu-look', 'volume-slider']);
+});
+
+test('with a keyboard the order is that of the page, and no failure', () => {
+    const session = open({ place: PHONE });
+    session.setClass('ytp-probably-keyboard-focus', true);
+    session.opened();
+    assert.deepEqual(session.ours(), ['menu-columns', 'menu-look', 'menu-order', 'volume-slider']);
+});
+
+test('a level below is not judged by the first one', () => {
+    const session = open();
+    session.menu.goBelow();
+    session.menu.lost = 'quality';
+    session.opened();
+    assert.deepEqual(session.ours(), ['menu-look', 'menu-order', 'menu-sheet', 'volume-slider']);
+    assert.equal(session.runtime.getCurrent().snapshot.touchControls.menu.items, null);
+});
+
+test('turned while it is open: what does not fit goes at once, what is new waits until it is closed', () => {
+    const session = open();
+    session.opened();
+    session.change(TURNED);
+    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], [null, null]);
+    session.closed();
+    assert.equal(session.mark('menu-columns'), 'page');
+    session.opened();
+    assert.equal(session.mark('menu-columns'), 'page');
+    session.change(UPRIGHT);
+    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], [null, null]);
+    session.closed();
+    assert.equal(session.mark('menu-sheet'), 'on');
+});
+
+test('the slider is as long as there is room between its button and the seek bar', () => {
+    const lengthIn = (height) => open({ place: { ...UPRIGHT, player: [0, 56, 411.4, height] } }).value('--ynv-volume-length');
+    assert.deepEqual([200, 240, 500].map(lengthIn), ['64px', '104px', '120px']);
+    // In fullscreen it ends above the button of the recommendations: 158 above the lower edge of the bar.
+    for (const height of [314, 360, 411.4]) {
+        const small = open();
+        small.enter({ view: [923.4, height], player: [0, 0, 600, height], video: [0, 0, 600, height] });
+        small.wait();
+        const { player, controlBar } = small.runtime.getCurrent().snapshot.elements;
+        const row = controlBar.rect.top + controlBar.rect.height - player.rect.top - 158;
+        const length = Number.parseFloat(small.value('--ynv-volume-length'));
+        assert.ok(60 + 28 + length <= row + 0.01 && length >= 56, `${height}: ${length} above ${row}`);
+    }
+    const session = open({ missing: ['src/control-places-policy.js'] });
+    assert.equal(session.value('--ynv-volume-length'), '96px', 'in the row of the page it opens upwards as ever');
+});
+
+test('without its rules the menu is that of the page, and nothing else changes', () => {
+    const session = open({ missing: ['src/settings-menu-policy.js'] });
+    assert.deepEqual([session.ours(), session.told.length], [[], 6]);
+    assert.ok(session.marks().includes('control-places'));
+});
+
+// --- the style sheet ---
+
+const css = fs.readFileSync(path.join(__dirname, '../src/settings-menu.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const rules = [...css.replace(/@keyframes[^{]*\{[^{}]*\{[^{}]*\}\s*\}/, '').replace(/@media[^{]*\{/, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .flatMap(([, selectors, body]) => selectors.split(/,(?![^(]*\))/).map((selector) => ({ selector: selector.trim(), body })));
+
+test('every rule needs a finger and the mark of its feature', () => {
+    assert.match(css, /@media \(pointer: coarse\) \{/);
+    assert.ok(rules.length > 30);
+    for (const { selector } of rules) {
+        const marks = new Set(selector.match(/data-ynv-[a-z-]+/g));
+        assert.equal(marks.size, 1, selector);
+        assert.match(selector, /#movie_player/, selector);
+    }
+});
+
+test('the order and the columns are for the first level, and not while a keyboard is used', () => {
+    const named = rules.filter(({ selector }) => /data-ynv-menu-(order|columns)/.test(selector));
+    assert.ok(named.length > 20);
+    for (const { selector } of named) {
+        assert.ok(selector.includes(':not(.ytp-probably-keyboard-focus)'), selector);
+        assert.ok(selector.includes('.ytp-panel:not(:has(> .ytp-panel-header))'), selector);
+    }
+    for (const { selector } of rules.filter(({ selector }) => /menu-columns|menu-order="named"/.test(selector))) {
+        assert.ok(selector.includes(MENU_PICTURES.quality), `not without the quality: ${selector}`);
+    }
+});
+
+test('an item is known by the same in the style sheet and in the adapter, and has one place in each', () => {
+    const placed = (mark) => rules.filter(({ selector, body }) => selector.includes(mark) && /(^|[\s;])order:/.test(body));
+    const nameOf = (selector) => Object.keys(MENU_CLASSES).find((name) => selector.endsWith(`:is(${MENU_CLASSES[name]})`)) ??
+        Object.keys(MENU_PICTURES).find((name) => selector.endsWith(`:has(> .ytp-menuitem-icon path[d^="${MENU_PICTURES[name]}"])`));
+    const orderOf = ({ body }) => Number(/order: (-?\d+)/.exec(body)[1]);
+    const wanted = ['quality', 'speed', 'subtitles', 'audio', 'sleep', 'volume', 'boost', 'cinematic'];
+    const [list, columns] = [placed('menu-order="named"'), placed('menu-columns')];
+    assert.deepEqual(list.sort((a, b) => orderOf(b) - orderOf(a)).map(({ selector }) => nameOf(selector)), wanted, 'from below, so the last comes first');
+    assert.deepEqual(columns.sort((a, b) => orderOf(a) - orderOf(b)).map(({ selector }) => nameOf(selector)), wanted);
+    assert.deepEqual(columns.filter(({ body }) => /grid-column: 1/.test(body)).map(({ selector }) => nameOf(selector)), wanted.slice(0, 5));
+    assert.deepEqual([...AT_LEFT], wanted.slice(0, 5));
+});
+
+test('for the frame in which an item gets the focus it can be seen, so that nothing is scrolled', () => {
+    assert.match(css, /@keyframes ynv-menu-focus \{\s*from \{ top: 0; bottom: 0; \}\s*\}/);
+    const own = rules.filter(({ selector }) => selector.includes('menu-order'));
+    assert.ok(own.some(({ selector, body }) => selector.endsWith('> .ytp-menuitem') && /position: sticky;/.test(body)));
+    assert.ok(own.some(({ selector, body }) => selector.endsWith('> .ytp-menuitem:focus') && /animation: ynv-menu-focus 1ms/.test(body)));
+    assert.doesNotMatch(css, /scroll-snap|scroll-behavior|scroll-margin/, 'and it can be scrolled as ever');
+});
+
+test('nothing is hidden, and the size of the menu is left to the page', () => {
+    assert.doesNotMatch(css, /display:\s*none|visibility:|opacity:|pointer-events|touch-action|(?:^|\s)content:/);
+    for (const { selector, body } of rules) {
+        if (/\.ytp-settings-menu$/.test(selector)) assert.doesNotMatch(body, /height:/, selector);
+    }
+});
+
+test('the rules are pure and complete', () => {
+    assert.deepEqual(POLICIES.map(({ FEATURE }) => FEATURE), NAMES);
+    assert.ok(POLICIES.every(({ isStanding }) => isStanding === true));
+});

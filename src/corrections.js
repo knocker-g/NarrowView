@@ -21,6 +21,7 @@
     const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true, readsTouch: true, readsTheatre: true });
 
     const TOUCH = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton']);
+    const MENU = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'volumeSlider']);
     const THEATRE = Object.freeze(['theatreChat', 'theatreVideo']);
     const ANYWHERE = Object.freeze(['NONE', 'DOCUMENT']); // on the normal page and in fullscreen
 
@@ -80,6 +81,10 @@
             reportNothing, ANYWHERE),
         describeCorrection('panelButtons', () => take('./control-places-policy.js', 'ControlPlacesPolicy').POLICIES[1],
             reportNothing, 'DOCUMENT'),
+        // Marks for a menu that is not open yet. The slider of the volume goes by the places.
+        ...MENU.map((name) => describeCorrection(name,
+            () => take('./settings-menu-policy.js', 'SettingsMenuPolicy').POLICIES.find(({ FEATURE }) => FEATURE === name),
+            reportNothing, ANYWHERE)),
         describeCorrection('fullscreenControls', () => take('./fullscreen-controls-policy.js', 'FullscreenControlsPolicy'),
             reportNothing, 'DOCUMENT'),
         describeCorrection('fullscreenGrid', () => take('./fullscreen-grid-policy.js', 'FullscreenGridPolicy'),
@@ -167,7 +172,8 @@
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
         const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
-        return { controller, fullscreenChatFit, playlistFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait };
+        const { menuLook, menuOrder, menuColumns, menuSheet, volumeSlider } = connected;
+        return { controller, fullscreenChatFit, playlistFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, volumeSlider };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

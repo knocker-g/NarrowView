@@ -20,6 +20,8 @@
     const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'controlPlaces']);
     // Before the page is arranged like that, wherever that happens.
     const STANDING_FEATURES = Object.freeze(['theatreChat']);
+    // The settings menu and the slider of the volume. Marks for what is not open yet.
+    const MENU_FEATURES = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'volumeSlider']);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
 
     // What a feature needs observed besides the player, the picture and the chat. When it
@@ -131,6 +133,7 @@
         buttonHints: requireTouch,
         theatreButton: requireTouch,
         controlPlaces: requireTouch,
+        ...Object.fromEntries(MENU_FEATURES.map((name) => [name, requireTouch])),
         // Neither of the two buttons has to be there, which its rules know about.
         panelButtons: (snapshot) => (snapshot.fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')
             : requireTouch(snapshot)),
@@ -221,7 +224,7 @@
             [watch, fullscreen].find((state) => state !== 'NOT_APPLICABLE') ?? 'NOT_APPLICABLE';
         return Object.freeze(Object.fromEntries(Object.keys(EVALUATORS).map((name) => [name,
             FULLSCREEN_FEATURES.includes(name) ? fullscreen : WATCH_FEATURES.includes(name) ? watch
-                : [...TOUCH_FEATURES, ...STANDING_FEATURES].includes(name) ? either : page])));
+                : [...TOUCH_FEATURES, ...STANDING_FEATURES, ...MENU_FEATURES].includes(name) ? either : page])));
     }
 
     // policy(snapshot) returns a reason to stay away, or null when it agrees.

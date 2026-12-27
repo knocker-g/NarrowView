@@ -1,0 +1,244 @@
+/*
+ * The settings menu of the page and the slider of the volume, for a finger
+ * (src/settings-menu-policy.js). Each rule needs its mark on the player. The size of the
+ * menu is never written here: the page asks for the natural size of a panel each time a
+ * level opens, and gets that of the panel as these rules arrange it.
+ *
+ * What an item is for is told by its class or by the beginning of its picture, as the
+ * public script of the page draws it: the same in each language. The same list is in
+ * src/youtube-adapter.js.
+ */
+@keyframes ynv-menu-focus {
+    from { top: 0; bottom: 0; }
+}
+
+@media (pointer: coarse) {
+    /* --- what is behind the text --- */
+
+    /* No blur: the page would compute it anew for each frame of the video. */
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu {
+        background: rgba(15, 15, 15, .94) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem-content {
+        color: rgba(255, 255, 255, .8);
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem[role="menuitemradio"][aria-checked="true"] > .ytp-menuitem-label {
+        font-weight: 600;
+    }
+
+    /* The page draws the way of a switch darker than its own background, which is not seen on this one. */
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem-toggle-checkbox {
+        background: rgba(255, 255, 255, .22);
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem[aria-checked="true"] .ytp-menuitem-toggle-checkbox {
+        background: rgba(255, 255, 255, .5);
+    }
+
+    /* Tells that there is more, also before it is scrolled. */
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-panel::-webkit-scrollbar {
+        width: 4px;
+        background: none;
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-panel::-webkit-scrollbar-thumb {
+        border: 0;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, .4);
+    }
+
+    /* --- the order of the first level --- */
+
+    /* The reverse of the page's order needs no knowledge of the items. Those that are known by a class
+       or by the picture come before the others, which are never hidden. A panel with a header is a
+       level below and stays as it is, and so does all of it while a keyboard is used. */
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu {
+        display: flex;
+        flex-direction: column-reverse;
+        justify-content: flex-end;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem {
+        display: flex;
+        flex: none;
+        align-items: center;
+        box-sizing: border-box;
+        border-radius: 8px;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem > *,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > * {
+        display: block;
+        flex: none;
+        white-space: nowrap;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem > .ytp-menuitem-label,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-label {
+        min-width: 0;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem > .ytp-menuitem-content,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-content {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin-inline-start: auto;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem[aria-haspopup="true"] > .ytp-menuitem-content,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem[aria-haspopup="true"] > .ytp-menuitem-content {
+        line-height: 48px;
+    }
+
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) { order: 9; }
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12 1c1.44 0 2.87.28 4.21.83"]) { order: 8; }
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M21.20 3.01L21 3H3L2.79 3.01"]) { order: 7; }
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:is(.ytp-audio-menu-item, .ytp-audio-settings-menu-item) { order: 6; }
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12.33 1.00C12.22 1.00"]) { order: 5; }
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:is(.ytp-drc-menu-item) { order: 4; }
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M11.48 2.14 3.91 6.68A6"]) { order: 3; }
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12 .5C11.73 .5 11.48"]) { order: 2; }
+
+    /* When a panel comes, the page puts the focus on what is first in its own order, or on what one
+       comes back from. The browser scrolls to that, and where the panel is not enough it scrolls
+       the whole page. So for the one frame in which it gets the focus an item sticks to an edge of
+       the list, where it can be seen. Then it is back in its place, and nothing has moved. One that
+       is touched is seen already and does not move. In two columns this has no effect: an item
+       cannot leave its cell. With a keyboard the browser scrolls as ever. */
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem {
+        position: sticky;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem:focus {
+        animation: ynv-menu-focus 1ms step-end;
+    }
+
+    /* --- two columns --- */
+
+    /* The page asks how large it would like to be, and gives that to the menu. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)):has(> .ytp-panel-menu > .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) {
+        max-height: var(--ynv-menu-columns-height) !important;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) {
+        display: grid;
+        grid-template-columns: minmax(0, 323fr) minmax(0, 228fr); /* what is chosen is at the left, switches at the right */
+        grid-auto-flow: row dense;
+        align-content: start;
+        column-gap: 8px;
+        width: 559px;
+    }
+
+    /* Whatever is not known comes last at the right. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem {
+        grid-column: 2;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) { grid-column: 1; order: -9; }
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12 1c1.44 0 2.87.28 4.21.83"]) { grid-column: 1; order: -8; }
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M21.20 3.01L21 3H3L2.79 3.01"]) { grid-column: 1; order: -7; }
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:is(.ytp-audio-menu-item, .ytp-audio-settings-menu-item) { grid-column: 1; order: -6; }
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12.33 1.00C12.22 1.00"]) { grid-column: 1; order: -5; }
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:is(.ytp-drc-menu-item) { order: -4; }
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M11.48 2.14 3.91 6.68A6"]) { order: -3; }
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12 .5C11.73 .5 11.48"]) { order: -2; }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-icon {
+        padding-right: 14px;
+    }
+
+    /* A long name takes a second line, between two words where it can. What is chosen gets the rest. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-label {
+        flex: 0 1 auto;
+        max-width: 164px;
+        padding-right: 8px;
+        white-space: normal;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+        line-height: 18px;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-content {
+        flex-shrink: 100; /* before the name does */
+        padding-left: 0;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:not([aria-haspopup="true"]) > .ytp-menuitem-content {
+        flex: none;
+    }
+
+    /* --- a sheet on a phone held upright --- */
+
+    /* All levels: only width and place are changed, and how high one can be. The page sizes and
+       moves them as ever. */
+    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        border-radius: 16px 16px 0 0 !important;
+    }
+
+    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: var(--ynv-menu-sheet-height) !important;
+    }
+
+    /* The way back stays in sight in a long list. */
+    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel:has(> .ytp-panel-header) {
+        scroll-padding-top: 57px;
+    }
+
+    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel > .ytp-panel-header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: rgb(15, 15, 15);
+    }
+
+    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel-footer {
+        box-sizing: border-box;
+        width: 100% !important;
+    }
+
+    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-menuitem-content {
+        max-width: 55vw;
+    }
+
+    /* --- the volume --- */
+
+    /* The page's slider is 24 wide with a line of 2. All of the box takes the finger here. */
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover {
+        box-sizing: border-box;
+        left: 0 !important;
+        width: 48px;
+        padding: 12px 0;
+        background: rgba(15, 15, 15, .85) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover .ytp-input-slider-section.ytp-vertical-slider .ytp-input-slider {
+        width: 48px;
+        height: var(--ynv-volume-length) !important;
+    }
+
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover .ytp-input-slider::-webkit-slider-runnable-track {
+        width: 4px;
+    }
+
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover .ytp-input-slider::-webkit-slider-thumb {
+        width: 20px;
+        height: 20px;
+        margin-right: -8px;
+        border-radius: 50%;
+    }
+}

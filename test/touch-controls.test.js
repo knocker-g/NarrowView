@@ -93,7 +93,9 @@ test('into fullscreen and back, through videos and turns: the marks stay, and ar
         session.change(UPRIGHT);
         assert.deepEqual(session.ours().sort(), [...MARKS].sort());
     }
-    assert.deepEqual([...new Set(seen)].filter((name) => name !== 'data-ynv-control-places'), ['data-ynv-theatre-button'], 'what others go by never comes and goes');
+    // These differ between upright and on its side, or between a page and fullscreen.
+    const TURNING = ['data-ynv-control-places', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', '--ynv-menu-columns-height', '--ynv-menu-sheet-height'];
+    assert.deepEqual([...new Set(seen)].filter((name) => !TURNING.includes(name)), ['data-ynv-theatre-button'], 'what others go by never comes and goes');
     assert.deepEqual(session.told, []);
 });
 

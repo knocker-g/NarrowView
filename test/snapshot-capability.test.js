@@ -74,6 +74,7 @@ test('chat absence is UNSUPPORTED for chat only', () => {
         playlistLayout: 'UNSUPPORTED',
         fullscreenChat: 'UNSUPPORTED', fullscreenPlaylist: 'UNSUPPORTED', fullscreenVideo: 'UNSUPPORTED', fullscreenControls: 'UNSUPPORTED', fullscreenGrid: 'UNSUPPORTED',
         touchControls: 'UNKNOWN', openControls: 'UNKNOWN', buttonHints: 'UNKNOWN', theatreButton: 'UNKNOWN', // not asked for
+        menuLook: 'UNKNOWN', menuOrder: 'UNKNOWN', menuColumns: 'UNKNOWN', menuSheet: 'UNKNOWN', volumeSlider: 'UNKNOWN',
         controlPlaces: 'UNKNOWN', panelButtons: 'UNSUPPORTED',
         theatreChat: 'UNKNOWN', theatreVideo: 'UNKNOWN',
         watchColumn: 'UNKNOWN', // the product does not read the column

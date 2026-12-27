@@ -15,11 +15,12 @@ const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 
 const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton'];
 const THEATRE = ['theatreChat', 'theatreVideo'];
 const PLACES = ['controlPlaces', 'panelButtons'];
+const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'volumeSlider'];
 // What cannot work without another one: it is taken back with it.
 const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
-const FEATURES = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...TOUCH, ...PLACES, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
-const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid'];
+const FEATURES = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...TOUCH, ...PLACES, ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'panelButtons', 'menuColumns', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
@@ -78,13 +79,13 @@ const PAGES = {
         isUntouched: ({ gridButtons }) => hasNothing(gridButtons),
         wait: (page) => page.wait()
     },
-    ...Object.fromEntries([...TOUCH, ...PLACES].map((name) => {
+    ...Object.fromEntries([...TOUCH, ...PLACES, ...MENU].map((name) => {
         const isMarked = (page) => page.marks().includes(name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
         return [name, {
             create: createTouchPage,
             prepare: (page) => {
-                if (name !== 'panelButtons') return page.arrange(UPRIGHT);
-                page.player.append(page.listButton);
+                if (!['panelButtons', 'menuColumns'].includes(name)) return page.arrange(UPRIGHT);
+                if (name === 'panelButtons') page.player.append(page.listButton);
                 return page.enter({ player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] });
             },
             isCorrected: isMarked,
@@ -176,9 +177,10 @@ const NEEDED_BY = {
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/chat-state.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/touch-controls-policy.js': [...TOUCH, ...PLACES],
+    'src/touch-controls-policy.js': [...TOUCH, ...PLACES, ...MENU],
+    'src/settings-menu-policy.js': MENU,
     'src/control-places-policy.js': PLACES,
-    'src/player-room.js': [...PLACES, 'fullscreenControls', 'fullscreenGrid'],
+    'src/player-room.js': [...PLACES, ...MENU, 'fullscreenControls', 'fullscreenGrid'],
     'src/video-content.js': ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
 };
@@ -270,7 +272,9 @@ test('what one feature needs observed cannot be found: only that one waits, and 
             const isOther = FEATURES.filter((name) => !blind.includes(name))
                 .some((name) => capabilities()[name].reason.startsWith('unwatched'));
             assert.equal(isOther, false, part);
-            assert.equal(blind.includes(kind) ? session.isUntouched() : session.isCorrected(), true, `${kind} without ${part}`);
+            // The columns observe nothing of their own, but are planned from the bar, which cannot be read then.
+            const isWaiting = blind.includes(kind) || (kind === 'menuColumns' && part === 'playerControls');
+            assert.equal(isWaiting ? session.isUntouched() : session.isCorrected(), true, `${kind} without ${part}`);
             assert.deepEqual([session.told, others(session)], [[], []], 'which is no failure of a feature');
             isBroken = false;
             session.change();
@@ -584,10 +588,11 @@ const POLICY_FILES = {
     watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js',
     fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenPlaylist: 'src/fullscreen-playlist-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
     ...Object.fromEntries(TOUCH.map((name) => [name, 'src/touch-controls-policy.js'])),
-    ...Object.fromEntries(PLACES.map((name) => [name, 'src/control-places-policy.js']))
+    ...Object.fromEntries(PLACES.map((name) => [name, 'src/control-places-policy.js'])),
+    ...Object.fromEntries(MENU.map((name) => [name, 'src/settings-menu-policy.js']))
 };
 const breakPolicy = (name) => ({
-    [POLICY_FILES[name]]: TOUCH.includes(name)
+    [POLICY_FILES[name]]: [...TOUCH, ...MENU].includes(name)
         ? insertAfter('findBlock: (snapshot) =>', "window.faults('policy', FEATURE) ? (() => { throw new Error('SECRET'); })() :")
         : insertAfter(name === 'panelButtons' ? 'function findPanelBlock(snapshot) {' : 'function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
 });
