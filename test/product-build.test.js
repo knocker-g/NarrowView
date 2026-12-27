@@ -163,7 +163,9 @@ test('the product is not built without its four icons, each a picture of its siz
     const names = withIcons([16, 32, 48, 128]).files.map(([name]) => name).filter((name) => name.endsWith('.png'));
     assert.deepEqual(names, [16, 32, 48, 128].map((size) => `icons/icon-${size}.png`));
     assert.throws(() => buildChanged((next) => { delete next.icons; }), /icons need the sizes/);
-    assert.throws(() => buildChanged((next) => { next.icons[48] = 'icons/none.png'; }), { code: 'ENOENT' });
+    assert.throws(() => buildChanged((next) => { delete next.action; }), /the action needs the icons/);
+    assert.throws(() => buildChanged((next) => { delete next.action.default_icon[16]; }), /the action needs the icons/);
+    assert.throws(() => buildChanged((next) => { next.icons[48] = 'icons/none.png'; next.action.default_icon = next.icons; }), { code: 'ENOENT' });
     assert.throws(() => withIcons([16, 48, 128]), /icons need the sizes/);
     assert.throws(() => withIcons([16, 32, 48, 128], (size) => (size === 48 ? 40 : size)), /icon-48\.png is not a PNG of 48px/);
     assert.throws(() => withIcons([16, 32, 48, 128], (size) => (size === 16 ? 0 : size)), /icon-16\.png is not a PNG/);

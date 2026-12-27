@@ -15,8 +15,10 @@ const sources = contentScript.js.map((file) => ({
 
 test('manifest is MV3 with one top-frame script and no permissions', () => {
     assert.deepEqual(Object.keys(manifest).sort(),
-        ['content_scripts', 'default_locale', 'description', 'icons', 'manifest_version', 'name', 'version']);
+        ['action', 'content_scripts', 'default_locale', 'description', 'icons', 'manifest_version', 'name', 'version']);
     assert.equal(manifest.manifest_version, 3);
+    // Only so that its icon is not shown as switched off. It opens nothing, and nobody listens to it.
+    assert.deepEqual(manifest.action, { default_icon: manifest.icons });
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
     assert.equal(manifest.content_scripts.length, 1);
     // Not limited to /watch, so SPA entry from another page is covered.
