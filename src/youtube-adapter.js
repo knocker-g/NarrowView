@@ -1475,15 +1475,28 @@
                 .some((element) => element && node.contains(element));
         }
 
-        function read() {
+        // isMenuOnly: nothing but the settings menu has been told to have changed since the
+        // last reading of this kind. Everything else is then as it was read, as long as the
+        // page is the same, is scrolled to the same place, and nothing was written.
+        function read({ isMenuOnly = false } = {}) {
             const isFirst = Boolean(pass) && !pass.isRead;
             if (isFirst) pass.isRead = true;
-            return inOneReading(readAll, isFirst ? pass.known : undefined);
+            const readings = inOneReading(() => (isMenuOnly && readMenuOnly()) || readAll(), isFirst ? pass.known : undefined);
+            if (isFirst) kept = trace ? null : readings;
+            return readings;
+        }
+        let kept = null; // the reading that the last pass began with
+        const forgetReading = () => { kept = null; };
+        function readMenuOnly() {
+            if (!kept) return null;
+            const now = { identity: readIdentity(), clientViewport: readClientViewport(), visualViewport: readVisualViewport(), scroll: readScroll() };
+            const isSame = Object.entries(now).every(([name, reading]) => JSON.stringify(reading) === JSON.stringify(kept[name]));
+            return isSame ? { ...kept, touchControls: attempt(() => readTouchControls(attempt(locateRoot).element)) } : null;
         }
         function readAll() {
             const root = attempt(locateRoot);
             const isPage = isReadingPage();
-            const elements = {};
+            const elements = { page: { status: STATUS.MEASURED, selector: null, nodeId: idOf(document.documentElement), rect: null } };
             for (const name of ELEMENTS) {
                 elements[name] = {
                     selector: null,
@@ -1583,6 +1596,7 @@
         // The live element behind a snapshot entry, or null when it is not measurable.
         function resolve(name) {
             const { status, element } = attempt(() => whichBox(() => {
+                if (name === 'page') return { status: STATUS.MEASURED, element: document.documentElement };
                 const root = locateRoot();
                 if (name === 'watchRoot') return root;
                 if (STACK_BOXES.includes(name)) return resolveStack(root.element, name);
@@ -1740,9 +1754,13 @@
         const isPartMutation = ({ target }) => isIn(target, SELECTORS.nativeChat[1]) ||
             ((isIn(target, PARTS.title) || isIn(target, CHANNEL_NAMES)) && isInDetails(target));
 
+        const isMenuMutation = ({ type, attributeName }) => type === 'attributes' && attributeName === MENU_OPEN;
+
         function isRelevantMutation(record) {
             if (record.type === 'attributes') return record.attributeName !== MENU_OPEN || isMenuNews(record.target);
             const nodes = [...record.addedNodes, ...record.removedNodes].filter(({ nodeType }) => nodeType === 1);
+            // The time, a caption: text in the player, several times a second.
+            if (!nodes.length && isIn(record.target, SELECTORS.player[0])) return false;
             const isAnyOf = (selector) => nodes.some((node) => node.matches(selector) || node.querySelector(selector) !== null);
             if (isAnyOf(relevantSelector)) return true;
             // Where this cannot be told it counts as relevant: one measurement more.
@@ -1765,7 +1783,7 @@
         return {
             ...diagnosis?.reads,
             read, inOnePass, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
-            getMutationTargets, getResizeTargets, isRelevantMutation,
+            getMutationTargets, getResizeTargets, isRelevantMutation, isMenuMutation, forgetReading,
             affectsGeometry, readPositions, describeTap, relateToEntry, readEntryPlace
         };
     }

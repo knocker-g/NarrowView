@@ -25,6 +25,9 @@
     //                                 nothing. It starts with the first measurement that
     //                                 allows it, and stays while the watch page gets
     //                                 another video (standing in mutation-controller.js)
+    //   staysForNextVideo             optional: it says nothing about a video, so it stays while
+    //                                 the watch page gets another one, but starts settled
+    //   isMenu                        optional: once started, its check needs the menu only
     //   describeDetail(snapshot)      optional: more of the situation, which matters
     //                                 only after a failure or a confirmation
     //   describeCondition(snapshot)   optional: not tried again where it failed
@@ -58,6 +61,7 @@
         lifecycle, adapter, controller, feature, policy, findOutOfScope,
         probe = null, beforeSettle = null, onStage = null, onStartCheck = null, onRecheck = null
     }) {
+        const isLasting = Boolean(policy.isStanding || policy.staysForNextVideo);
         let timer = null;
         let isSettled = false; // the next result is the settled one
         let situation = null;
@@ -124,7 +128,7 @@
                 if (live.rootKey !== identity.rootKey || live.frameKey !== identity.frameKey) return;
                 if (name === 'quiet-check') quietChecks = quietChecks.slice(1);
                 beforeSettle?.();
-                isSettled = lifecycle.requestMeasure(name);
+                isSettled = lifecycle.requestMeasure(name, { isMenu: Boolean(policy.isMenu) });
             }), delay);
         }
 
@@ -531,7 +535,7 @@
                 else endRecheck(snapshot, block);
             }
             // Between two videos nothing is known about the page, so nothing speaks against it.
-            if (trial && policy.isStanding && snapshot.targetBinding !== 'MATCH' && controller.isApplied(feature)) return;
+            if (trial && isLasting && snapshot.targetBinding !== 'MATCH' && controller.isApplied(feature)) return;
             // The controller has already undone what is blocked or was replaced.
             if (trial && (block || !controller.isApplied(feature))) {
                 const isCounted = !trial.confirmed && !isForeign(block);
@@ -628,7 +632,7 @@
             },
             result: onResult,
             release(detail) {
-                if (detail?.isNextVideo && policy.isStanding && trial) goOn();
+                if (detail?.isNextVideo && isLasting && trial) goOn();
                 else stop('released');
             }
         });

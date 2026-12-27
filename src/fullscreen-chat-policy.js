@@ -77,7 +77,7 @@
     }
 
     const api = {
-        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isForeign, isOrdinaryPause, canChangeQuietly, plan, toOperations,
+        FEATURE, QUIET_CHECKS_MS, staysForNextVideo: true, findBlock, findStartBlock, isForeign, isOrdinaryPause, canChangeQuietly, plan, toOperations,
         findFailure, describeSituation
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

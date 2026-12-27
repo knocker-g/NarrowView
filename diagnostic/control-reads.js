@@ -41,7 +41,7 @@
     ]);
     // Everything that src/ puts on an element; a test compares both.
     const OWN_MARKS = Object.freeze([
-        'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer',
+        'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer', 'chat-still',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-controls', 'fullscreen-fit',
         'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'theatre-chat', 'theatre-fit', 'control-places', 'panel-buttons',
         'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'volume-slider', 'info-lines', 'landscape-card',

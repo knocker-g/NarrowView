@@ -144,7 +144,7 @@
     // Never put on an open menu, which has its size already. Taken off at any time: what is
     // left then can be scrolled.
     const describePolicy = (FEATURE, { findMore = () => null, plan = () => ({}), toOperations, findFailure = () => null }) => Object.freeze({
-        FEATURE, isStanding: true,
+        FEATURE, isStanding: true, isMenu: true,
         findBlock: (snapshot) => findTouchBlock(snapshot) ?? findMore(snapshot),
         findStartBlock: (snapshot) => (isOpen(snapshot) ? 'menu-open' : null),
         isForeign: () => true, isOrdinaryPause: () => true,

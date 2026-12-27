@@ -263,7 +263,7 @@ function createBrowser({ href, root = null, visualViewport = true, navigation = 
                 }
                 return false;
             };
-            const record = { type: 'childList', addedNodes: added, removedNodes: removed };
+            const record = { type: 'childList', target: parent, addedNodes: added, removedNodes: removed };
             [...observers.mutation]
                 .filter((observer) => [...observer.targets].some(([target, options]) => covers(target, options)))
                 .forEach((observer) => observer.callback([record]));

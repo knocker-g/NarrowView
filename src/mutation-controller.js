@@ -22,6 +22,8 @@
         // report is only counted: reporting it could fail the same way, and its
         // message may contain page data.
         function report(feature, outcome) {
+            // What was read before is not what the page is like now.
+            if (!['UNCHANGED', 'REJECTED'].includes(outcome.state)) adapter.forgetReading?.();
             if (outcome.state === 'FAILED') onFailure?.(feature);
             const detail = { state: outcome.state, applied: appliedCount() };
             try {

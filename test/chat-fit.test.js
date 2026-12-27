@@ -1553,7 +1553,7 @@ test('nothing is hidden, scrolled or operated, and no measured height is built i
     assert.match(css, keyframes);
     const spacer = /:root:not\(:fullscreen\) \[data-ynv-chat-spacer="active"\]::before \{\s*content: "" !important;\s*display: block !important;\s*height: var\(--ynv-chat-spacer\) !important;\s*\}/;
     assert.match(css, spacer);
-    const still = /:root:not\(:fullscreen\):has\(\[data-ynv-chat-spacer="active"\]\[data-ynv-chat-follow="active"\]\) \{\s*overflow-anchor: none !important;\s*\}/;
+    const still = /:root:not\(:fullscreen\)\[data-ynv-chat-still="active"\] \{\s*overflow-anchor: none !important;\s*\}/;
     assert.match(css, still);
     assert.doesNotMatch(css.replace('transform-origin', '').replace(spacer, ''),
         /overflow(-x|-y)?\s*:|display|visibility|opacity|transform|position|clip|pointer-events|scroll-behavior|scroll-snap|overscroll|touch-action/);

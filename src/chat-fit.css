@@ -44,7 +44,7 @@
 }
 /* Until it is in place, not because of the boxes around the watch page either:
  * they move when a margin at its top no longer goes through to them. */
-:root:not(:fullscreen):has([data-ynv-chat-spacer="active"][data-ynv-chat-follow="active"]) {
+:root:not(:fullscreen)[data-ynv-chat-still="active"] {
     overflow-anchor: none !important;
 }
 /* The browser scrolls the page when the input gets a keyboard. The watch page is

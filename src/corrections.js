@@ -152,7 +152,7 @@
         const readingErrors = new WeakSet();
         const readings = watchReadings(adapter, readingErrors);
         const controller = createMutationController({
-            lifecycle, adapter, createLedger, probe, standing: FEATURES.filter(({ policy }) => policy?.isStanding).map(({ name }) => name), onFailure: (name) => scopes.get(name)?.noteFailure()
+            lifecycle, adapter, createLedger, probe, standing: FEATURES.filter(({ policy }) => policy?.isStanding || policy?.staysForNextVideo).map(({ name }) => name), onFailure: (name) => scopes.get(name)?.noteFailure()
         });
         const connected = {};
         for (const { name, connect } of FEATURES) {

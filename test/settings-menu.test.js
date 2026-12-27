@@ -122,6 +122,26 @@ test('it is looked at when it is opened, and not again while its marks and items
     session.closed();
 });
 
+test('opening it reads the menu alone, unless the page has moved meanwhile', () => {
+    const session = open();
+    session.opened();
+    session.closed();
+    session.menu.fill(['speed', 'quality']);
+    let read = 0;
+    const { getBoundingClientRect } = session.iframe ?? session.video;
+    (session.iframe ?? session.video).getBoundingClientRect = function (...args) { read += 1; return getBoundingClientRect.apply(this, args); };
+    const count = session.count();
+    session.opened();
+    assert.ok(session.count() > count, 'it was measured');
+    assert.equal(read, 0, 'and nothing but the menu');
+    session.closed();
+    session.menu.fill(['quality', 'speed', 'sleep']);
+    session.window.scrollY = 40; // nobody has been told of it yet
+    session.opened();
+    assert.ok(read > 0, 'all of it is read again');
+    assert.equal(session.runtime.getCurrent().snapshot.scroll.y, 40);
+});
+
 test('another video takes nothing back: the marks say nothing about a video', () => {
     const session = open();
     const removed = [];
@@ -270,34 +290,42 @@ test('every rule needs a finger and the mark of its feature', () => {
     assert.ok(rules.length > 30);
     for (const { selector } of rules) {
         const marks = new Set(selector.match(/data-ynv-[a-z-]+/g));
+        // What an item is for is told once, for the order and for the columns.
+        if (/\.ytp-menuitem(:has|:is)\(/.test(selector) && marks.has('data-ynv-menu-columns')) marks.delete('data-ynv-menu-order');
+        // The menu is beside the button only where the two are arranged.
+        marks.delete('data-ynv-control-places');
+        if (marks.has('data-ynv-menu-close')) marks.delete('data-ynv-menu-sheet');
         assert.equal(marks.size, 1, selector);
         assert.match(selector, /#movie_player/, selector);
     }
 });
 
 test('the order and the columns are for the first level, and not while a keyboard is used', () => {
-    const named = rules.filter(({ selector }) => /data-ynv-menu-(order|columns)/.test(selector));
-    assert.ok(named.length > 20);
+    const named = rules.filter(({ selector, body }) => /data-ynv-menu-(order|columns)/.test(selector) && !/--ynv-menu-rank: \d/.test(body));
+    assert.ok(named.length >= 20);
     for (const { selector } of named) {
         assert.ok(selector.includes(':not(.ytp-probably-keyboard-focus)'), selector);
         assert.ok(selector.includes('.ytp-panel:not(:has(> .ytp-panel-header))'), selector);
     }
-    for (const { selector } of rules.filter(({ selector }) => /menu-columns|menu-order="named"/.test(selector))) {
+    for (const { selector } of named.filter(({ selector }) => /menu-columns|menu-order="named"/.test(selector))) {
         assert.ok(selector.includes(MENU_PICTURES.quality), `not without the quality: ${selector}`);
     }
 });
 
 test('an item is known by the same in the style sheet and in the adapter, and has one place in each', () => {
-    const placed = (mark) => rules.filter(({ selector, body }) => selector.includes(mark) && /(^|[\s;])order:/.test(body));
     const nameOf = (selector) => Object.keys(MENU_CLASSES).find((name) => selector.endsWith(`:is(${MENU_CLASSES[name]})`)) ??
         Object.keys(MENU_PICTURES).find((name) => selector.endsWith(`:has(> .ytp-menuitem-icon path[d^="${MENU_PICTURES[name]}"])`));
-    const orderOf = ({ body }) => Number(/order: (-?\d+)/.exec(body)[1]);
     const wanted = ['quality', 'speed', 'subtitles', 'audio', 'sleep', 'volume', 'boost', 'cinematic'];
-    const [list, columns] = [placed('menu-order="named"'), placed('menu-columns')];
-    assert.deepEqual(list.sort((a, b) => orderOf(b) - orderOf(a)).map(({ selector }) => nameOf(selector)), wanted, 'from below, so the last comes first');
-    assert.deepEqual(columns.sort((a, b) => orderOf(a) - orderOf(b)).map(({ selector }) => nameOf(selector)), wanted);
-    assert.deepEqual(columns.filter(({ body }) => /grid-column: 1/.test(body)).map(({ selector }) => nameOf(selector)), wanted.slice(0, 5));
+    const ranked = rules.filter(({ body }) => /--ynv-menu-rank: \d/.test(body)).map(({ selector, body }) =>
+        ({ name: nameOf(selector), rank: Number(/--ynv-menu-rank: (\d+)/.exec(body)[1]), isAtLeft: /--ynv-menu-side: 1/.test(body), selector }));
+    assert.deepEqual(ranked.sort((a, b) => b.rank - a.rank).map(({ name }) => name), wanted);
+    assert.equal(new Set(ranked.map(({ rank }) => rank)).size, wanted.length);
+    assert.deepEqual(ranked.filter(({ isAtLeft }) => isAtLeft).map(({ name }) => name), wanted.slice(0, 5));
     assert.deepEqual([...AT_LEFT], wanted.slice(0, 5));
+    assert.ok(ranked.every(({ selector }) => selector.startsWith('#movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu ')));
+    // Each of the two arrangements goes by it: from below, so the last comes first, and from above.
+    const orders = rules.filter(({ body }) => /(^|[\s;])order:/.test(body)).map(({ selector, body }) => [/menu-(order|columns)/.exec(selector)[1], /order: ([^;]+);/.exec(body)[1]]);
+    assert.deepEqual(orders, [['order', 'var(--ynv-menu-rank, 0)'], ['columns', 'calc(-1 * var(--ynv-menu-rank, 0))']]);
 });
 
 test('for the frame in which an item gets the focus it can be seen, so that nothing is scrolled', () => {

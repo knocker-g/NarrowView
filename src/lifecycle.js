@@ -29,6 +29,7 @@
         let context = null;
         let pendingFrame = null;
         let latest = null;
+        let isMenuOnly = false; // since the last measurement nothing else was told
         let listeners = [];
         let mutationObservers = [];
         let mutationTargets = [];
@@ -247,7 +248,8 @@
             // observer would replace its options.
             mutationObservers = next.map(({ target, options }) => {
                 const observer = new window.MutationObserver(guard((records) => {
-                    if (records.some(adapter.isRelevantMutation)) signal('mutation');
+                    const relevant = records.filter(adapter.isRelevantMutation);
+                    if (relevant.length) signal('mutation', { isMenu: Boolean(adapter.isMenuMutation) && relevant.every(adapter.isMenuMutation) });
                 }));
                 observer.observe(target, options);
                 return observer;
@@ -314,12 +316,16 @@
         }
 
         function measureOnce() {
+            const isMenu = isMenuOnly && latest !== null;
+            isMenuOnly = true;
             // Observe before measuring so no change falls between the two.
-            syncMutationObservers();
-            syncResizeObserver();
+            if (!isMenu) {
+                syncMutationObservers();
+                syncResizeObserver();
+            }
             probe?.('measure-start');
             const snapshot = layoutSnapshot.createSnapshot({
-                page: context.page, generation, revision, readings: adapter.read()
+                page: context.page, generation, revision, readings: adapter.read({ isMenuOnly: isMenu })
             });
             const { applicability, watchApplicability, fullscreenApplicability, viewportReason } = context;
             const featureApplicability = featureCapability.resolveApplicability({
@@ -366,8 +372,10 @@
             });
         }
 
-        function invalidate(cause) {
+        // isMenu: only the settings menu is concerned, so the rest need not be read again.
+        function invalidate(cause, { isMenu = false } = {}) {
             if (!isActive() || releaseQueue) return;
+            isMenuOnly &&= isMenu;
             revision += 1;
             // The next frame evaluates all of it again, before anything is painted. Until
             // then only another page, fullscreen or window matters. The first two are told
@@ -378,14 +386,14 @@
             schedule();
         }
 
-        function signal(event) {
+        function signal(event, scope) {
             probe?.('event', event);
-            invalidate(event);
+            invalidate(event, scope);
         }
 
         // Measures once more, for changes no event reports. Returns whether a measurement is coming.
-        function requestMeasure(name) {
-            signal(name);
+        function requestMeasure(name, scope) {
+            signal(name, scope);
             return pendingFrame !== null;
         }
 
