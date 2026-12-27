@@ -959,6 +959,22 @@
                 ? { status, ...readFace(element), ...readGround(element), inset: readInset(element) } : { status };
         }
 
+        // What two walks through the same description ask of every box and text in it.
+        const lookAt = (box) => once(box, 'look', () => {
+            if (!isRendered(box) || isShown(box) === false) return { isSeen: false };
+            const { overflowX, overflowY } = window.getComputedStyle(box);
+            const { left, top, width, height } = box.getBoundingClientRect();
+            return {
+                isSeen: true, clipsX: isClipping(overflowX), clipsY: isClipping(overflowY),
+                edges: [left, top, left + width, top + height], nodes: [...(box.childNodes ?? [])]
+            };
+        });
+        const listRectsOf = (text) => once(text, 'rects', () => {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return [...range.getClientRects()];
+        });
+
         // From the edge of a box to the text, picture or button in it that is nearest,
         // as far as it is not cut off. Null without any, and on a screen that is held
         // upright, where nothing asks for it.
@@ -971,19 +987,16 @@
             const seen = [];
             let left = MAX_TEXTS;
             const visit = (box, limits) => {
-                if (left <= 0 || !isRendered(box) || isShown(box) === false) return;
-                const { overflowX, overflowY } = window.getComputedStyle(box);
-                const [x, y] = [isClipping(overflowX), isClipping(overflowY)];
-                const edges = toEdges(box.getBoundingClientRect());
+                if (left <= 0) return;
+                const { isSeen, clipsX: x, clipsY: y, edges, nodes } = lookAt(box);
+                if (!isSeen) return;
                 const inner = cut(edges.map((edge, index) => ((index % 2 ? y : x) ? edge : limits[index])), limits);
                 if (box !== element && (isControl(box) || box.matches('img, svg'))) seen.push(cut(edges, limits));
-                for (const node of box.childNodes ?? []) {
+                for (const node of nodes) {
                     if (node.nodeType === 1) visit(node, inner);
                     if (node.nodeType !== 3 || !/\S/.test(node.data)) continue;
                     left -= 1;
-                    const range = document.createRange();
-                    range.selectNodeContents(node);
-                    seen.push(...[...range.getClientRects()].map((rect) => cut(toEdges(rect), inner)));
+                    seen.push(...listRectsOf(node).map((rect) => cut(toEdges(rect), inner)));
                 }
             };
             visit(element, [-Infinity, -Infinity, Infinity, Infinity]);
@@ -999,18 +1012,15 @@
             const rects = [];
             let left = MAX_TEXTS;
             const visit = (box, limit) => {
-                if (!isRendered(box) || isShown(box) === false) return;
-                const { overflowY } = window.getComputedStyle(box);
-                const { top, height } = box.getBoundingClientRect();
-                const bottom = isClipping(overflowY) ? Math.min(limit, top + height) : limit;
-                for (const node of box.childNodes ?? []) {
+                const { isSeen, clipsY, edges, nodes } = lookAt(box);
+                if (!isSeen) return;
+                const bottom = clipsY ? Math.min(limit, edges[3]) : limit;
+                for (const node of nodes) {
                     if (left <= 0) return;
                     if (node.nodeType === 1) visit(node, bottom);
                     if (node.nodeType !== 3 || !/\S/.test(node.data)) continue;
                     left -= 1;
-                    const range = document.createRange();
-                    range.selectNodeContents(node);
-                    rects.push(...[...range.getClientRects()].filter((rect) => rect.top < bottom - 1));
+                    rects.push(...listRectsOf(node).filter((rect) => rect.top < bottom - 1));
                 }
             };
             visit(element, Infinity);
