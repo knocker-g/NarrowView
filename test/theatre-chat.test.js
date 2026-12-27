@@ -363,7 +363,7 @@ function createTheatrePage({ hasPlaylist }) {
         },
         copy() {
             controls.readBeforePanel();
-            return JSON.parse(controls.exportEvidence({ build: 'P6-6-0123456789' }, ['layout']));
+            return JSON.parse(controls.exportEvidence({ build: 'P6-6R-0123456789' }, ['layout']));
         }
     };
 }
