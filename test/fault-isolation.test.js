@@ -208,6 +208,7 @@ test('what fails halfway through its connection leaves no listener and hears of 
 
 const throwFor = (name) => `if (name === '${name}' && window.faults('watch')) throw new Error('injected');`;
 
+const FULLSCREEN_PARTS = ['playerControls', 'chatPanel'];
 test('what one feature needs observed cannot be found: only that one waits, and it comes back', () => {
     const cases = [
         ['function findControlBoxes(root) {', "if (window.faults('watch')) throw new Error('injected');", ['watchColumn', 'channelRow'], 'controls'],
@@ -224,7 +225,12 @@ test('what one feature needs observed cannot be found: only that one waits, and 
                 edit: { 'src/youtube-adapter.js': insertAfter(place, code) }, faults: (name) => name === 'watch' && isBroken
             });
             const capabilities = () => session.runtime.getCurrent().capabilities;
-            for (const name of blind) assert.deepEqual({ ...capabilities()[name] }, { state: 'UNKNOWN', reason: `unwatched:${part}` });
+            // The parts of the page are not even looked for in fullscreen.
+            const isUsed = IN_FULLSCREEN.includes(kind) === FULLSCREEN_PARTS.includes(part);
+            for (const name of blind) {
+                assert.equal(capabilities()[name].state, 'UNKNOWN');
+                if (isUsed) assert.equal(capabilities()[name].reason, `unwatched:${part}`);
+            }
             const isOther = FEATURES.filter((name) => !blind.includes(name))
                 .some((name) => capabilities()[name].reason.startsWith('unwatched'));
             assert.equal(isOther, false, part);

@@ -109,6 +109,12 @@
         const unsubscribe = lifecycle.subscribe({
             result({ snapshot }) {
                 isSettled = false;
+                // In fullscreen the parts of the page are not read, and nothing is applied here.
+                if (!snapshot.chatStack) {
+                    watchManual(false);
+                    isFollowing = false;
+                    return;
+                }
                 const isApplied = controller.isApplied(policy.FEATURE);
                 if (!isApplied) watchManual(false);
                 if (snapshot.visualViewport.status === 'MEASURED' && !policy.isCovered(snapshot)) {

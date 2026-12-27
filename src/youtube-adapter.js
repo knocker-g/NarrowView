@@ -61,6 +61,7 @@
     const NO_NEIGHBOUR = 1000; // room when nothing follows
     const HOLD_MARKER = 'data-ynv-chat-hold';
     const FOLLOW_MARKER = 'data-ynv-chat-follow';
+    const GRID_MARKER = 'data-ynv-fullscreen-grid';
     const DOM_VIDEO_ID_ATTRIBUTE = 'video-id';
     const THEME_ATTRIBUTE = 'dark'; // of the document
     const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
@@ -162,7 +163,27 @@
             return unrendered ?? { status: STATUS.MISSING, element: null, selector: null, ...candidates };
         }
 
-        const locateRoot = () => locate(document, SELECTORS.watchRoot);
+        // One reading asks for the same few boxes many times. Within it nothing of the page
+        // runs, so each is looked for once; afterwards everything is forgotten.
+        let located = null; // scope -> { name: found }
+        function once(scope, name, look) {
+            if (!located || !scope) return look();
+            let known = located.get(scope);
+            if (!known) located.set(scope, known = {});
+            return known[name] ??= look();
+        }
+        function inOneReading(take) {
+            if (located) return take();
+            located = new Map();
+            try {
+                return take();
+            } finally {
+                located = null;
+            }
+        }
+
+        const locateRoot = () => once(document, 'watchRoot', () => locate(document, SELECTORS.watchRoot));
+        const locateIn = (scope, name) => once(scope, name, () => locate(scope, SELECTORS[name]));
         const locateColumn = (root) => locate(root, [COLUMN.selector],
             ({ parentNode }) => parentNode?.id === COLUMN.parentId);
 
@@ -255,7 +276,7 @@
         // from the live DOM so a replacement is noticed before observers run.
         function readIdentity() {
             const root = attempt(locateRoot);
-            const chat = attempt(() => locate(root.element, SELECTORS.nativeChat));
+            const chat = attempt(() => locateIn(root.element, 'nativeChat'));
             const iframe = attempt(() => chat.element?.querySelector(SELECTORS.chatIframe[0]) ?? null);
             const iframeKey = iframe?.status === STATUS.ERROR ? STATUS.ERROR : iframe ? idOf(iframe) : 'none';
             const domVideoId = readDomVideoId(root);
@@ -343,6 +364,9 @@
         }
 
         const isReadingFullscreen = () => readsFullscreen && readFullscreenKind() !== 'NONE';
+        // The parts of the normal page: the corrections in fullscreen need none of them, and
+        // the others do not work there. They are most of what a reading costs.
+        const isReadingPage = () => !['DOCUMENT', 'ELEMENT'].includes(readFullscreenKind());
         // gridButtons is only written to. It stays the same box while the page hides it.
         const locatePlayerBox = (root, name) => {
             const found = locate(find(root, 'player'), [PLAYER_BOXES[name]]);
@@ -602,7 +626,6 @@
         // and which one to close the space between the chat and what is above it
         // (block). Never a box that does not contain the chat.
         function readChatStack(root) {
-            stackNodes = null;
             const tallest = readTallest();
             const player = find(root, 'player');
             const chat = find(root, 'nativeChat');
@@ -1202,7 +1225,7 @@
             return hit === 'TOGGLE' ? 'ENTRY_CARD' : 'ENTRY_NO_CONTROL';
         }
 
-        const find = (root, name) => attempt(() => locate(root, SELECTORS[name])).element ?? null;
+        const find = (root, name) => attempt(() => locateIn(root, name)).element ?? null;
 
         const isShown = (element) =>
             element?.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? null;
@@ -1214,21 +1237,23 @@
                 .some((element) => element && node?.nodeType === 1 && node.contains(element));
         }
 
-        function read() {
+        const read = () => inOneReading(readAll);
+        function readAll() {
             const root = attempt(locateRoot);
+            const isPage = isReadingPage();
             const elements = {};
             for (const name of ELEMENTS) {
                 elements[name] = {
                     selector: null,
                     nodeId: null,
                     rect: null,
-                    ...attempt(() => measure(locate(root.element, SELECTORS[name])))
+                    ...attempt(() => measure(locateIn(root.element, name)))
                 };
             }
             const fullscreen = attempt(() => readFullscreen(
                 ...['player', 'video', 'nativeChat'].map((name) => find(root.element, name))));
             const stage = readStage(root.element, trace || readsChat || fullscreen.state !== 'NONE');
-            if (readsColumn) {
+            if (readsColumn && isPage) {
                 elements.column = {
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateColumn(root.element)))
                 };
@@ -1236,8 +1261,9 @@
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateInfoRow(root.element)))
                 };
             }
-            const chatStack = readsChat ? attempt(() => readChatStack(root.element)) : null;
-            if (readsChat) {
+            stackNodes = null;
+            const chatStack = readsChat && isPage ? attempt(() => readChatStack(root.element)) : null;
+            if (chatStack) {
                 for (const [name, element] of [
                     ['chatStack', stackNodes?.stack], ['chatBlock', stackNodes?.block], ['playerBlock', stackNodes?.playerBlock]
                 ]) {
@@ -1248,7 +1274,7 @@
                     };
                 }
             }
-            if (readsDetails) {
+            if (readsDetails && isPage) {
                 for (const name of PART_NAMES) {
                     elements[name] = {
                         selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePart(root.element, name)))
@@ -1282,17 +1308,17 @@
                 elements,
                 fullscreen,
                 stage,
-                ...(readsColumn && { column: attempt(() => readColumn(root.element)) }),
-                ...(readsChat && { chatStack }),
+                ...(readsColumn && isPage && { column: attempt(() => readColumn(root.element)) }),
+                ...(chatStack && { chatStack }),
                 ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
-                ...(readsDetails && { parts: readParts(root.element) }),
+                ...(readsDetails && isPage && { parts: readParts(root.element) }),
                 ...(unwatched.size > 0 && { unwatched: [...unwatched] }),
                 overflow: {
                     document: attempt(() =>
                         measureOverflow(document.scrollingElement ?? document.documentElement)),
                     watchRoot: attempt(() => measureOverflow(root.element)),
                     details: attempt(() =>
-                        measureOverflow(locate(root.element, SELECTORS.details).element))
+                        measureOverflow(locateIn(root.element, 'details').element))
                 },
                 ...(trace && { trace: diagnosis.readTrace(root.element, fullscreen, stage) })
             };
@@ -1335,7 +1361,6 @@
         // not be noticed (feature-capability.js).
         const unwatched = new Set();
         function findOptional(name, find) {
-            unwatched.delete(name);
             const found = attempt(find);
             if (Array.isArray(found)) return found.filter(Boolean);
             unwatched.add(name);
@@ -1378,29 +1403,36 @@
             ];
         }
 
-        function getResizeTargets() {
+        const getResizeTargets = () => inOneReading(listResizeTargets);
+        function listResizeTargets() {
+            const isPage = isReadingPage();
+            unwatched.clear();
             const roots = [...document.querySelectorAll(SELECTORS.watchRoot.join(', '))];
             const inRoots = (find) => () => roots.flatMap(find);
             const findElements = (name) => (root) => [...root.querySelectorAll(SELECTORS[name].join(', '))];
             return [...new Set([
                 ...roots,
-                ...(readsColumn ? [
+                ...(readsColumn && isPage ? [
                     ...findOptional('column', inRoots((root) => [locateColumn(root).element])),
                     ...findOptional('controls', inRoots((root) => [...findControlBoxes(root)]))
                 ] : []),
-                ...(readsDetails ? PART_NAMES.flatMap((name) =>
+                ...(readsDetails && isPage ? PART_NAMES.flatMap((name) =>
                     findOptional(name, inRoots((root) => [locatePart(root, name).element]))) : []),
                 // Without these nothing can be corrected safely, so a failure is one of all.
                 ...BASE_ELEMENTS.flatMap((name) => roots.flatMap(findElements(name))),
                 ...[...ELEMENTS.filter((name) => !BASE_ELEMENTS.includes(name)), ...(watchesMore ? ['chatIframe'] : [])]
                     .flatMap((name) => findOptional(name, inRoots(findElements(name)))),
                 ...(isReadingFullscreen() ? findOptional('chatPanel', inRoots((root) => [locateChatPanel(root).element])) : []),
-                // The page sizes its controls later than the player.
-                ...(isReadingFullscreen() ? findOptional('playerControls', inRoots((root) =>
-                    ['controlBar', 'leftControls', 'rightControls', 'gridButton'].map((name) => locatePlayerBox(root, name).element))) : []),
+                // The page sizes its controls later than the player. The button between the
+                // groups loses its box each time they hide, which matters only until it is placed.
+                ...(isReadingFullscreen() ? findOptional('playerControls', inRoots((root) => {
+                    const isPlaced = locatePlayerBox(root, 'gridButtons').element?.getAttribute(GRID_MARKER) != null;
+                    return ['controlBar', 'leftControls', 'rightControls', ...(isPlaced ? [] : ['gridButton'])]
+                        .map((name) => locatePlayerBox(root, name).element);
+                })) : []),
                 // No event tells that content has made the page wider. A phone then
                 // lays out what is fixed as wide as the page.
-                ...(readsColumn && roots.length ? findOptional('header', () => [document.querySelector(HEADER)]) : [])
+                ...(readsColumn && isPage && roots.length ? findOptional('header', () => [document.querySelector(HEADER)]) : [])
             ])];
         }
 
@@ -1416,10 +1448,12 @@
                 }
             }
             // What is beside a control moves it when it grows.
-            const beside = [...boxes].flatMap(({ parentNode }) => (parentNode === details ? [] : [...parentNode.children]));
-            for (const box of beside) {
-                if (boxes.size >= MAX_CONTROLS + MAX_CONTROL_BOXES) break;
-                boxes.add(box);
+            for (const parent of new Set([...boxes].map(({ parentNode }) => parentNode))) {
+                if (parent === details) continue;
+                for (const box of parent.children) {
+                    if (boxes.size >= MAX_CONTROLS + MAX_CONTROL_BOXES) return boxes;
+                    boxes.add(box);
+                }
             }
             return boxes;
         }
@@ -1443,9 +1477,9 @@
             const isAnyOf = (selector) => nodes.some((node) => node.matches(selector) || node.querySelector(selector) !== null);
             if (isAnyOf(relevantSelector)) return true;
             // Where this cannot be told it counts as relevant: one measurement more.
-            return attempt(() => (readsDetails && isPartMutation(record)) ||
+            return attempt(() => (readsDetails && isReadingPage() && isPartMutation(record)) ||
                 // Controls that come or go. Text that is updated is not of interest.
-                (readsColumn && isInDetails(record.target) && isAnyOf(CONTROLS))) !== false;
+                (readsColumn && isReadingPage() && isInDetails(record.target) && isAnyOf(CONTROLS))) !== false;
         }
 
         diagnosis = diagnose?.({

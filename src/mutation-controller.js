@@ -8,6 +8,7 @@
     function createMutationController({ lifecycle, adapter, createLedger, probe = null, onFailure = null }) {
         const ledgers = new Map(); // feature -> ledger
         const writtenFor = new Map(); // feature -> targetKey its ledger was written for
+        const writtenTo = new Map(); // feature -> names of what its ledger was written to
         // feature -> targetKey on which it yielded to someone else. Kept until a
         // different target is measured, however often this one is lost and regained.
         const yieldedOn = new Map();
@@ -48,13 +49,19 @@
             return live && measured?.nodeId === live.nodeId ? live.element : null;
         }
 
+        function dropIfEmpty(feature) {
+            if (ledgers.get(feature)?.size() !== 0) return;
+            ledgers.delete(feature);
+            writtenTo.delete(feature);
+        }
+
         function undoFeature(feature) {
             const ledger = ledgers.get(feature);
             if (!ledger) return { restored: 0, protected: 0, failed: 0 };
             const summary = ledger.undo();
             if (summary.failed) onFailure?.(feature);
             if (summary.protected) yieldedOn.set(feature, writtenFor.get(feature));
-            if (ledger.size() === 0) ledgers.delete(feature);
+            dropIfEmpty(feature);
             return summary;
         }
 
@@ -82,9 +89,10 @@
                 return report(feature, { state: 'CONFLICT', reason: 'yielded-for-this-target' });
             }
 
-            const resolved = operations.map(({ target, kind, name, value }) => ({
-                target, element: resolveTarget(target, snapshot), kind, name, value
-            }));
+            // Most features write several values to one box. Nothing is written meanwhile.
+            const boxes = new Map([...new Set(operations.map(({ target }) => target))]
+                .map((target) => [target, resolveTarget(target, snapshot)]));
+            const resolved = operations.map(({ target, kind, name, value }) => ({ target, element: boxes.get(target), kind, name, value }));
             const stale = resolved.find(({ element }) => !element);
             if (stale) return reject(`stale-node:${stale.target}`);
             const isTaken = resolved.some((operation) => [...ledgers].some(
@@ -93,9 +101,10 @@
 
             if (!ledgers.has(feature)) ledgers.set(feature, createLedger());
             writtenFor.set(feature, targetKey);
+            writtenTo.set(feature, new Set([...(writtenTo.get(feature) ?? []), ...boxes.keys()]));
             const outcome = ledgers.get(feature).sync(resolved);
             if (outcome.state === 'CONFLICT' || outcome.undo?.protected) yieldedOn.set(feature, targetKey);
-            if (ledgers.get(feature).size() === 0) ledgers.delete(feature);
+            dropIfEmpty(feature);
             return report(feature, outcome);
         }
 
@@ -110,8 +119,7 @@
                 if (yieldedKey !== targetKey) yieldedOn.delete(feature);
             }
             for (const [feature, ledger] of [...ledgers]) {
-                const live = new Set(['watchRoot', ...Object.keys(result.snapshot.elements)]
-                    .map((name) => resolveTarget(name, result.snapshot)));
+                const live = new Set([...writtenTo.get(feature)].map((name) => resolveTarget(name, result.snapshot)));
                 const replaced = [...ledger.elements()].some((element) => !live.has(element));
                 // Entries left over from another target are retried here.
                 const leftover = writtenFor.get(feature) !== targetKey;
