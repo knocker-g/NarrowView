@@ -189,3 +189,65 @@ test('an event of the page waits for the frame with its layout, one of the windo
     lifecycle.requestMeasure('settle-check');
     assert.equal(lifecycle.getStatus().generation, generation + 1);
 });
+
+test('what is asked for by one result runs out together, from the last one on, and leads to one measurement', () => {
+    const { browser, lifecycle } = connect();
+    const ran = [];
+    const taken = {};
+    let results = 0;
+    const ask = (name) => lifecycle.subscribe({ result: () => {
+        if (results > 1) return;
+        taken[name] = lifecycle.after(lifecycle.guard(() => { ran.push(name); lifecycle.requestMeasure('settle-check'); }), 300);
+    } });
+    lifecycle.subscribe({ result: () => { results += 1; } });
+    ['a', 'b', 'c'].forEach(ask);
+    lifecycle.start();
+    browser.runFrame();
+    assert.deepEqual([...browser.timers.values()].map(({ delay }) => delay), [300]);
+    taken.b();
+    assert.equal(browser.timers.size, 1, 'the others still wait');
+    browser.runTimers();
+    assert.deepEqual(ran, ['a', 'c']);
+    assert.equal(browser.frames.size, 1);
+    browser.runFrame();
+    assert.equal(results, 2);
+});
+
+test('the last one that is taken back takes the timer with it, also while the result is still told', () => {
+    const { browser, lifecycle } = connect();
+    let take = null;
+    lifecycle.subscribe({ result: () => { lifecycle.after(() => assert.fail(), 300)(); take = lifecycle.after(() => assert.fail(), 100); } });
+    lifecycle.start();
+    browser.runFrame();
+    assert.deepEqual([...browser.timers.values()].map(({ delay }) => delay), [100]);
+    take();
+    assert.equal(browser.timers.size, 0);
+    lifecycle.after(() => assert.fail(), 300)();
+    assert.equal(browser.timers.size, 0, 'outside of a result it is the same');
+});
+
+test('one of them that throws takes none of the others with it, and one can take back a later one', () => {
+    const { browser, lifecycle } = connect();
+    const ran = [];
+    let last = null;
+    lifecycle.subscribe({ result: () => {
+        lifecycle.after(() => { ran.push('bad'); throw new Error('injected'); }, 300);
+        lifecycle.after(() => { ran.push('next'); last(); }, 300);
+        last = lifecycle.after(() => ran.push('taken'), 300);
+    } });
+    lifecycle.start();
+    browser.runFrame();
+    assert.throws(() => browser.runTimers(), /injected/);
+    assert.deepEqual(ran, ['bad', 'next']);
+});
+
+test('nothing of an earlier page runs in a later one', () => {
+    const { browser, lifecycle } = connect();
+    let ran = 0;
+    lifecycle.subscribe({ result: () => { lifecycle.after(lifecycle.guard(() => { ran += 1; }), 300); } });
+    lifecycle.start();
+    browser.runFrame();
+    browser.navigate(A.replace(/A+$/, 'BBBBBBBBBBB'));
+    browser.runTimers();
+    assert.equal(ran, 0);
+});

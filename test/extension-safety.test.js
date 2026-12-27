@@ -67,7 +67,7 @@ const writes = /\.style\b|setAttribute|removeAttribute|toggleAttribute|classList
 test('only the ledger writes, and the product has one timer', () => {
     assert.deepEqual(sources.filter(({ code }) => writes.test(code)).map(({ file }) => file), ['src/mutation-ledger.js']);
     const timers = sources.flatMap(({ file, code }) => (code.match(/setTimeout\(/g) ?? []).map(() => file));
-    assert.deepEqual(timers, ['src/settled-correction.js']);
+    assert.deepEqual(timers, ['src/lifecycle.js']);
 });
 
 test('shipped sources contain no content change, network, polling or internal access', () => {

@@ -480,7 +480,6 @@ test('the correction touches nothing else', () => {
         assert.doesNotMatch(code, /setAttribute|removeAttribute|classList|\.style\b|setProperty|createElement|innerHTML|\.remove\(\)/, name);
         assert.doesNotMatch(code, /\.click\(|dispatchEvent|\.focus\(|scrollTo|scrollBy|\.play\(|\.pause\(|requestFullscreen|exitFullscreen|\.lock\(/, name);
         assert.doesNotMatch(code, /\bfetch\b|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB|cookie|\bchrome\.|contentDocument|contentWindow|postMessage/i, name);
-        assert.doesNotMatch(code, /setInterval|requestAnimationFrame|ytd-|movie_player|querySelector|liveflow/i, name);
-        assert.equal(code.match(/setTimeout\(/g)?.length ?? 0, name === 'settled-correction.js' ? 1 : 0, name);
+        assert.doesNotMatch(code, /setTimeout|setInterval|requestAnimationFrame|ytd-|movie_player|querySelector|liveflow/i, name);
     }
 });

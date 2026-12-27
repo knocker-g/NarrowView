@@ -38,6 +38,7 @@
         const scopes = new Map(); // name of a feature -> its owner
         const failures = { context: 0, result: 0, release: 0, callback: 0, policy: 0, report: 0 };
         let releaseQueue = null; // subscribers of the release that is running
+        let asked = null; // delay -> what is to run after it, while a result is told
 
         const isActive = () => running && !suspended;
 
@@ -163,6 +164,52 @@
             };
         }
 
+        // --- later checks ---
+
+        function startTimer(tasks, delay) {
+            tasks.timer = window.setTimeout(() => {
+                const failed = [];
+                for (const task of [...tasks]) {
+                    if (!tasks.delete(task)) continue; // taken back by one before it
+                    try {
+                        task();
+                    } catch (error) {
+                        failed.push(error);
+                    }
+                }
+                if (failed.length) throw failed[0];
+            }, delay);
+        }
+
+        // Runs a guarded callback after a time and returns what takes it back. Whatever
+        // several features ask for while one result is told has one timer, from the last
+        // of them on. With one each, they ran out some milliseconds apart, on both sides
+        // of a frame, and the page was measured twice for the same.
+        function after(callback, delay) {
+            const task = () => callback();
+            const tasks = asked?.get(delay) ?? new Set();
+            tasks.add(task);
+            if (!asked) startTimer(tasks, delay);
+            else asked.set(delay, tasks);
+            return () => {
+                tasks.delete(task);
+                if (!tasks.size && tasks.timer !== undefined) window.clearTimeout(tasks.timer);
+            };
+        }
+
+        function tellResult() {
+            asked = new Map();
+            try {
+                notify('result', latest);
+            } finally {
+                const all = asked;
+                asked = null;
+                all.forEach((tasks, delay) => {
+                    if (tasks.size) startTimer(tasks, delay);
+                });
+            }
+        }
+
         // --- target-scoped resources ---
 
         function disconnectMutationObservers() {
@@ -282,7 +329,7 @@
             });
             probe?.('measured', latest);
             failFaultyPolicies();
-            notify('result', latest);
+            tellResult();
         }
 
         function flush() {
@@ -407,7 +454,7 @@
                 }
             };
             return {
-                getCurrent, findStaleField, getStatus, requestMeasure, report,
+                getCurrent, findStaleField, getStatus, requestMeasure, report, after,
                 guard: (callback) => guard(protect(callback)),
                 subscribe: (subscriber) => subscribeFor(owner, subscriber),
                 listen(target, type, listener, options) {
@@ -515,7 +562,7 @@
 
         return {
             start, destroy, guard, getCurrent, findStaleField, getStatus, subscribe, requestMeasure,
-            listen: attach, createScope
+            listen: attach, createScope, after
         };
     }
 

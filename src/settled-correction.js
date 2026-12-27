@@ -2,7 +2,7 @@
 // policy, the writing is done by the mutation controller.
 //
 // A correction starts only from a settled measurement: one taken SETTLE_MS after
-// the last observed change. There is one timer at most, and a change allows one
+// the last observed change. There is one check at most, and a change allows one
 // settled measurement, so nothing repeats while the page stays as it is. Only after
 // another video within its scope a policy can ask for a few more (QUIET_CHECKS_MS).
 (function (global) {
@@ -51,7 +51,7 @@
     // page was or was not corrected. onRecheck(step, detail, snapshot): 'started'
     // { trigger, previous }, 'ended' { result }, 'ignored' { trigger, result }.
     function createSettledCorrection({
-        window, lifecycle, adapter, controller, feature, policy, findOutOfScope,
+        lifecycle, adapter, controller, feature, policy, findOutOfScope,
         probe = null, beforeSettle = null, onStage = null, onStartCheck = null, onRecheck = null
     }) {
         let timer = null;
@@ -106,14 +106,14 @@
         }
 
         function disarm() {
-            if (timer !== null) window.clearTimeout(timer);
+            timer?.();
             timer = null;
         }
 
         function arm({ identity }, delay = SETTLE_MS, name = 'settle-check') {
             disarm();
             // guard() drops the callback once the target or generation is gone.
-            timer = window.setTimeout(lifecycle.guard(() => {
+            timer = lifecycle.after(lifecycle.guard(() => {
                 timer = null;
                 const live = adapter.readIdentity();
                 // The replacement is reported by an observer and measured then.
