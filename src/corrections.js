@@ -51,9 +51,7 @@
         probe: probe && ((detail) => probe('watch-details', { feature: name, ...detail }))
     });
 
-    const reportFullscreen = (name) => ({ probe }) => ({
-        probe: probe && ((detail) => probe('fullscreen-layout', { feature: name, ...detail }))
-    });
+    const reportNothing = () => ({}); // their state is read where it is of interest
 
     // In the order in which they are connected, and hear of a measurement.
     const FEATURES = Object.freeze([
@@ -61,16 +59,16 @@
         // by the chat, the picture and the row of buttons go by the player, and the button
         // between the groups by the row. None is needed by another.
         describeCorrection('fullscreenChat', () => take('./fullscreen-chat-policy.js', 'FullscreenChatPolicy'),
-            reportFullscreen('fullscreenChat'), 'DOCUMENT'),
+            reportNothing, 'DOCUMENT'),
         describeFeature('fullscreenVideo', () => {
             const policy = take('./fullscreen-video-policy.js', 'FullscreenVideoPolicy');
             const { createFullscreenVideo } = take('./fullscreen-video.js', 'FullscreenVideo');
             return { policy, connect: (connections, { probe }) => createFullscreenVideo({ ...connections, policy, probe }) };
         }),
         describeCorrection('fullscreenControls', () => take('./fullscreen-controls-policy.js', 'FullscreenControlsPolicy'),
-            reportFullscreen('fullscreenControls'), 'DOCUMENT'),
+            reportNothing, 'DOCUMENT'),
         describeCorrection('fullscreenGrid', () => take('./fullscreen-grid-policy.js', 'FullscreenGridPolicy'),
-            reportFullscreen('fullscreenGrid'), 'DOCUMENT'),
+            reportNothing, 'DOCUMENT'),
         describeCorrection('watchColumn', () => take('./watch-column-policy.js', 'WatchColumnPolicy'), ({ probe, column }) => ({
             ...column, probe: probe && ((detail) => probe('watch-column', detail))
         })),

@@ -196,11 +196,16 @@
                 log.cost(kind, page.performance.now() - start);
             }
         }
-        // Why each of the three is applied or not, and on how many videos it has failed.
-        const NAMES = { fullscreenVideo: 'videoFit', watchColumn: 'columnFit', chatFit: 'chatFit' };
+        // Why each of these is applied or not, and on how many videos it has failed.
+        const NAMES = {
+            fullscreenChat: 'fullscreenChatFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
+            watchColumn: 'columnFit', chatFit: 'chatFit'
+        };
+        // The copy has little room: only those that can work where the page is now.
+        const isOfInterest = (name) => name.startsWith('fullscreen') === isInFullscreen();
         function describeCorrections() {
             const { features } = lifecycle.getStatus();
-            return Object.fromEntries(Object.entries(NAMES).map(([name, key]) => {
+            return Object.fromEntries(Object.entries(NAMES).filter(([name]) => isOfInterest(name)).map(([name, key]) => {
                 const status = corrections[key]?.getStatus();
                 const { state, failedVideos } = features[name] ?? {};
                 return [name, [status ? `${status.state}:${status.reason}` : 'NOT_CONNECTED', gates[name] ?? 'NOT_JUDGED',

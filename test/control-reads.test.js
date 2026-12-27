@@ -309,7 +309,7 @@ const RIGHT = ['right', 'subtitles', 'settings', 'exit'];
 // A history of transitions that would take everything it can get.
 const exportTransition = (limit) => JSON.stringify({ kind: 'transition', rows: 'x'.repeat(limit - 40) });
 const ALL = ['layout', 'controls', 'transition'];
-const copyOf = (log, exportLog, purposes = ALL) => exportLog(log, { build: 'P6-1R-0123456789' }, { purposes, right: RIGHT, exportTransition });
+const copyOf = (log, exportLog, purposes = ALL) => exportLog(log, { build: 'P6-2-0123456789' }, { purposes, right: RIGHT, exportTransition });
 const head = (t, mode = 'ON', phase = 'FIRST') => ({ t, cause: 'MEASUREMENT', mode, phase, corrections: { watchColumn: 'x'.repeat(60) } });
 
 test('a failure is not lost when it works again, and states are numbered in their order', () => {
@@ -418,7 +418,7 @@ function startTrial() {
     page.settle();
     page.enter();
     page.wait();
-    return { ...page, diagnostics, controls, copy: () => JSON.parse(controls.exportEvidence({ build: 'P6-1R-0123456789' }, ALL)) };
+    return { ...page, diagnostics, controls, copy: () => JSON.parse(controls.exportEvidence({ build: 'P6-2-0123456789' }, ALL)) };
 }
 
 test('turned off, everything is taken back while it goes on being read, and on again it is as before', () => {
@@ -497,10 +497,12 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const { layout } = page.copy();
     const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
     assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
-    assert.deepEqual(Object.keys(corrections), ['fullscreenVideo', 'watchColumn', 'chatFit']);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid']);
     page.exit();
     page.wait();
     page.controls.readBeforePanel();
+    const [last] = page.copy().layout.readings.filter(({ state }) => state.includes('AFTER_FS'));
+    assert.deepEqual(Object.keys(last.corrections), ['watchColumn', 'chatFit'], 'those that can work here');
     const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
     assert.ok(phases.includes('FS FIRST'), phases.join());
     assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
