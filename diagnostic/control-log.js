@@ -6,10 +6,11 @@
 // short by itself, then details for as long as there is room. So the readings that matter
 // are always in it. What is left out is told as numbers, not as a list of names.
 (function (window) {
-    const LIMITS = Object.freeze({ layout: 9000, controls: 10000, transition: 4000, events: 1500 });
+    const LIMITS = Object.freeze({ layout: 9000, controls: 10000, transition: 4000, events: 1500, menus: 2400 });
     const CORE_SHARE = 0.75; // the rest is kept for the details of the first ones
     const MAX_READINGS = 18; // per purpose
     const MAX_EVENTS = 60;
+    const MAX_MENUS = 6;
 
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const lengthOf = (value) => JSON.stringify(value).length;
@@ -63,6 +64,7 @@
         const layouts = createReadings(LAYOUT);
         const controls = createReadings(CONTROLS);
         const events = [];
+        const menus = new Map(); // the latest of each arrangement and level
         const costs = {}; // what was read -> [times, sum, longest] in ms
         let droppedEvents = 0;
         let failedReads = 0;
@@ -83,6 +85,12 @@
             // head: { t, cause, mode, phase, corrections }.
             recordLayout: recordIn('layout', layouts),
             recordControls: recordIn('controls', controls),
+            // The settings menu some time after a touch on it or on its button.
+            recordMenu(state, reading) {
+                menus.delete(state);
+                menus.set(state, { state, ...reading });
+                if (menus.size > MAX_MENUS) menus.delete(menus.keys().next().value);
+            },
             // kind: a fixed word.
             cost(kind, duration) {
                 const [times, sum, longest] = costs[kind] ?? [0, 0, 0];
@@ -91,7 +99,7 @@
             failed() { failedReads += 1; },
             note: (t, kind, detail) => push(t, kind, detail),
             describe: () => ({
-                layouts: layouts.list(), controls: controls.list(), events: events.map((event) => [...event]),
+                layouts: layouts.list(), controls: controls.list(), menus: [...menus.values()], events: events.map((event) => [...event]),
                 dropped: { layout: layouts.dropped, controls: controls.dropped, events: droppedEvents }, failedReads,
                 costMs: Object.fromEntries(Object.entries(costs).map(([kind, values]) => [kind, values.map((value) => Math.round(value * 10) / 10)]))
             })
@@ -195,15 +203,23 @@
         return lines;
     }
 
+    // The newest that have room, on any copy: they are short.
+    function fillMenus(menus) {
+        const left = [...menus];
+        while (left.length && lengthOf(left) > LIMITS.menus) left.shift();
+        return left;
+    }
+
     // purposes: some of layout, controls and transition; none of them leaves what it has
     // cost and what has happened. exportTransition(limit) gives JSON.
     function exportLog(log, head, { purposes, right, exportTransition }) {
-        const { layouts, controls, events, dropped, ...rest } = log.describe();
+        const { layouts, controls, menus, events, dropped, ...rest } = log.describe();
         const wants = (name) => purposes.includes(name);
         const statusOf = (entries) => (entries.length ? 'OBSERVED' : 'NOT_OBSERVED');
         const section = (entries, { rows, left }) => ({ status: statusOf(entries), left, readings: rows });
         return JSON.stringify({
             schema: 'ynv-evidence/2', kind: purposes.join('+') || 'cost', ...head, ...rest, dropped, events: fillEvents(events, LIMITS.events),
+            ...(menus.length && { settingsMenus: fillMenus(menus) }),
             ...(wants('layout') && { layout: layouts.length ? section(layouts, fillLayout(layouts, LIMITS.layout)) : { status: 'NOT_OBSERVED', readings: [] } }),
             ...(wants('controls') && { controls: controls.length ? section(controls, fillControls(controls, LIMITS.controls, right)) : { status: 'NOT_OBSERVED', readings: [] } }),
             ...(wants('transition') && { transition: JSON.parse(exportTransition(LIMITS.transition)) })

@@ -513,12 +513,12 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const { layout } = page.copy();
     const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
     assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
-    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'touchControls', 'controlPlaces', 'panelButtons']);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'touchControls', 'controlPlaces', 'panelButtons', 'settingsMenu']);
     page.exit();
     page.wait();
     page.controls.readBeforePanel();
     const [last] = page.copy().layout.readings.filter(({ state }) => state.includes('AFTER_FS'));
-    assert.deepEqual(Object.keys(last.corrections), ['theatreChat', 'theatreVideo', 'watchColumn', 'chatFit', 'touchControls', 'controlPlaces'], 'those that can work here');
+    assert.deepEqual(Object.keys(last.corrections), ['theatreChat', 'theatreVideo', 'watchColumn', 'chatFit', 'touchControls', 'controlPlaces', 'settingsMenu'], 'those that can work here');
     const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
     assert.ok(phases.includes('FS FIRST'), phases.join());
     assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
@@ -553,9 +553,36 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-4-0123456789' }, []));
+    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-5-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
     assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());
     assert.ok(lines.some((line) => /^fullscreenVideo CONFLICT:/.test(line)), lines.join());
+});
+
+test('the settings menu is told by kinds and numbers, never by its words', () => {
+    const page = createPlayer();
+    assert.equal(page.reads.readSettings(), null, 'closed');
+    page.menu.place([100, 300, 200, 120]);
+    const item = (top, d) => new FakeElement('div', { classes: ['ytp-menuitem'], rect: [top, 300, 200, 48], children: [
+        new FakeElement('div', { classes: ['ytp-menuitem-icon'], children: [new FakeElement('path', { attributes: { d } })] }), page.label('SECRETTEXT')] });
+    const panel = page.menu.append(new FakeElement('div', { classes: ['ytp-panel'], rect: [100, 300, 200, 100], children: [
+        item(100, 'M7 7h10v10H7z and more'), item(148, 'M1 1'), item(196, 'M2 2')] }));
+    const first = page.reads.readSettings();
+    assert.deepEqual([first.level, first.count, [...first.seen], first.columns, first.items.length], ['FIRST', 3, [0, 1], 1, 3]);
+    assert.ok([...first.items].every((name) => /^\?M[\d .,\w-]{1,18}$/.test(name)), 'what is not known by the beginning of its picture');
+    assert.doesNotMatch(JSON.stringify(first), /SECRET/);
+    panel.append(new FakeElement('div', { classes: ['ytp-panel-header'] }));
+    const below = page.reads.readSettings();
+    assert.deepEqual([below.level, below.items], ['BELOW', 3], 'of a level below only how many');
+});
+
+test('the menus are on every copy, the newest of each kind, in a room of their own', () => {
+    const { LIMITS, createControlLog, exportLog } = createLog();
+    const log = createControlLog();
+    assert.equal('settingsMenus' in JSON.parse(copyOf(log, exportLog)), false);
+    for (let index = 0; index < 9; index += 1) log.recordMenu(`KIND_${index % 8}`, { index, items: Array(12).fill('?M12.33 1.00C12.22 ') });
+    const { settingsMenus } = JSON.parse(copyOf(log, exportLog, []));
+    assert.deepEqual([settingsMenus.at(-1).index, settingsMenus.at(-1).state], [8, 'KIND_0']);
+    assert.ok(settingsMenus.length <= 6 && JSON.stringify(settingsMenus).length <= LIMITS.menus);
 });

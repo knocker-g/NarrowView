@@ -15,6 +15,7 @@
     const IS_MOVING = /^WAITING|unconfirmed/;
     const IS_TROUBLE = /^(?:RELEASED|STOPPED|CONFLICT|FAILED|REJECTED)/;
     const IDLE_WITHIN_MS = 1000;
+    const MENU_REST_MS = 600; // the page moves its levels for 270
     // To compare the page with and without the corrections, without another build. Off
     // means that every rule says no: what was written is taken back by the same way as
     // always, and everything is still measured. That is not the same as an extension
@@ -225,17 +226,25 @@
             theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit'
         };
         const ANYWHERE = ['touchControls', 'controlPlaces'];
+        const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'volumeSlider'];
         const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons'];
         // The copy has little room: only those that can work where the page is now.
         const isOfInterest = (name) => ANYWHERE.includes(name) || IN_FULLSCREEN.includes(name) === isInFullscreen();
         function describeCorrections() {
             const { features } = lifecycle.getStatus();
-            return Object.fromEntries(Object.entries(NAMES).filter(([name]) => isOfInterest(name)).map(([name, key]) => {
+            // In one line: they are always there together.
+            const describeMenu = (name) => {
+                const status = corrections[name]?.getStatus();
+                const told = !status ? 'NOT_CONNECTED' : status.state === 'APPLIED' ? 'APPLIED' : `${status.state}:${status.reason}`;
+                return `${name} ${told}${features[name]?.failedVideos ? ` failed ${features[name].failedVideos}` : ''}`;
+            };
+            const settingsMenu = MENU.map(describeMenu).join(', ');
+            return Object.assign(Object.fromEntries(Object.entries(NAMES).filter(([name]) => isOfInterest(name)).map(([name, key]) => {
                 const status = corrections[key]?.getStatus();
                 const { state, failedVideos } = features[name] ?? {};
                 return [name, [status ? `${status.state}:${status.reason}` : 'NOT_CONNECTED', gates[name] ?? 'NOT_JUDGED',
                     ...(state !== 'CONNECTED' || failedVideos ? [`${state} on ${failedVideos}`] : [])].join(' | ')];
-            }));
+            })), { settingsMenu });
         }
         function describeMoment(cause) {
             const isFullscreen = isInFullscreen();
@@ -320,6 +329,23 @@
                 note('longtask', Math.round(duration));
             })).observe({ entryTypes: ['longtask'] });
         }
+        // The menu closes with the touch on this panel, so it is read by itself: once, when a touch
+        // on it or on its button has had its effect and the levels have come to rest.
+        let menuTimer = null;
+        watch('click', ({ target: clicked }) => {
+            if (!['settings', 'menu'].includes(reads.nameOf(clicked))) return;
+            menuTimer?.();
+            menuTimer = lifecycle.after(lifecycle.guard(() => {
+                menuTimer = null;
+                timed('settingsMenu', () => {
+                    const reading = reads.readSettings();
+                    if (!reading) return;
+                    const { clientWidth, clientHeight } = page.document.documentElement;
+                    log.recordMenu([mode(), isInFullscreen() ? 'FS' : 'PAGE', clientWidth < clientHeight ? 'UPRIGHT' : 'SIDE', reading.level].join('|'),
+                        { ...reading, corrections: describeCorrections().settingsMenu });
+                });
+            }), MENU_REST_MS);
+        });
         watch('click', ({ target: clicked }) => {
             if (isInFullscreen() && !isOwnOverlay(clicked)) note('click', reads.nameOf(clicked));
         });

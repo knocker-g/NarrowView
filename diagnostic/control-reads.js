@@ -43,7 +43,8 @@
     const OWN_MARKS = Object.freeze([
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-controls', 'fullscreen-fit',
-        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'theatre-chat', 'theatre-fit', 'control-places', 'panel-buttons', 'info-lines', 'landscape-card',
+        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'theatre-chat', 'theatre-fit', 'control-places', 'panel-buttons',
+        'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'volume-slider', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));
     const OWN_TAGS = /^(?:ytd|yt|tp-yt)-[a-z-]{1,50}$/;
@@ -383,6 +384,36 @@
             return [...menu.querySelectorAll('.ytp-panel-back-button')].some(isRendered) ? 'OTHER_SUBMENU' : 'ROOT';
         }
 
+        // The settings menu as it is: the kind of each item in the page's order, by its class or
+        // the beginning of its picture, which is part of the page's own code. No word of it.
+        const PICTURE = /^[\w. ,-]{1,18}/;
+        const { MENU_CLASSES = {}, MENU_PICTURES = {} } = window.YouTubeNarrowViewAdapter ?? {};
+        function nameItem(item) {
+            const kind = Object.keys(MENU_CLASSES).find((name) => item.matches(MENU_CLASSES[name]));
+            if (kind) return kind;
+            const picture = item.querySelector('.ytp-menuitem-icon path')?.getAttribute('d') ?? '';
+            return Object.keys(MENU_PICTURES).find((name) => picture.startsWith(MENU_PICTURES[name])) ?? `?${PICTURE.exec(picture)?.[0] ?? 'NO_PICTURE'}`;
+        }
+        const readSettings = () => inOneReading(readOpenMenu);
+        function readOpenMenu() {
+            const player = find('player');
+            const menu = player?.querySelector(CONTROLS.menu);
+            if (!menu || !isRendered(menu)) return null;
+            const panels = [...menu.querySelectorAll('.ytp-panel')];
+            const panel = panels.at(-1);
+            const items = [...(panel?.querySelectorAll('.ytp-menuitem') ?? [])].slice(0, 30);
+            const isFirst = !panel?.querySelector('.ytp-panel-header');
+            const edge = panel && rectOf(panel);
+            const isSeen = (item) => { const box = rectOf(item); return box.top >= edge.top - 1 && box.bottom <= edge.bottom + 1 && box.bottom > box.top; };
+            return {
+                level: isFirst ? 'FIRST' : 'BELOW', panels: panels.length, box: compact(rectOf(menu)), count: items.length,
+                seen: items.map((item, index) => (isSeen(item) ? index : null)).filter((index) => index !== null),
+                columns: new Set(items.map((item) => Math.round(rectOf(item).left))).size, height: panel ? [panel.scrollHeight, panel.clientHeight] : null,
+                focus: items.indexOf(document.activeElement), isKeyboard: classesOf(player).includes('ytp-probably-keyboard-focus'),
+                items: isFirst ? items.map(nameItem) : items.length
+            };
+        }
+
         // Buttons of the player that are in none of the lists above, by class.
         function findUnknown(player) {
             const selectors = Object.values(CONTROLS).join(', ');
@@ -487,7 +518,7 @@
         const tools = {
             attempt, inOneReading, find, findAll, tokenOf, outwards, styleOf, rectOf, isRendered, compact, readView, readEdges, readRelation, classifyChat, round
         };
-        return { read, readSignature, nameOf, readOwnMarks, readInput, tools };
+        return { read, readSignature, readSettings, nameOf, readOwnMarks, readInput, tools };
     }
 
     window.YouTubeNarrowViewControlReads = { CONTROLS, RIGHT, OWN_MARKS, createControlReads };
