@@ -60,6 +60,7 @@
 | 機能 | 必須部品のほかに必要なファイル |
 |---|---|
 | `fullscreenVideo` | `settled-correction`、`fullscreen-video`、`fullscreen-video-policy`、`chat-state`、`video-content` |
+| `theatreChat`、`theatreVideo` | `settled-correction`、`theatre-chat-policy`、`chat-state`、`video-content` |
 | `watchColumn` | `settled-correction`、`watch-column-policy` |
 | `chatFit` | `settled-correction`、`chat-fit`、`chat-fit-policy`、`native-chat-layout-core`、`chat-state`、`video-content` |
 | `titleText`、`channelRow`、`detailsCard`、`descriptionToggle`、`chatCard`、`chatToggle` | `settled-correction`、`watch-details-policy`、`native-chat-layout-core`、`surface-color`、`chat-state`、`video-content` |
@@ -126,6 +127,8 @@
 - C は映像ではなくプレーヤーの枠を読む。映像の補正に連動して動かさない。
 - 適用は計測の1周につき上流からとし、下流は次の計測で判定する。専用の順序制御は作らない。
 - 適用の可否は、実測した配置と入力方式（`pointer: coarse`、`hover: none`）で決める。端末名、UA、固定幅は使わない。
+
+`theatreChat` だけは、書いた印を動画が変わっても残す（`isStanding`）。何も計測した値を含まず、外すと YouTube が狭い幅で測るためである。例外、効果なし、対象外のページ、破棄の時は、他と同じに外す。`theatreVideo` は `theatreChat` の結果だけを読み、逆は読まない。
 
 ### A と C の分け方
 
