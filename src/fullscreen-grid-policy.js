@@ -18,26 +18,28 @@
     const move = (box, x, y) => ({ ...box, left: box.left + x, top: box.top + y });
     const meets = (a, b, gap) => a.left < right(b) + gap && right(a) + gap > b.left && a.top < bottom(b) + gap && bottom(a) + gap > b.top;
 
-    // The right group is still outside of the player when all corrections begin. Where it is
-    // about to come is not free either, or this button would be on the way out for a moment.
+    // The right group is still outside of the player when all corrections begin, and at its
+    // former place when the player has changed. Where it is about to come is not free either,
+    // or this button would be on the way out for a moment.
     function listOthers({ elements, playerParts }) {
         const [player, bar, group] = [elements.player.rect, elements.controlBar.rect, elements.rightControls.rect];
-        const coming = right(group) > right(player) + TOLERANCE_PX
-            ? [{ ...group, left: right(player) - (bar.left - player.left) - group.width }] : [];
-        return [...playerParts.left, ...playerParts.flexible, ...playerParts.above, group, ...coming];
+        const coming = { ...group, left: right(player) - (bar.left - player.left) - group.width };
+        return [...playerParts.left, ...playerParts.flexible, ...playerParts.above, group, coming];
     }
     // Also where some of it is not there or not measured, which is told by the capability.
     const listAll = ({ elements, playerParts }) => [
-        ...['player', 'controlBar', 'gridButton', 'rightControls'].map((name) => elements[name]?.rect ?? null),
+        ...['player', 'controlBar', 'rightControls'].map((name) => elements[name]?.rect ?? null),
         ...['left', 'flexible', 'above'].flatMap((name) => playerParts?.[name] ?? [])
     ];
 
+    const hasBox = ({ elements }) => elements.gridButton?.rect?.width > 0 && elements.gridButton.rect.height > 0;
+
     function findBlock(snapshot) {
         const { clientViewport: view, elements } = snapshot;
-        const [player, button] = [elements.player.rect, elements.gridButton.rect];
+        const player = elements.player.rect;
         if (view.width <= view.height) return 'not-landscape';
         if (player.left < -TOLERANCE_PX || right(player) > view.width + TOLERANCE_PX) return 'player-outside-viewport';
-        if (!(button.width > 0 && button.height > 0)) return 'no-button';
+        if (!hasBox(snapshot) && !snapshot.playerParts.isAutoHidden) return 'no-button';
         // The list is open or moving: the button goes with it.
         if (snapshot.playerParts.isGridOpen) return 'list-open';
         return null;
@@ -50,6 +52,7 @@
 
     function findStartBlock(snapshot) {
         if (!isNarrowed(snapshot)) return 'controls-fit';
+        if (!hasBox(snapshot)) return 'button-hidden';
         return overlaps(snapshot.elements.gridButton.rect, snapshot) ? null : 'no-overlap';
     }
 
@@ -64,6 +67,7 @@
     function plan(snapshot, applied = null) {
         const { elements } = snapshot;
         if (!isNarrowed(snapshot)) return null;
+        if (!hasBox(snapshot)) return applied; // judged when it comes back
         const [player, bar] = [elements.player.rect, elements.controlBar.rect];
         // Where the page has put it.
         const own = applied ? move(elements.gridButton.rect, -applied.x, -applied.y) : elements.gridButton.rect;
@@ -90,7 +94,7 @@
         { target: 'gridButtons', kind: 'attribute', name: 'data-ynv-fullscreen-grid', value: isRaised ? 'raised' : 'active' }
     ];
 
-    const findFailure = (snapshot) => (overlaps(snapshot.elements.gridButton.rect, snapshot) ? 'not-effective' : null);
+    const findFailure = (snapshot) => (hasBox(snapshot) && overlaps(snapshot.elements.gridButton.rect, snapshot) ? 'not-effective' : null);
 
     const isForeign = () => true; // it blocks nothing that is asked for here
     const isOrdinaryPause = () => true;

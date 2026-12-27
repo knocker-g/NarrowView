@@ -18,7 +18,7 @@
     const round = (value) => Math.round(value * 100) / 100;
 
     const readBoxes = ({ elements }) => Object.fromEntries(
-        ['player', 'controlBar', 'controlRow', 'leftControls', 'rightControls', 'gridButton'].map((name) => [name, elements[name]?.rect ?? null]));
+        ['player', 'controlBar', 'controlRow', 'leftControls', 'rightControls'].map((name) => [name, elements[name]?.rect ?? null]));
 
     // As far from the right edge of the player as the bar is from the left one.
     const findRoom = ({ player, controlBar }) => right(player) - controlBar.left - (controlBar.left - player.left);
@@ -58,12 +58,16 @@
         const width = applied && Math.abs(applied.width - wanted) < REWRITE_PX ? applied.width : round(wanted);
         const need = applied?.isTight ? applied.need : measureNeed(snapshot, boxes);
         const room = width - boxes.rightControls.width;
-        const reserve = boxes.gridButton?.width > 0 ? Math.ceil(boxes.gridButton.width) + 2 * GAP_PX : 0;
+        const button = snapshot.elements.gridButton?.rect;
+        // While the controls are hidden it has no box. Its room stays, or the row would move
+        // each time they come back.
+        const reserve = button?.width > 0 ? Math.ceil(button.width) + 2 * GAP_PX
+            : (snapshot.playerParts.isAutoHidden && applied?.wanted) || 0;
         // The button between the groups keeps its place in the row if it can. It has
         // another way out (fullscreen-grid-policy.js); the left side has none.
         const [isTight, kept] = [[false, reserve], [true, reserve], [false, 0]]
             .find(([tight, space]) => (tight ? need.tight : need.loose) <= room - space) ?? [true, 0];
-        return { width, reserve: kept, isTight, need };
+        return { width, reserve: kept, wanted: reserve, isTight, need };
     }
 
     const toOperations = ({ width, reserve, isTight }) => [

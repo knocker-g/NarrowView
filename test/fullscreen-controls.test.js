@@ -272,6 +272,40 @@ test('the page takes its controls away while the recommendations are open, and t
     assert.equal(session.runtime.getStatus().features.fullscreenGrid.failedVideos, 0);
 });
 
+test('hidden for a while by the page itself: everything stays, and is right at once when it comes back', () => {
+    for (const time of [100, 80]) { // raised, and in the row
+        const session = enter({ left: FULL, time });
+        const { state, controlRow, gridButtons } = session.buttons;
+        const before = [session.marks(), controlRow.writes, gridButtons.writes];
+        const measured = session.runtime.getStatus().revision;
+        for (let count = 1; count <= 3; count += 1) {
+            session.player.classes = ['ytp-autohide'];
+            state.hasGrid = false;
+            session.wait();
+            assert.deepEqual([session.marks(), controlRow.writes, gridButtons.writes], before);
+            session.player.classes = [];
+            state.hasGrid = true;
+            assert.equal(session.buttons.hasOverlap(), false, 'before anything is measured');
+            session.wait();
+            assert.deepEqual([session.marks(), controlRow.writes, gridButtons.writes], before);
+        }
+        assert.equal(session.runtime.getStatus().revision, measured + 6, 'one measurement each time');
+    }
+});
+
+test('hidden from the beginning, the button is placed when it first appears', () => {
+    const session = open({ left: FULL });
+    session.player.classes = ['ytp-autohide'];
+    session.buttons.state.hasGrid = false;
+    session.enter();
+    session.wait();
+    assert.deepEqual([session.marks(), reachable(session).length], [['active', null], 3]);
+    session.player.classes = [];
+    session.buttons.state.hasGrid = true;
+    session.wait();
+    assert.deepEqual([session.marks()[1], session.buttons.hasOverlap()], ['raised', false]);
+});
+
 test('once corrected it comes to rest: no timer, no write, no measurement by itself', () => {
     const session = enter({ left: FULL });
     const { controlRow, gridButtons } = session.buttons;
@@ -328,6 +362,8 @@ test('rules: the nearest free place, and none when there is none', () => {
     const taken = snapshotOf({ right, left });
     assert.equal(findStartBlock(taken), null);
     assert.deepEqual(plan(taken), { x: 15.3, y: 0, isRaised: false }, '6 beside its neighbour');
+    const before = snapshotOf({ left, right: box(280, 363, 152, 48), player: box(0, 0, 600, 411.4), grid: box(276, 363, 48, 48) });
+    assert.equal(plan(before).isRaised, true, 'not to 438, where the right group is about to come');
     const values = plan(taken);
     const moved = snapshotOf({ right, left, grid: box(252, 363, 48, 48) });
     assert.equal(plan(moved, values), values, 'judged by where the page has put it, not by where it is');
@@ -344,7 +380,13 @@ test('rules: the nearest free place, and none when there is none', () => {
     assert.notEqual(gridPolicy.describeSituation(listOpen), gridPolicy.describeSituation(taken));
     const wide = snapshotOf({ right, left, player: box(0, 0, 923.4, 411.4) });
     assert.deepEqual([findStartBlock(wide), plan(wide), plan(wide, values)], ['controls-fit', null, null]);
-    assert.equal(findBlock(snapshotOf({ grid: box(0, 0, 0, 0) })), 'no-button');
+    for (const grid of [box(0, 0, 0, 0), { status: 'NOT_RENDERED', rect: null }]) {
+        const gone = snapshotOf({ right, left, grid });
+        assert.deepEqual([findBlock(gone), findStartBlock(gone)], ['no-button', 'button-hidden']);
+        const hidden = { ...gone, playerParts: { ...gone.playerParts, isAutoHidden: true } };
+        assert.deepEqual([findBlock(hidden), findStartBlock(hidden), plan(hidden), gridPolicy.findFailure(hidden)], [null, 'button-hidden', null, null]);
+        assert.equal(plan(hidden, values), values, 'as it was');
+    }
     assert.equal(findBlock(snapshotOf({ view: [411, 923] })), 'not-landscape');
     assert.equal(findBlock(snapshotOf({ player: box(500, 0, 521.4, 411.4) })), 'player-outside-viewport');
 });

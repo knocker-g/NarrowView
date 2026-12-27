@@ -92,7 +92,7 @@ class FakeElement {
     getAttribute(name) { return this.attributes[name] ?? null; }
     getClientRects() { return this.rect ? [this.rect] : []; }
     getBoundingClientRect() {
-        const [top, left, width, height] = this.rect;
+        const [top, left, width, height] = this.rect ?? [0, 0, 0, 0]; // as a browser does
         return { top, left, width, height };
     }
 

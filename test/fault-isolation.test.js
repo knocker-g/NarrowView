@@ -213,7 +213,7 @@ test('what one feature needs observed cannot be found: only that one waits, and 
         ['function findControlBoxes(root) {', "if (window.faults('watch')) throw new Error('injected');", ['watchColumn', 'channelRow'], 'controls'],
         ['function locatePart(root, name) {', throwFor('title'), ['titleText'], 'title'],
         ['function locatePart(root, name) {', throwFor('chatEntry'), ['entryWait', 'landscapeCards'], 'chatEntry'],
-        ['const locatePlayerBox = (root, name) =>', "(window.faults('watch') ? (() => { throw new Error('injected'); })() : null) ??",
+        ['const locatePlayerBox = (root, name) => {', "if (window.faults('watch')) throw new Error('injected');",
             ['fullscreenControls', 'fullscreenGrid'], 'playerControls', IN_FULLSCREEN],
         ['function locateChatPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenChat'], 'chatPanel', IN_FULLSCREEN]
     ];

@@ -84,6 +84,9 @@
     const LEFT_PARTS = '.ytp-button:not(.ytp-chapter-title), .ytp-time-wrapper';
     const FLEXIBLE_PARTS = '.ytp-chapter-title';
     const PARTS_ABOVE = '.ytp-volume-popover, .ytp-fullscreen-quick-actions button';
+    // The page hides the controls by itself after a while. The button between the
+    // groups has no box then, while the others only get transparent.
+    const AUTO_HIDDEN = '.ytp-autohide';
     const GRID_OPEN = '.ytp-fullscreen-grid-active, .ytp-grid-scrolling';
     const MAX_PLAYER_PARTS = 20;
 
@@ -340,7 +343,11 @@
         }
 
         const isReadingFullscreen = () => readsFullscreen && readFullscreenKind() !== 'NONE';
-        const locatePlayerBox = (root, name) => locate(find(root, 'player'), [PLAYER_BOXES[name]]);
+        // gridButtons is only written to. It stays the same box while the page hides it.
+        const locatePlayerBox = (root, name) => {
+            const found = locate(find(root, 'player'), [PLAYER_BOXES[name]]);
+            return name === 'gridButtons' && found.status === STATUS.NOT_RENDERED ? { ...found, status: STATUS.MEASURED } : found;
+        };
 
         // Only when the chat is in it.
         function locateChatPanel(root) {
@@ -360,7 +367,7 @@
             const left = locatePlayerBox(root, 'leftControls').element;
             return {
                 status: STATUS.MEASURED, left: list(left, LEFT_PARTS), flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
-                isGridOpen: player.matches(GRID_OPEN)
+                isGridOpen: player.matches(GRID_OPEN), isAutoHidden: player.matches(AUTO_HIDDEN)
             };
         }
 

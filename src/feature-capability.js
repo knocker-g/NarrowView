@@ -104,7 +104,8 @@
 
         // They need no chat: any panel beside the player has the same effect.
         fullscreenControls: (snapshot) => requireControls(snapshot, ['controlBar', 'controlRow', 'leftControls', 'rightControls']),
-        fullscreenGrid: (snapshot) => requireControls(snapshot, ['controlBar', 'gridButtons', 'gridButton', 'rightControls']),
+        // The button itself can be hidden for a while, which its policy knows about.
+        fullscreenGrid: (snapshot) => requireControls(snapshot, ['controlBar', 'gridButtons', 'rightControls']),
 
         // The column is read only where a feature needs it, not in the product.
         watchColumn: ({ clientViewport, scroll, elements, overflow, column }) => firstUnmeasured({
