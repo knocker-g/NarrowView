@@ -77,6 +77,8 @@
         gridButtons: '.ytp-fullscreen-grid-buttons-container',
         gridButton: '.ytp-fullscreen-grid-buttons-container > .ytp-button'
     });
+    // The box at the right of the fullscreen player. It holds the chat, and other panels.
+    const CHAT_PANEL = '#panels-full-bleed-container';
     // Parts of the left side that keep their width, those that give way, and what can
     // come up above the row.
     const LEFT_PARTS = '.ytp-button:not(.ytp-chapter-title), .ytp-time-wrapper';
@@ -117,7 +119,7 @@
     // readsColumn adds the watch column, for a feature that changes it, and
     // readsChat what is between the player and the chat, and readsDetails the parts
     // of the details and of the closed chat.
-    // readsFullscreen adds the controls of the player, only while it is in fullscreen.
+    // readsFullscreen adds the controls of the player and the panel of the chat, only while it is in fullscreen.
     // watchesMore observes what only a report is about, which causes measurements that
     // the product does not have. Without it a report shows what the product would do.
     function createAdapter({
@@ -339,6 +341,13 @@
 
         const isReadingFullscreen = () => readsFullscreen && readFullscreenKind() !== 'NONE';
         const locatePlayerBox = (root, name) => locate(find(root, 'player'), [PLAYER_BOXES[name]]);
+
+        // Only when the chat is in it.
+        function locateChatPanel(root) {
+            const panel = locate(root, [CHAT_PANEL]);
+            const chat = find(root, 'nativeChat');
+            return panel.element && !(chat && panel.element.contains(chat)) ? { status: STATUS.MISSING, element: null, selector: null } : panel;
+        }
 
         function readPlayerParts(root) {
             const player = find(root, 'player');
@@ -1246,6 +1255,9 @@
                         selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlayerBox(root.element, name)))
                     };
                 }
+                elements.chatPanel = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateChatPanel(root.element)))
+                };
             }
             return {
                 identity: readIdentity(),
@@ -1287,6 +1299,7 @@
                 if (STACK_BOXES.includes(name)) return resolveStack(root.element, name);
                 if (PART_NAMES.includes(name)) return locatePart(root.element, name);
                 if (name === 'infoRow') return locateInfoRow(root.element);
+                if (name === 'chatPanel') return locateChatPanel(root.element);
                 if (Object.hasOwn(PLAYER_BOXES, name)) return locatePlayerBox(root.element, name);
                 return name === 'column' ? locateColumn(root.element) : locate(root.element, SELECTORS[name]);
             });
@@ -1374,6 +1387,7 @@
                 ...BASE_ELEMENTS.flatMap((name) => roots.flatMap(findElements(name))),
                 ...[...ELEMENTS.filter((name) => !BASE_ELEMENTS.includes(name)), ...(watchesMore ? ['chatIframe'] : [])]
                     .flatMap((name) => findOptional(name, inRoots(findElements(name)))),
+                ...(isReadingFullscreen() ? findOptional('chatPanel', inRoots((root) => [locateChatPanel(root).element])) : []),
                 // The page sizes its controls later than the player.
                 ...(isReadingFullscreen() ? findOptional('playerControls', inRoots((root) =>
                     ['controlBar', 'leftControls', 'rightControls', 'gridButton'].map((name) => locatePlayerBox(root, name).element))) : []),

@@ -74,7 +74,7 @@ test('the assembled trial corrects, explains itself and restores', () => {
     browser.setFullscreen(document);
     browser.runFrame();
     assert.equal(correction().state, 'WAITING');
-    assert.equal(browser.runTimers(), 3, 'one for each correction in fullscreen');
+    assert.equal(browser.runTimers(), 4, 'one for each correction in fullscreen');
     browser.runFrame();
     assert.equal(correction().state, 'APPLIED');
     const fit = Object.fromEntries(['left', 'top', 'width', 'height'].map((name) =>

@@ -36,7 +36,7 @@ test('a tap is listened to without a way to hold it up, and told as one word', (
         report: { onTap: (type, event, hit) => told.push([type, hit.on]) }
     });
     document.addEventListener = original;
-    assert.deepEqual(Object.keys(connected).sort(), ['chatFit', 'columnFit', 'controller', 'controlsFit', 'entryWait', 'gridFit', 'videoFit']);
+    assert.deepEqual(Object.keys(connected).sort(), ['chatFit', 'columnFit', 'controller', 'controlsFit', 'entryWait', 'fullscreenChatFit', 'gridFit', 'videoFit']);
     assert.deepEqual([...added.keys()], taps);
     // Frozen: writing to the event, or stopping it, would throw.
     const event = Object.freeze({ pointerId: 1, pointerType: 'touch' });

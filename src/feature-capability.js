@@ -12,7 +12,7 @@
         ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
     });
     // Features that work in fullscreen; all others belong to the normal page.
-    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenVideo', 'fullscreenControls', 'fullscreenGrid']);
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['watchColumn', 'chatFit', ...DETAILS_FEATURES]);
@@ -22,6 +22,7 @@
     // could not be found out what to observe, its changes would go unnoticed.
     const IN_COLUMN = ['column', 'details'];
     const WATCHED = Object.freeze({
+        fullscreenChat: ['chatPanel'],
         fullscreenControls: ['playerControls'],
         fullscreenGrid: ['playerControls'],
         watchColumn: [...IN_COLUMN, 'controls', 'header'],
@@ -78,6 +79,16 @@
                 return result(CAPABILITY.UNSUPPORTED, `playlist:${elements.playlist.status}`);
             }
             return firstUnmeasured({ layoutViewport, playlist: elements.playlist }) ?? supported();
+        },
+
+        fullscreenChat: ({ clientViewport, elements, fullscreen, stage }) => {
+            if (fullscreen.state === 'NONE') return result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE');
+            const absent = ['nativeChat', 'chatPanel'].find((name) => ABSENT.includes(elements[name]?.status));
+            if (absent) return result(CAPABILITY.UNSUPPORTED, `${absent}:${elements[absent].status}`);
+            return firstUnmeasured({
+                fullscreen, clientViewport, player: elements.player, nativeChat: elements.nativeChat, chatPanel: elements.chatPanel,
+                chatVisible: stage?.chatVisible
+            }) ?? supported();
         },
 
         fullscreenVideo: ({ clientViewport, elements, fullscreen, stage }) => {

@@ -57,13 +57,16 @@
 
     // In the order in which they are connected, and hear of a measurement.
     const FEATURES = Object.freeze([
+        // Those in fullscreen are in the order in which one leads to the next: the player goes
+        // by the chat, the picture and the row of buttons go by the player, and the button
+        // between the groups by the row. None is needed by another.
+        describeCorrection('fullscreenChat', () => take('./fullscreen-chat-policy.js', 'FullscreenChatPolicy'),
+            reportFullscreen('fullscreenChat'), 'DOCUMENT'),
         describeFeature('fullscreenVideo', () => {
             const policy = take('./fullscreen-video-policy.js', 'FullscreenVideoPolicy');
             const { createFullscreenVideo } = take('./fullscreen-video.js', 'FullscreenVideo');
             return { policy, connect: (connections, { probe }) => createFullscreenVideo({ ...connections, policy, probe }) };
         }),
-        // In the order in which one leads to the next: the picture and the row of buttons go
-        // by the player, and the last one by the row.
         describeCorrection('fullscreenControls', () => take('./fullscreen-controls-policy.js', 'FullscreenControlsPolicy'),
             reportFullscreen('fullscreenControls'), 'DOCUMENT'),
         describeCorrection('fullscreenGrid', () => take('./fullscreen-grid-policy.js', 'FullscreenGridPolicy'),
@@ -145,8 +148,8 @@
             }
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
-        const { fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
-        return { controller, videoFit, controlsFit, gridFit, columnFit, chatFit, entryWait };
+        const { fullscreenChat: fullscreenChatFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
+        return { controller, fullscreenChatFit, videoFit, controlsFit, gridFit, columnFit, chatFit, entryWait };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

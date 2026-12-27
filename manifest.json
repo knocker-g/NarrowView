@@ -14,6 +14,7 @@
     {
       "matches": ["https://www.youtube.com/*"],
       "css": [
+        "src/fullscreen-chat.css",
         "src/fullscreen-video.css",
         "src/fullscreen-controls.css",
         "src/fullscreen-grid.css",
@@ -34,6 +35,7 @@
         "src/mutation-ledger.js",
         "src/mutation-controller.js",
         "src/settled-correction.js",
+        "src/fullscreen-chat-policy.js",
         "src/fullscreen-video-policy.js",
         "src/fullscreen-video.js",
         "src/fullscreen-controls-policy.js",
