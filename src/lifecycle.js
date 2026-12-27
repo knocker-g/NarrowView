@@ -6,6 +6,8 @@
 (function (global) {
     // Videos on which a feature may fail before it is left out until the page is reloaded.
     const MAX_FAILED_VIDEOS = 3;
+    // After these the page can have another width.
+    const WINDOW_EVENTS = new Set(['resize', 'orientation-change', 'visual-viewport-resize', 'fullscreenchange', 'resume']);
 
     // Whatever fails together is released together: a subscriber on its own, or
     // everything of one feature (createScope).
@@ -249,11 +251,14 @@
             return changed || !isActive();
         }
 
+        const inOnePass = adapter.inOnePass ?? ((work) => work()); // sharing is all it adds
+
         function measure() {
-            if (evaluateContext('frame')) {
-                schedule();
-                return;
-            }
+            if (evaluateContext('frame')) schedule();
+            else inOnePass(measureOnce);
+        }
+
+        function measureOnce() {
             // Observe before measuring so no change falls between the two.
             syncMutationObservers();
             syncResizeObserver();
@@ -309,7 +314,12 @@
         function invalidate(cause) {
             if (!isActive() || releaseQueue) return;
             revision += 1;
-            evaluateContext(cause);
+            // The next frame evaluates all of it again, before anything is painted. Until
+            // then only another page, fullscreen or window matters. The first two are told
+            // without a layout, and the last one has events of its own.
+            const isSame = context?.observing && !WINDOW_EVENTS.has(cause) && isPageInSync() &&
+                adapter.readFullscreenKind() === context.fullscreen;
+            if (!isSame) evaluateContext(cause);
             schedule();
         }
 

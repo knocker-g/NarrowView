@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProduct } = require('./fixtures/product-page.js');
-const { allowWrites, FakeElement } = require('./fixtures/fake-browser.js');
+const { allowWrites, createBrowser, createConnectedRuntime, FakeElement, watchRoot } = require('./fixtures/fake-browser.js');
 const { createFullscreenPage } = require('./fixtures/fullscreen-page.js');
 
 const FULL = ['previous', 'play', 'next', 'mute', 'time'];
@@ -83,4 +83,109 @@ test('a change in the details is of no interest in fullscreen', () => {
     session.enter();
     session.wait();
     assert.equal(isHeard(), false);
+});
+
+// Reads that need a layout, and the writes that make the next one lay out the page again.
+function watchLayouts({ root, browser }) {
+    const order = [];
+    for (const element of root.querySelectorAll('*').concat(root)) {
+        const { getClientRects, setAttribute } = element;
+        element.getClientRects = () => { order.push('read'); return getClientRects.call(element); };
+        element.setAttribute = (...args) => {
+            if (args[0].startsWith('data-ynv-')) order.push('write');
+            setAttribute(...args);
+        };
+    }
+    return () => {
+        order.length = 0;
+        browser.runFrame();
+        const first = order.indexOf('write');
+        return { writes: order.filter((step) => step === 'write').length, readsAfter: first < 0 ? 0 : order.slice(first).filter((step) => step === 'read').length };
+    };
+}
+
+test('what several corrections write in one frame does not make the page lay out between them', () => {
+    const session = open();
+    session.enter();
+    const measure = watchLayouts(session);
+    let seen = { writes: 0, readsAfter: 0 };
+    for (let step = 0; step < 12; step += 1) {
+        const now = measure();
+        if (now.writes > seen.writes) seen = now;
+        session.browser.runTimers();
+        session.window.emit('resize');
+    }
+    assert.ok(seen.writes >= 2, JSON.stringify(seen));
+    assert.equal(seen.readsAfter, 0, JSON.stringify(seen));
+});
+
+const A = 'https://www.youtube.com/watch?v=AAAAAAAAAAA';
+function connect() {
+    const browser = createBrowser({ href: A, root: watchRoot('AAAAAAAAAAA') });
+    return { browser, root: browser.manager.children[0], ...createConnectedRuntime(browser) };
+}
+
+test('within one pass a box is looked for once, but one that was taken out is looked for again', () => {
+    const { adapter, root } = connect();
+    const player = root.children[0];
+    let asked = 0;
+    player.getClientRects = () => { asked += 1; return [player.rect]; };
+    adapter.inOnePass(() => {
+        const before = adapter.resolve('player');
+        assert.equal(adapter.resolve('player').nodeId, before.nodeId);
+        assert.equal(asked, 1);
+        player.detach();
+        player.isConnected = false;
+        root.append(new FakeElement('div', { id: 'movie_player', rect: [56, 0, 412, 232] }));
+        assert.notEqual(adapter.resolve('player').nodeId, before.nodeId);
+    });
+});
+
+test('nothing outlives its pass, also when the work in it throws', () => {
+    const { adapter, root } = connect();
+    const first = adapter.inOnePass(() => adapter.resolve('player'));
+    assert.throws(() => adapter.inOnePass(() => { adapter.readIdentity(); throw new Error('injected'); }), /injected/);
+    root.children[0].detach(); // nothing tells that it is not connected any more
+    root.append(new FakeElement('div', { id: 'movie_player', rect: [56, 0, 412, 232] }));
+    assert.notEqual(adapter.resolve('player').nodeId, first.nodeId);
+    assert.notEqual(adapter.inOnePass(() => adapter.resolve('player')).nodeId, first.nodeId);
+});
+
+test('a second reading in one pass finds what is there by then, and no size is ever kept', () => {
+    const { adapter, root } = connect();
+    adapter.inOnePass(() => {
+        assert.equal(adapter.read().elements.player.rect.width, 412);
+        root.children[0].place([56, 0, 300, 169]);
+        assert.equal(adapter.read().elements.player.rect.width, 300);
+        root.children[0].place(null);
+        assert.equal(adapter.read().elements.player.status, 'NOT_RENDERED');
+    });
+});
+
+test('a button that fades is told from a move of the player without a layout', () => {
+    const { adapter, root } = connect();
+    const button = root.children[1].append(new FakeElement('button', { rect: [320, 0, 48, 36] }));
+    let asked = 0;
+    root.getClientRects = () => { asked += 1; return [root.rect]; };
+    assert.deepEqual([adapter.affectsGeometry(button), adapter.affectsGeometry(null), asked], [false, false, 0]);
+    assert.equal(adapter.affectsGeometry(root.children[0]), true);
+    assert.equal(adapter.affectsGeometry(root), true);
+});
+
+test('an event of the page waits for the frame with its layout, one of the window does not', () => {
+    const { browser, lifecycle } = connect();
+    let asked = 0;
+    const { clientWidth } = browser.document;
+    Object.defineProperty(browser.document, 'clientWidth', { configurable: true, get: () => { asked += 1; return clientWidth; } });
+    lifecycle.start();
+    browser.runFrame();
+    const count = (act) => { asked = 0; act(); return asked; };
+    assert.equal(count(() => lifecycle.requestMeasure('settle-check')), 0);
+    assert.equal(lifecycle.getStatus().framePending, true);
+    assert.ok(count(() => browser.window.emit('resize')) > 0);
+    // Another video is not one of them: it is released at once.
+    const { generation } = lifecycle.getStatus();
+    browser.window.location.href = A.replace(/A+$/, 'BBBBBBBBBBB');
+    lifecycle.requestMeasure('settle-check');
+    assert.equal(lifecycle.getStatus().generation, generation + 1);
 });

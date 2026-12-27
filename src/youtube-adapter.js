@@ -67,6 +67,8 @@
     const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
     const BASE_ELEMENTS = Object.freeze(['player', 'video', 'nativeChat']);
     const RELEVANT_SELECTOR = Object.values(SELECTORS).flat().join(', ');
+    // What a move of the page around it can have moved.
+    const GEOMETRY = BASE_ELEMENTS.flatMap((name) => SELECTORS[name]).join(', ');
 
     // The controls of the fullscreen player. Structure and names are those of the player's
     // public script and style sheet of December 2026, and were seen on a device.
@@ -192,11 +194,13 @@
             if (!located || !scope) return look();
             let known = located.get(scope);
             if (!known) located.set(scope, known = {});
+            // Taken out of the page meanwhile: what is there instead has to be looked for.
+            if (known[name]?.element?.isConnected === false) delete known[name];
             return known[name] ??= look();
         }
-        function inOneReading(take) {
+        function inOneReading(take, known = new Map()) {
             if (located) return take();
-            located = new Map();
+            located = known;
             try {
                 return take();
             } finally {
@@ -204,10 +208,30 @@
             }
         }
 
+        // One measurement with everything that is decided and written from it is one pass. It
+        // runs in one piece, so nothing of the page runs in between, and what this extension
+        // writes says how boxes look, not which ones there are. So which box is which is
+        // looked for once in it, not again after each write, where the question alone would
+        // lay out the page. Positions and sizes are never kept: only the first reading
+        // begins with what was found before it, and each further one looks for everything.
+        // The pass ends before the page goes on: no change of it, another video, another
+        // node, a turned screen or an opened panel, can be answered from an earlier one.
+        let pass = null; // { known, isRead }
+        function inOnePass(work) {
+            if (pass) return work();
+            pass = { known: new Map(), isRead: false };
+            try {
+                return work();
+            } finally {
+                pass = null;
+            }
+        }
+        const whichBox = (look) => inOneReading(look, pass?.known);
+
         const locateRoot = () => once(document, 'watchRoot', () => locate(document, SELECTORS.watchRoot));
         const locateIn = (scope, name) => once(scope, name, () => locate(scope, SELECTORS[name]));
-        const locateColumn = (root) => locate(root, [COLUMN.selector],
-            ({ parentNode }) => parentNode?.id === COLUMN.parentId);
+        const locateColumn = (root) => once(root, 'column', () => locate(root, [COLUMN.selector],
+            ({ parentNode }) => parentNode?.id === COLUMN.parentId));
 
         function measure(found) {
             const base = {
@@ -297,6 +321,9 @@
         // Identity of the objects a snapshot was measured from. Always re-read
         // from the live DOM so a replacement is noticed before observers run.
         function readIdentity() {
+            return whichBox(identify);
+        }
+        function identify() {
             const root = attempt(locateRoot);
             const chat = attempt(() => locateIn(root.element, 'nativeChat'));
             const iframe = attempt(() => chat.element?.querySelector(SELECTORS.chatIframe[0]) ?? null);
@@ -391,12 +418,18 @@
         const isReadingPage = () => !['DOCUMENT', 'ELEMENT'].includes(readFullscreenKind());
         // gridButtons is only written to. It stays the same box while the page hides it.
         const locatePlayerBox = (root, name) => {
+            return once(root, `box:${name}`, () => findPlayerBox(root, name));
+        };
+        const findPlayerBox = (root, name) => {
             const found = locate(find(root, 'player'), [PLAYER_BOXES[name]]);
             return name === 'gridButtons' && found.status === STATUS.NOT_RENDERED ? { ...found, status: STATUS.MEASURED } : found;
         };
 
         // Only when the chat is in it.
         function locateChatPanel(root) {
+            return once(root, 'chatPanel', () => findChatPanel(root));
+        }
+        function findChatPanel(root) {
             const panel = locate(root, [CHAT_PANEL]);
             const chat = find(root, 'nativeChat');
             return panel.element && !(chat && panel.element.contains(chat)) ? { status: STATUS.MISSING, element: null, selector: null } : panel;
@@ -448,7 +481,7 @@
         }
 
         // The buttons that open the chat and the playlist, in fullscreen only.
-        const locatePlaylistButton = (root) => locate(find(root, 'player'), [PLAYLIST_BUTTON]);
+        const locatePlaylistButton = (root) => once(root, 'playlistButton', () => locate(find(root, 'player'), [PLAYLIST_BUTTON]));
         function readPanelToggles(root) {
             const toggles = [...(find(root, 'player')?.querySelectorAll(`${QUICK_ACTIONS} ${PANEL_TOGGLES}`) ?? [])];
             const button = toggles.at(-1)?.querySelector('button') ?? null;
@@ -534,7 +567,7 @@
             return controls;
         }
 
-        const locateInfoRow = (root) => locate(find(root, 'details'), [INFO_ROW]);
+        const locateInfoRow = (root) => once(root, 'infoRow', () => locate(find(root, 'details'), [INFO_ROW]));
 
         // The links of that line: how far they and the room for the line reach to the
         // right, in the coordinates of a rect, and whether any part is cut off. In
@@ -866,6 +899,9 @@
         // --- the details and the closed chat, for how they look and are operated ---
 
         function locatePart(root, name) {
+            return once(root, `part:${name}`, () => findPart(root, name));
+        }
+        function findPart(root, name) {
             const scope = find(root, name === 'chatToggle' ? 'nativeChat' : 'details');
             const accepts = (element) => isShown(element) !== false;
             if (name === 'descriptionToggle') {
@@ -1322,12 +1358,19 @@
 
         // True for the player, video or chat and for anything that contains them.
         function affectsGeometry(node) {
+            // Each fading button ends a transition. Most hold none of these, rendered or
+            // not, which is known without a layout.
+            if (node?.nodeType !== 1 || !(node.matches(GEOMETRY) || node.querySelector(GEOMETRY))) return false;
             const root = attempt(locateRoot).element;
             return ['player', 'video', 'nativeChat'].map((name) => find(root, name))
-                .some((element) => element && node?.nodeType === 1 && node.contains(element));
+                .some((element) => element && node.contains(element));
         }
 
-        const read = () => inOneReading(readAll);
+        function read() {
+            const isFirst = Boolean(pass) && !pass.isRead;
+            if (isFirst) pass.isRead = true;
+            return inOneReading(readAll, isFirst ? pass.known : undefined);
+        }
         function readAll() {
             const root = attempt(locateRoot);
             const isPage = isReadingPage();
@@ -1426,7 +1469,7 @@
 
         // The live element behind a snapshot entry, or null when it is not measurable.
         function resolve(name) {
-            const { status, element } = attempt(() => {
+            const { status, element } = attempt(() => whichBox(() => {
                 const root = locateRoot();
                 if (name === 'watchRoot') return root;
                 if (STACK_BOXES.includes(name)) return resolveStack(root.element, name);
@@ -1434,8 +1477,8 @@
                 if (name === 'infoRow') return locateInfoRow(root.element);
                 if (name === 'chatPanel') return locateChatPanel(root.element);
                 if (Object.hasOwn(PLAYER_BOXES, name)) return locatePlayerBox(root.element, name);
-                return name === 'column' ? locateColumn(root.element) : locate(root.element, SELECTORS[name]);
-            });
+                return name === 'column' ? locateColumn(root.element) : locateIn(root.element, name);
+            }));
             return status === STATUS.MEASURED ? { element, nodeId: idOf(element) } : null;
         }
 
@@ -1470,7 +1513,8 @@
         // What to watch for structural change. Until a watch root exists, the
         // narrowest available container is watched; afterwards only the root
         // and the child list of its parent.
-        function getMutationTargets() {
+        const getMutationTargets = () => whichBox(listMutationTargets);
+        function listMutationTargets() {
             const roots = [...document.querySelectorAll(SELECTORS.watchRoot.join(', '))];
             if (!roots.length) {
                 const anchor = first(SELECTORS.pageManager) ?? first(SELECTORS.app) ??
@@ -1508,7 +1552,7 @@
             ];
         }
 
-        const getResizeTargets = () => inOneReading(listResizeTargets);
+        const getResizeTargets = () => whichBox(listResizeTargets);
         function listResizeTargets() {
             const isPage = isReadingPage();
             unwatched.clear();
@@ -1603,7 +1647,7 @@
 
         return {
             ...diagnosis?.reads,
-            read, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
+            read, inOnePass, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
             getMutationTargets, getResizeTargets, isRelevantMutation,
             affectsGeometry, readPositions, describeTap, relateToEntry, readEntryPlace
         };
