@@ -19,7 +19,7 @@
     // The controls of the player, for a finger: on the normal page and in fullscreen.
     const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton', 'controlPlaces']);
     // Before the page is arranged like that, wherever that happens.
-    const STANDING_FEATURES = Object.freeze(['theatreChat']);
+    const STANDING_FEATURES = Object.freeze(['theatreChat', 'panelBelow']);
     // The settings menu and the slider of the volume. Marks for what is not open yet.
     const MENU_FEATURES = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider']);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
@@ -152,6 +152,8 @@
 
         // The mark is for the watch page, with any video or none that can be measured.
         theatreChat: ({ clientViewport, theatre }) => firstUnmeasured({ theatre, clientViewport }) ?? supported(),
+        // The same for any panel in fullscreen: the mark is there before one is open.
+        panelBelow: ({ clientViewport, theatre }) => firstUnmeasured({ theatre, clientViewport }) ?? supported(),
         theatreVideo: ({ clientViewport, elements, stage, theatre }) => firstUnmeasured({
             theatre, clientViewport, player: elements.player, video: elements.video, videoStyle: stage?.video
         }) ?? supported(),

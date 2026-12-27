@@ -17,7 +17,7 @@ const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 function open({ place = UPRIGHT, isFinger = true, missing, before, controls } = {}) {
     const page = createTouchPage({ controls });
     page.lifecycle.destroy();
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     page.arrange(place);
     page.input.isFinger = isFinger;
     before?.(page);
@@ -122,7 +122,7 @@ test('into fullscreen and back, through videos and turns: the marks stay, and ar
         assert.deepEqual(session.ours().sort(), [...MARKS].sort());
     }
     // These differ between upright and on its side, or between a page and fullscreen.
-    const TURNING = ['data-ynv-control-places', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', '--ynv-menu-columns-height', '--ynv-menu-sheet-height'];
+    const TURNING = ['data-ynv-control-places', 'data-ynv-panel-buttons', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', '--ynv-menu-columns-height', '--ynv-menu-sheet-height'];
     assert.deepEqual([...new Set(seen)].filter((name) => !TURNING.includes(name)), ['data-ynv-theatre-button'], 'what others go by never comes and goes');
     assert.deepEqual(session.told, []);
 });
@@ -282,7 +282,7 @@ test('the style sheet: only under a finger, only what is marked, and never what 
     const hidden = rules.filter(([, body]) => /display: none|visibility: hidden/.test(body)).map(([selector]) => selector);
     assert.equal(hidden.length, 3, 'a button that unfolds nothing, an explanation, and the theatre mode while it is off');
     const unfolding = hidden.shift();
-    assert.match(unfolding, /^:root:not\(:fullscreen\) .*\[data-ynv-open-controls\]\[data-ynv-expand-button\]\.ytp-xsmall-width-mode .*\.ytp-expand-right-bottom-section-button$/);
+    assert.match(unfolding, /^:root .*\[data-ynv-open-controls\]\[data-ynv-expand-button\]\.ytp-xsmall-width-mode .*\.ytp-expand-right-bottom-section-button$/);
     assert.match(hidden[1], /:is\(\[default-layout\], \[is-single-column\]\):not\(\[theater\]\):not\(\[fixed-panels\]\)/);
     // Both ways to tell an explanation leave out the picture and the time while seeking.
     assert.deepEqual([hidden[0].match(/\.ytp-tooltip(?![\w-])/g).length, hidden[0].match(/:not\(\.ytp-preview\):not\(\.ytp-tooltip-progress-bar-style\)/g).length], [2, 2]);

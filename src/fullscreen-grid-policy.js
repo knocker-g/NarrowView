@@ -9,12 +9,13 @@
 // the middle of the picture, from subtitles and from what the page shows at the right.
 //
 // Where the controls are placed for a finger (control-places-policy.js), what the page
-// shows for the video is at its height. The button then goes to the middle of the row above
-// the seek bar, between the time and the way out of fullscreen.
+// shows for the video is at its height. The button then goes into the row above the seek
+// bar, between the time and the way out of fullscreen, or where player-room.js finds a place
+// beside a long time in a narrow player. On a screen held upright only then.
 //
 // It decides last, by where the other controls are, and none of them depends on it.
 (function (global) {
-    const { findRoom } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
+    const { findRoom, findGridPlace, isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const FEATURE = 'fullscreenGrid';
     const TOLERANCE_PX = 1.5;
@@ -27,7 +28,6 @@
     // above its lower edge, which is the upper edge of the bar.
     const SEEK_REACH_PX = 29;
     const ABOVE_PX = SEEK_REACH_PX + GAP_PX;
-    const PLACED_ROW_PX = 110; // lower edge of that row, above the lower edge of the bar
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
 
     const right = ({ left, width }) => left + width;
@@ -47,7 +47,7 @@
     function findBlock(snapshot) {
         const { clientViewport: view, elements } = snapshot;
         const player = elements.player.rect;
-        if (view.width <= view.height) return 'not-landscape';
+        if (isUpright(snapshot) && !snapshot.playerParts.places) return 'not-landscape';
         if (player.left < -TOLERANCE_PX || right(player) > view.width + TOLERANCE_PX) return 'player-outside-viewport';
         if (!hasBox(snapshot) && !snapshot.playerParts.isAutoHidden) return 'no-button';
         // The list is open or moving: the button goes with it.
@@ -57,7 +57,7 @@
 
     // own: the box where the page has put it. growth: what the left side may still need.
     function isInTheWay(own, snapshot, growth) {
-        if (snapshot.playerParts.isPlaced) return true;
+        if (snapshot.playerParts.places) return true;
         if (snapshot.playerParts.flexible.length) return true; // takes all the room it gets
         return findReach(snapshot) + growth > own.left || right(own) + GAP_PX > findGroupLeft(readBoxes(snapshot));
     }
@@ -79,21 +79,24 @@
 
     function plan(snapshot, applied = null) {
         if (!applied && !hasBox(snapshot)) return null;
-        const { bar } = readBoxes(snapshot);
+        const { player, bar } = readBoxes(snapshot);
+        const { places } = snapshot.playerParts;
         const own = findOwn(snapshot, applied);
         // Once it is moved it needs clearly more room to go back, or it could go to and fro.
         if (!isInTheWay(own, snapshot, applied ? 2 * GROWTH_PX : GROWTH_PX)) return null;
-        const [x, y] = snapshot.playerParts.isPlaced ? [0, round(bottom(bar) - PLACED_ROW_PX - bottom(own))]
+        const place = places && findGridPlace(findRoom(player, bar), places, own.width);
+        const [x, y] = place ? [place.left === null ? 0 : round(place.left - own.left), round(place.bottom - bottom(own))]
             : [round(bar.left - own.left), round(bar.top - ABOVE_PX - bottom(own))];
-        const isSame = applied && Math.abs(applied.x - x) < REWRITE_PX && Math.abs(applied.y - y) < REWRITE_PX;
-        return isSame ? applied : { x, y, own: applied?.own ?? { width: own.width, height: own.height, below: own.top - bar.top } };
+        const value = isUpright(snapshot) ? 'upright' : 'raised';
+        const isSame = applied && applied.value === value && Math.abs(applied.x - x) < REWRITE_PX && Math.abs(applied.y - y) < REWRITE_PX;
+        return isSame ? applied : { x, y, value, own: applied?.own ?? { width: own.width, height: own.height, below: own.top - bar.top } };
     }
 
-    const toOperations = ({ x, y }) => [
+    const toOperations = ({ x, y, value }) => [
         { target: 'gridButtons', kind: 'property', name: '--ynv-grid-x', value: `${x}px` },
         { target: 'gridButtons', kind: 'property', name: '--ynv-grid-y', value: `${y}px` },
         // Last, so that the rule never matches without its values.
-        { target: 'gridButtons', kind: 'attribute', name: 'data-ynv-fullscreen-grid', value: 'raised' }
+        { target: 'gridButtons', kind: 'attribute', name: 'data-ynv-fullscreen-grid', value }
     ];
 
     // Judged when it can be seen.
@@ -102,7 +105,9 @@
         const { player, bar } = readBoxes(snapshot);
         const button = snapshot.elements.gridButton.rect;
         // Beside the popover of the volume and what else comes up above the row.
-        const isFree = bottom(button) <= bar.top - SEEK_REACH_PX + TOLERANCE_PX && button.top >= player.top - TOLERANCE_PX &&
+        const { places } = snapshot.playerParts;
+        const lowest = places ? findGridPlace(findRoom(player, bar), places).bottom : bar.top - SEEK_REACH_PX;
+        const isFree = bottom(button) <= lowest + TOLERANCE_PX && button.top >= player.top - TOLERANCE_PX &&
             !snapshot.playerParts.above.some((other) => meets(button, other, -TOLERANCE_PX));
         return isFree ? null : 'not-effective';
     }
@@ -114,7 +119,7 @@
     // Only what decides the place. The parts of the left side change all the time.
     function describeSituation(snapshot) {
         const { clientViewport, identity, playerParts } = snapshot;
-        return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, playerParts?.isGridOpen ?? null, playerParts?.isPlaced ?? null,
+        return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, playerParts?.isGridOpen ?? null, playerParts?.places ?? null, isUpright(snapshot),
             ...Object.values(readBoxes(snapshot)).map((box) => box && [box.left, box.top, box.width, box.height].map(Math.round))]);
     }
 

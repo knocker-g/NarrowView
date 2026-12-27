@@ -15,7 +15,7 @@ const CLOSED = { player: [0, 36, 923.4, 411.4], chat: [923.4, 60, 402, 596] };
 function open({ missing, start = true, panel = {}, before } = {}) {
     const page = createFullscreenPage({ connect: false, controls: { left: FULL }, panel });
     page.lifecycle.destroy();
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     before?.(page);
     const told = start ? loadProduct(page.window, { missing }) : [];
     const { chat, player, chatPanel, buttons } = page;

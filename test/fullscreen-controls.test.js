@@ -18,7 +18,7 @@ const CLOSED = { player: [0, 36, 923.4, 411.4], chat: [923.4, 60, 402, 596] };
 function open(controls = {}, { start = true, missing } = {}) {
     const page = createFullscreenPage({ connect: false, controls });
     page.lifecycle.destroy();
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     const told = start ? loadProduct(page.window, { missing }) : [];
     const { buttons } = page;
     const runtime = page.window.YouTubeNarrowViewRuntime;
@@ -513,7 +513,7 @@ test('rules: less wide buttons, within limits, and with what comes later', () =>
         ['--ynv-controls-width', '416px'], ['--ynv-controls-button', '41px'], ['data-ynv-fullscreen-controls', 'tight narrow']]);
     // Placed for a finger the buttons are not in this row, and keep their size.
     const placed = at(440, 113);
-    placed.playerParts.isPlaced = true;
+    placed.playerParts.places = 'fullscreen';
     assert.deepEqual([plan(placed).isTight, plan(placed).button], [true, null]);
     // A box that has given way already, with its text cut off, needs as much.
     const cut = at(440, 113);
@@ -537,7 +537,7 @@ test('rules: when the button is in the way, and where it goes', () => {
     const taken = snapshotOf({ left: left(109) });
     assert.equal(findStartBlock(taken), null);
     const values = plan(taken);
-    assert.deepEqual(values, { x: -224.7, y: -95, own: { width: 48, height: 48, below: 10 } });
+    assert.deepEqual(values, { x: -224.7, y: -95, value: 'raised', own: { width: 48, height: 48, below: 10 } });
     assert.equal(findStartBlock(snapshotOf({ flexible: [{ left: 70, top: 363, width: 20, height: 48 }] })), null, 'a chapter');
     // The right group is about to come to 357.4, wherever it is now.
     assert.equal(findStartBlock(snapshotOf({ grid: box(302, 363, 48, 48) })), null);

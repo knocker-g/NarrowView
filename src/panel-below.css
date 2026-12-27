@@ -1,0 +1,85 @@
+/*
+ * A panel in fullscreen on a screen held upright (src/panel-below-policy.js): the picture is
+ * above, and what the page opens is below it. The mark alone changes nothing. Every condition
+ * is asked for again here, so that closing the panel, turning the screen and leaving
+ * fullscreen take effect at once, before the page sizes its player for it. A screen is also
+ * held upright while a keyboard makes the page wider than high; the device tells, and is
+ * believed only as long as the page is as narrow as a phone, or the screen is a wider one.
+ *
+ * The player is as high as the picture needs at the full width, and never more than 45% of
+ * the screen. Its shape is what the page has found out about the video; it writes it on the
+ * same element. Not less than what the controls need: 218 where the page folds some of them
+ * away, 300 from a width of 528 on, where its buttons for the video are shown too.
+ */
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-device-aspect-ratio: 1/1) and (max-width: 540px), (pointer: coarse) and (max-device-aspect-ratio: 1/1) and (min-device-width: 540.02px) {
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] > #full-bleed-container {
+        --ynv-below-least: 218px;
+        flex-direction: column !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] > #full-bleed-container > #player-full-bleed-container {
+        flex: 0 0 min(45vh, max(var(--ynv-below-least), calc(100vw * var(--ytd-watch-flexy-height-ratio, .5625) / var(--ytd-watch-flexy-width-ratio, 1)))) !important;
+        width: 100% !important;
+        min-height: 0 !important;
+        max-height: none !important;
+    }
+
+    /* The rest. What a device keeps free for its corners is left free at the lower edge. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] > #full-bleed-container > #panels-full-bleed-container {
+        box-sizing: border-box !important;
+        flex: 1 1 0 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        padding: 0 0 env(safe-area-inset-bottom, 0px) !important;
+    }
+
+    /* The page gives the open one the whole height of this box. Without the gap, the frame and
+       the corners that it has in a page. What another extension has put beside the chat keeps
+       its place, and the chat takes what is left. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded][live-chat-present-and-expanded] #panels-full-bleed-container > #chat-container {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] #panels-full-bleed-container > #chat-container > #chat:not([collapsed]) {
+        flex: 1 1 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] #panels-full-bleed-container > #chat-container > #chat:not([collapsed]) > iframe {
+        border-radius: 0 !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] #panels-full-bleed-container > #playlist:not([collapsed]) {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] #panels-full-bleed-container > #playlist:not([collapsed]) > #container {
+        border: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] #panels-full-bleed-container ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"] {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+    }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 528px) {
+    :root:fullscreen ytd-watch-flexy[data-ynv-panel-below][fullscreen][squeezeback][panel-expanded] > #full-bleed-container {
+        --ynv-below-least: 300px;
+    }
+}

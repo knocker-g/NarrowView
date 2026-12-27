@@ -140,7 +140,7 @@
     }
 
     /* Nothing would come. Only as long as the buttons above are shown without it. */
-    :root:not(:fullscreen) #movie_player[data-ynv-open-controls][data-ynv-expand-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-expand-right-bottom-section-button {
+    :root #movie_player[data-ynv-open-controls][data-ynv-expand-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-expand-right-bottom-section-button {
         display: none !important;
     }
 

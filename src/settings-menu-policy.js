@@ -5,7 +5,8 @@
 // menuLook       a background on which the text can be read over any picture
 // menuOrder      what is used most comes first (only the first level, never with a keyboard)
 // menuColumns    two columns where the player that can be seen is wide enough
-// menuSheet      on a phone held upright: as wide as the player, at its lower edge
+// menuSheet      on a phone held upright, or in a player that is too narrow for the menu beside
+//                its button: as wide as the player, at its lower edge
 // menuOutside    a touch beside the open menu meets its button, and only closes it
 // menuClose      the button is a cross while the menu is open, and the menu is beside it
 // volumeSlider   a slider of the volume that a finger can hold
@@ -15,7 +16,7 @@
 // says anything about a video, so they stay from one to the next (settled-correction.js).
 (function (global) {
     const { findBlock: findTouchBlock } = typeof require === 'function' ? require('./touch-controls-policy.js') : global.YouTubeNarrowViewTouchControlsPolicy;
-    const { findRoom } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
+    const { findRoom, isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const TOLERANCE_PX = 2;
     const REWRITE_PX = 0.5;
@@ -23,6 +24,9 @@
     const PHONE_WIDTH_PX = 721.98; // as in theatre-chat.css
     // Two columns of 280, 12 at the left, and at the right the button that closes it: 60.
     const TWO_COLUMNS_PX = 632;
+    // The first level is up to 414 wide in the languages that were looked at, and ends 60 before
+    // the right edge. The page lets it be as wide as the player less 24.
+    const BESIDE_BUTTON_PX = 482;
     const AT_LEFT = Object.freeze(['quality', 'speed', 'subtitles', 'audio', 'sleep']); // as in settings-menu.css
     const MENU_ABOVE_BAR_PX = 78; // the lower edge of the menu above that of the bar
     const ABOVE_MENU_PX = 8;
@@ -30,7 +34,7 @@
     // The slider opens below its button, 60 from the upper edge, with 14 above and below it. On the
     // page it ends above the seek bar. In fullscreen the button of the recommendations is in the
     // row above that, in the middle of the player (fullscreen-grid-policy.js): it ends there.
-    const SLIDER_PX = Object.freeze({ usual: 96, least: 56, most: 120, page: 60 + 28 + 48, fullscreen: 60 + 28 + 110 + 48 });
+    const SLIDER_PX = Object.freeze({ usual: 96, least: 56, most: 120, page: 60 + 28 + 48, low: 60 + 28 + 48, fullscreen: 60 + 28 + 110 + 48 });
 
     const right = ({ left, width }) => left + width;
     const bottom = ({ top, height }) => top + height;
@@ -63,14 +67,19 @@
 
     const isLost = ({ width, height }) => !(width > 0) || height < ITEM_PX - TOLERANCE_PX;
 
-    function findUpright({ clientViewport: view, fullscreen }) {
-        if (fullscreen.state !== 'NONE') return 'fullscreen';
-        return view.width < view.height && view.width <= PHONE_WIDTH_PX ? null : 'not-upright';
+    // In fullscreen too: with a panel below it the player is as low as on the page.
+    function findRoomBeside(snapshot) {
+        const { clientViewport: view } = snapshot;
+        const isPhone = view.width < view.height && view.width <= PHONE_WIDTH_PX;
+        if (isPhone && snapshot.fullscreen.state === 'NONE') return null;
+        // Anywhere else only where its button is at the top, out of the way of the sheet.
+        if (!snapshot.touchControls.places) return 'controls-not-placed';
+        return isPhone || findSeen(snapshot).width < BESIDE_BUTTON_PX ? null : 'room-beside-button';
     }
 
     function findNoColumns(snapshot) {
         const { clientViewport: view } = snapshot;
-        if (view.width <= view.height) return 'not-landscape';
+        if (isUpright(snapshot)) return 'not-landscape';
         return findSeen(snapshot).width < TWO_COLUMNS_PX ? 'no-room' : null;
     }
 
@@ -82,9 +91,10 @@
         return applied?.kind === kind && Math.abs(applied.height - height) < REWRITE_PX ? applied : { kind, height };
     }
 
-    function planSheet({ elements: { player: { rect } } }, applied) {
-        const height = round(rect.height - ABOVE_SHEET_PX);
-        return applied && Math.abs(applied.height - height) < REWRITE_PX ? applied : { height };
+    function planSheet(snapshot, applied) {
+        const height = round(snapshot.elements.player.rect.height - ABOVE_SHEET_PX);
+        const kind = kindOf(snapshot);
+        return applied?.kind === kind && Math.abs(applied.height - height) < REWRITE_PX ? applied : { kind, height };
     }
 
     function planSlider({ elements: { player, controlBar }, touchControls: { places } }, applied) {
@@ -175,9 +185,9 @@
             findFailure: findColumnsFailure
         }),
         describePolicy('menuSheet', {
-            findMore: findUpright,
+            findMore: findRoomBeside,
             plan: planSheet,
-            toOperations: ({ height }) => [property('menu-sheet-height', height), mark('menu-sheet')],
+            toOperations: ({ kind, height }) => [property('menu-sheet-height', height), mark('menu-sheet', kind)],
             findFailure: findSheetFailure
         }),
         describePolicy('menuOutside', { toOperations: () => [mark('menu-outside')], findFailure: findOutsideFailure }),

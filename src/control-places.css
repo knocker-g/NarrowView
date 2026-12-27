@@ -4,6 +4,7 @@
  * All of it needs the larger buttons of touch-controls.css: without them no rule matches.
  *
  * Heights are above the lower edge of the bar. Page: seek bar 1 to 41, row 49 to 97.
+ * Low is the arrangement of the page in fullscreen, on a phone held upright.
  * Fullscreen: buttons for the video 4 to 52, seek bar 61 to 101 where the page has it, row
  * 110 to 158. A round picture on a square button: a rounded one loses touches at its corners.
  *
@@ -11,7 +12,7 @@
  * own arrangement is back at once.
  */
 @media (pointer: coarse) {
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) {
         --ynv-places-play: clamp(56px, calc(var(--ynv-places-width) - 320px), 64px);
         --ynv-places-edge: clamp(0px, calc((392px - var(--ynv-places-width)) / 4), 8px);
         --ynv-places-top: calc(var(--ynv-places-height) - 56px - var(--ynv-lift));
@@ -20,7 +21,7 @@
         --ynv-places-round: radial-gradient(circle closest-side, rgba(0, 0, 0, .35) 97%, transparent);
     }
 
-    :root:not(:fullscreen) #movie_player[data-ynv-touch-controls][data-ynv-control-places="page"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) {
         --ynv-lift: 45px;
         --ynv-places-low: 101px;
     }
@@ -35,25 +36,25 @@
     /* As wide as the player shows. The bar is as wide as the page has last measured: after it
        has moved its panel that can be 100 in a player of 411, or more than the player has. The
        seek bar keeps the width by which the page turns a touch into a time. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls {
         position: relative !important;
         top: calc(-1 * var(--ynv-lift)) !important;
         width: var(--ynv-places-width) !important;
         pointer-events: none;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls :is(button, a, input, .ytp-time-wrapper, .ytp-volume-panel) {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls :is(button, a, input, .ytp-time-wrapper, .ytp-volume-panel) {
         pointer-events: auto;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls {
         position: static !important;
         flex: 1 1 0 !important;
         min-width: 0 !important;
         overflow: visible !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-right-controls {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-right-controls {
         position: static !important;
         flex: none !important;
         padding: 0 !important;
@@ -64,7 +65,7 @@
 
     /* The time is at the left end. What follows it stops before the middle, where the
        button for the recommendations is. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-time-display {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-time-display {
         flex: 0 1 auto;
         margin-left: 0 !important;
     }
@@ -73,30 +74,34 @@
         max-width: calc(var(--ynv-places-width) / 2 - 24px);
     }
 
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="low"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-time-display {
+        max-width: calc(var(--ynv-places-width) + var(--ynv-places-edge) - 192px);
+    }
+
     :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-chapter-container {
         max-width: calc(var(--ynv-places-width) / 2 - 220px) !important;
         overflow: hidden !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-fullscreen-button {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-fullscreen-button {
         border-radius: 0 !important;
         background: var(--ynv-places-round) !important;
         -webkit-backdrop-filter: none !important;
         backdrop-filter: none !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-fullscreen-button::after {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-fullscreen-button::after {
         inset: -8px -16px 0 0 !important;
     }
 
     /* Beside it in the row on a larger screen. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-size-button {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-size-button {
         margin-right: 8px !important;
     }
 
     /* --- to play, in the middle --- */
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button) {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button) {
         position: absolute !important;
         margin: 0 !important;
         border-radius: 0 !important;
@@ -105,28 +110,28 @@
         backdrop-filter: none !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-play-button {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-play-button {
         left: calc(var(--ynv-places-width) / 2 - var(--ynv-places-play) / 2);
         bottom: var(--ynv-places-middle);
         width: var(--ynv-places-play) !important;
         height: var(--ynv-places-play) !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-play-button > svg {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-play-button > svg {
         width: 40px !important;
         height: 40px !important;
         padding: calc(var(--ynv-places-play) / 2 - 20px) !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-next-button) {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-next-button) {
         bottom: calc(var(--ynv-places-middle) + var(--ynv-places-play) / 2 - 24px);
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-prev-button {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-prev-button {
         left: calc(var(--ynv-places-width) / 2 - var(--ynv-places-side));
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-next-button {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-next-button {
         left: calc(var(--ynv-places-width) / 2 + var(--ynv-places-side) - 48px);
     }
 
@@ -134,25 +139,25 @@
 
     /* The page lights a button by a smaller shape on it, made for its own places. Here it is
        as large as the circle, so that both are one. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button)::after {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button)::after {
         inset: 1.5% !important;
         border-radius: 50% !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-right-controls .ytp-button::before {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-right-controls .ytp-button::before {
         width: 97% !important;
         height: 97% !important;
         border-radius: 50% !important;
     }
 
     /* After a touch a browser goes on as if a pointer were there. Lit is what is pressed. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button):hover:not(:active)::after,
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-right-controls .ytp-button:hover:not(:active)::before {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button):hover:not(:active)::after,
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-right-controls .ytp-button:hover:not(:active)::before {
         background-color: transparent !important;
     }
 
     /* The page's frame for the keyboard, round as the circle that it is around. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-probably-keyboard-focus .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button, .ytp-subtitles-button, .ytp-settings-button, .ytp-fullscreen-button):focus {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-probably-keyboard-focus .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-prev-button, .ytp-play-button, .ytp-next-button, .ytp-mute-button, .ytp-subtitles-button, .ytp-settings-button, .ytp-fullscreen-button):focus {
         border-radius: 50% !important;
     }
 
@@ -160,13 +165,13 @@
        very place of the button. While the button is seen it tells the same. The sign is not
        seen then, but still told to assistive technology. It is seen as ever while the controls
        are hidden, and with a text (volume, speed). */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):not(.ytp-autohide) .ytp-bezel-text-hide > .ytp-bezel {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):not(.ytp-autohide) .ytp-bezel-text-hide > .ytp-bezel {
         opacity: 0 !important;
     }
 
     /* --- volume, subtitles, settings at the upper right --- */
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-settings-button, .ytp-subtitles-button, .ytp-mute-button.ytp-standalone-mute-button) {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-settings-button, .ytp-subtitles-button, .ytp-mute-button.ytp-standalone-mute-button) {
         position: absolute !important;
         left: calc(var(--ynv-places-width) + var(--ynv-places-edge) - var(--ynv-place) * 48px) !important;
         bottom: var(--ynv-places-top) !important;
@@ -178,7 +183,7 @@
     }
 
     /* Autoplay and cast beside them, where the page does not fold them away. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):not(.ytp-xsmall-width-mode) .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-autonav-toggle, .ytp-remote-button) {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):not(.ytp-xsmall-width-mode) .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-autonav-toggle, .ytp-remote-button) {
         position: absolute !important;
         left: calc(var(--ynv-places-width) - var(--ynv-place) * 48px) !important;
         bottom: var(--ynv-places-top) !important;
@@ -189,28 +194,66 @@
         backdrop-filter: none !important;
     }
 
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-settings-button { --ynv-place: 1; }
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-subtitles-button { --ynv-place: 2; }
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-mute-button { --ynv-place: 3; }
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-autonav-toggle { --ynv-place: 4; }
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-remote-button { --ynv-place: 5; }
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-settings-button { --ynv-place: 1; }
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-subtitles-button { --ynv-place: 2; }
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-mute-button { --ynv-place: 3; }
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-autonav-toggle { --ynv-place: 4; }
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-remote-button { --ynv-place: 5; }
+
+    /* In a narrow player the slider under the button of the volume would be over those to play. At
+       the left end nothing is under it. The title comes between it and the others, or below them. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="volume"] .ytp-chrome-bottom .ytp-chrome-controls .ytp-mute-button.ytp-standalone-mute-button {
+        left: calc(-1 * var(--ynv-places-edge)) !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="volume"] :is(.ytp-fullscreen-metadata, .ytp-overlay-top-left .ytp-fullscreen-metadata) {
+        translate: 40px 0;
+        max-width: calc(var(--ynv-places-width) - 252px) !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="title"] :is(.ytp-fullscreen-metadata, .ytp-overlay-top-left .ytp-fullscreen-metadata) {
+        translate: 40px 38px;
+        max-width: calc(var(--ynv-places-width) - 52px) !important;
+    }
+
+    /* In its other box it begins 12 further to the left and 16 higher. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="volume"] .ytp-overlay-top-left .ytp-fullscreen-metadata.ytp-fullscreen-metadata {
+        translate: 52px 0;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="title"] .ytp-overlay-top-left .ytp-fullscreen-metadata.ytp-fullscreen-metadata {
+        translate: 52px 54px;
+    }
+
+    /* The others beside it come closer. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="volume"] .ytp-autonav-toggle { --ynv-place: 3; }
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="volume"] .ytp-remote-button { --ynv-place: 4; }
+
+    /* A long time gets the middle of the row too, where the recommendations are otherwise. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="time"] .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-time-display {
+        max-width: calc(var(--ynv-places-width) - 56px);
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="time"][data-ynv-panel-buttons~="row"] .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-time-display {
+        max-width: calc(var(--ynv-places-width) - 112px);
+    }
 
     /* The slider of the volume opens towards the picture. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-standalone-mute-button .ytp-volume-popover {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-standalone-mute-button .ytp-volume-popover {
         top: 48px;
         bottom: auto !important;
     }
 
     /* What the page has at the upper right (playlist, cards) comes below them. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-chrome-top,
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-overlays-container .ytp-overlay-top-right {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-chrome-top,
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-overlays-container .ytp-overlay-top-right {
         top: 60px;
     }
 
     /* --- the seek bar --- */
 
     /* Only its height: the page counts a touch by the width it has given to it. */
-    :root:not(:fullscreen) #movie_player[data-ynv-touch-controls][data-ynv-control-places="page"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-progress-bar-container {
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-progress-bar-container {
         bottom: 12px !important;
     }
 
@@ -292,7 +335,7 @@
         margin-left: auto;
     }
 
-    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-panel-buttons~="playlist"] .ytp-playlist-menu-button {
+    #movie_player[data-ynv-touch-controls]:is(:root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-panel-buttons~="playlist"] .ytp-playlist-menu-button {
         box-sizing: border-box !important;
         width: 48px !important;
         min-width: 48px !important;
@@ -310,9 +353,9 @@
 
     /* A touch belongs to the picture there, as everywhere around it. The page shows the
        controls then, and only the next touch is for a button. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-autohide:not(.ytp-autohide-active) .ytp-chrome-bottom .ytp-chrome-controls :is(button, a, input, .ytp-time-wrapper, .ytp-volume-panel),
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-autohide:not(.ytp-autohide-active) .ytp-chrome-bottom .ytp-chrome-controls :is(button, a, input, .ytp-time-wrapper, .ytp-volume-panel),
     :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-autohide:not(.ytp-autohide-active) .ytp-fullscreen-quick-actions button,
-    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-autohide:not(.ytp-autohide-active) .ytp-playlist-menu-button {
+    #movie_player[data-ynv-touch-controls]:is(:root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-autohide:not(.ytp-autohide-active) .ytp-playlist-menu-button {
         pointer-events: none !important;
     }
 }

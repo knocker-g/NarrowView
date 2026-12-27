@@ -72,6 +72,7 @@
     // The box of a single column in which the page puts playlist and chat.
     const BELOW = '#below';
     const CHAT_BLOCK = '#chat-container';
+    const BELOW_MARKER = 'data-ynv-panel-below';
     const ORDER_MARKER = 'data-ynv-page-order';
     const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
     const BASE_ELEMENTS = Object.freeze(['player', 'video', 'nativeChat']);
@@ -112,6 +113,7 @@
     const FOLDED = '.ytp-xsmall-width-mode'; // some buttons are behind another one then
     // The page uses the same boxes for something else, or the corrections stand back.
     const SET_ASIDE = '.ad-showing, .ad-interrupting, .ended-mode, .ytp-player-minimized, .ytp-fullscreen-grid-active';
+    const FULLSCREEN_PLACES = Object.freeze(['fullscreen', 'low']);
     const TOUCH_MARKERS = Object.freeze(['data-ynv-touch-controls', 'data-ynv-control-places']);
     const TOUCH_BUTTONS = Object.freeze({
         play: '.ytp-play-button', settings: '.ytp-settings-button', fullscreen: '.ytp-fullscreen-button'
@@ -539,7 +541,7 @@
                 status: STATUS.MEASURED, left: list(left, LEFT_PARTS), right: list(locatePlayerBox(root, 'rightControls').element, '.ytp-button'),
                 time: time.length ? { left: start, width: Math.max(...time.map(({ left: from, width }) => from + width)) - start } : null, flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
                 isGridOpen: player.matches(GRID_OPEN),
-                isPlaced: isSized(player) && player.getAttribute('data-ynv-control-places') === 'fullscreen', isAutoHidden: player.matches(AUTO_HIDDEN)
+                places: isSized(player) && FULLSCREEN_PLACES.find((name) => name === player.getAttribute('data-ynv-control-places')) || null, isAutoHidden: player.matches(AUTO_HIDDEN)
             };
         }
 
@@ -688,10 +690,10 @@
             const panelWidth = Number.parseFloat(window.getComputedStyle(root).getPropertyValue?.(PANEL_WIDTH));
             const { width, height } = window.screen ?? {};
             return {
-                status: STATUS.MEASURED, isTouch: true, isMarked: has(THEATRE_MARKER),
+                status: STATUS.MEASURED, isTouch: true, isMarked: has(THEATRE_MARKER), isPanelBelow: has(BELOW_MARKER),
                 ...Object.fromEntries(Object.entries(ARRANGEMENT).map(([name, attribute]) => [name, has(attribute)])),
                 panelWidth: panelWidth > 0 ? panelWidth : null,
-                isScreenPortrait: allFinite([width, height]) ? width < height : null
+                isScreenPortrait: allFinite([width, height]) ? width < height : null, screenWidth: width ?? null
             };
         }
 

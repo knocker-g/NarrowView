@@ -60,9 +60,11 @@
 
     // In the order in which they are connected, and hear of a measurement.
     const FEATURES = Object.freeze([
-        // Those in fullscreen are in the order in which one leads to the next: the player goes
+        // Those in fullscreen are in the order in which one leads to the next: whether a panel is
+        // beside the player or below it goes by how the screen is held, the player goes
         // by the panel beside it, the picture and the row of buttons go by the player, and the button
         // between the groups by the row. None is needed by another.
+        describeCorrection('panelBelow', () => take('./panel-below-policy.js', 'PanelBelowPolicy'), reportNothing, ANYWHERE),
         describeCorrection('fullscreenChat', () => take('./fullscreen-chat-policy.js', 'FullscreenChatPolicy'),
             reportNothing, 'DOCUMENT'),
         describeCorrection('fullscreenPlaylist', () => take('./fullscreen-playlist-policy.js', 'FullscreenPlaylistPolicy'),
@@ -175,8 +177,8 @@
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenPanel: infoFit, pageOrder: orderFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
         const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
-        const { menuLook, menuOrder, menuColumns, menuSheet, menuOutside, menuClose, volumeSlider } = connected;
-        return { controller, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuOutside, menuClose, volumeSlider };
+        const { menuLook, menuOrder, menuColumns, menuSheet, menuOutside, menuClose, volumeSlider, panelBelow: belowFit } = connected;
+        return { controller, belowFit, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuOutside, menuClose, volumeSlider };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

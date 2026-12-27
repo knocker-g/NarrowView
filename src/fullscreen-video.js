@@ -6,13 +6,14 @@
     const MARKER = Object.freeze({
         target: 'video', kind: 'attribute', name: 'data-ynv-fullscreen-fit', value: 'active'
     });
+    // place: 'active' beside a panel, 'below' where the panel is below the player.
 
     // The marker comes last, so the rule never matches without its values.
-    const toOperations = (offsets) => [
+    const toOperations = ({ place = MARKER.value, ...offsets }) => [
         ...Object.entries(offsets).map(([name, value]) => ({
             target: 'video', kind: 'property', name: `--ynv-fit-${name}`, value: `${value}px`
         })),
-        MARKER
+        { ...MARKER, value: place }
     ];
 
     // probe('fullscreen-video', { state, reason }) and beforeSettle() are for diagnosis.

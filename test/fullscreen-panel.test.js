@@ -14,7 +14,7 @@ const { classifyInfoState, findCover } = require('../src/side-panel.js');
 function open({ panel = {}, missing, before } = {}) {
     const page = createFullscreenPage({ connect: false, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] }, panel: { playlist: true, info: true, ...panel } });
     page.lifecycle.destroy();
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     before?.(page);
     const told = loadProduct(page.window, { missing });
     const runtime = page.window.YouTubeNarrowViewRuntime;

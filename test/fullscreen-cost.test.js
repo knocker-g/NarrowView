@@ -12,7 +12,7 @@ function open() {
     const page = createFullscreenPage({ connect: false, controls: { left: FULL } });
     page.lifecycle.destroy();
     page.details.append(new FakeElement('button', { rect: [320, 0, 48, 36] }));
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     const told = loadProduct(page.window);
     page.wait();
     return { ...page, told, runtime: page.window.YouTubeNarrowViewRuntime };

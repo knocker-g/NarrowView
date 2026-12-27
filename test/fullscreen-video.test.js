@@ -464,13 +464,16 @@ test('a failing report neither stops the correction nor its cleanup', () => {
     assertClean(context);
 });
 
-test('the stylesheet acts only on the marked video in landscape document fullscreen', () => {
-    const css = source('fullscreen-video.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.equal(css.match(/\{/g).length, 2, 'one rule in one media query');
+test('the stylesheet acts only on the marked video in document fullscreen, by where the panel is', () => {
+    const css = source('fullscreen-video.css').replace(/\/\*[\s\S]*?\*\//g, '').replaceAll('\r\n', '\n');
+    const SIDES = ['left', 'top', 'width', 'height'];
+    const UPRIGHT_MEDIA = '@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-device-aspect-ratio: 1/1) and (max-width: 540px), (pointer: coarse) and (max-device-aspect-ratio: 1/1) and (min-device-width: 540.02px)';
+    assert.equal(css.match(/\{/g).length, 4, 'one rule in each of two media queries');
+    assert.ok(css.includes(`${UPRIGHT_MEDIA} {\n    :root:fullscreen video[data-ynv-fullscreen-fit="below"] {`));
     assert.match(css, /@media \(orientation: landscape\) \{\s*:root:fullscreen video\[data-ynv-fullscreen-fit="active"\] \{/);
     assert.deepEqual([...css.matchAll(/^\s+([a-z-]+): var\(--ynv-fit-([a-z]+)\) !important;$/gm)].map(([, a, b]) => [a, b]),
-        ['left', 'top', 'width', 'height'].map((name) => [name, name]));
-    assert.equal(css.match(/;/g).length, 4);
+        [...SIDES, ...SIDES].map((name) => [name, name]));
+    assert.equal(css.match(/;/g).length, 8);
 });
 
 test('the correction touches nothing else', () => {

@@ -9,6 +9,7 @@
     const isNode = typeof require === 'function';
     const { classifyChatState } = isNode ? require('./chat-state.js') : global.YouTubeNarrowViewChatState;
     const { TOLERANCE_PX, MIN_SHARE, findWidth, isAtEdge, isInside } = isNode ? require('./side-panel.js') : global.YouTubeNarrowViewSidePanel;
+    const { isUpright } = isNode ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const FEATURE = 'fullscreenChat';
     const REWRITE_PX = 0.5;
@@ -26,7 +27,7 @@
     function findBlock(snapshot) {
         const { clientViewport: view } = snapshot;
         const { panel, chat } = readBoxes(snapshot);
-        if (view.width <= view.height) return 'not-landscape';
+        if (isUpright(snapshot)) return 'not-landscape';
         const chatState = classifyChatState(snapshot);
         if (chatState !== 'OPEN') return `chat:${chatState}`;
         if (chat.width < view.width * MIN_SHARE || panel.height < view.height * MIN_SHARE) return 'transient:chat';

@@ -179,7 +179,7 @@
 
     /* All levels: only width and place are changed, and how high one can be. The page sizes and
        moves them as ever. */
-    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu {
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu {
         left: 0 !important;
         right: 0 !important;
         bottom: 0 !important;
@@ -188,35 +188,35 @@
         border-radius: 16px 16px 0 0 !important;
     }
 
-    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel {
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel {
         width: 100% !important;
         max-width: 100% !important;
         max-height: var(--ynv-menu-sheet-height) !important;
     }
 
     /* The way back stays in sight in a long list. */
-    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel:has(> .ytp-panel-header) {
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel:has(> .ytp-panel-header) {
         scroll-padding-top: 57px;
     }
 
-    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel > .ytp-panel-header {
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel > .ytp-panel-header {
         position: sticky;
         top: 0;
         z-index: 1;
         background: rgb(15, 15, 15);
     }
 
-    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel-footer {
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel-footer {
         box-sizing: border-box;
         width: 100% !important;
     }
 
-    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-menuitem-content {
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-menuitem-content {
         max-width: 55vw;
     }
 
     /* The list begins at the upper edge, so that nearly four items are seen. */
-    :root:not(:fullscreen) #movie_player[data-ynv-menu-sheet] .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu {
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu {
         padding-top: 0;
     }
 
@@ -280,7 +280,7 @@
         right: 60px;
     }
 
-    :root:not(:fullscreen) #movie_player#movie_player[data-ynv-menu-close][data-ynv-menu-sheet][data-ynv-control-places="page"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized) .ytp-chrome-bottom .ytp-chrome-controls .ytp-settings-button[aria-expanded="true"] {
+    #movie_player#movie_player[data-ynv-menu-close]:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"][data-ynv-control-places="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"][data-ynv-control-places]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized) .ytp-chrome-bottom .ytp-chrome-controls .ytp-settings-button[aria-expanded="true"] {
         bottom: calc(var(--ynv-places-top) + 11px) !important;
     }
 

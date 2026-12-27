@@ -4,13 +4,24 @@
  * (src/fullscreen-grid-policy.js); -50% is the page's own way to centre it.
  */
 @media (orientation: landscape) {
-    :root:fullscreen .ytp-fullscreen-grid-buttons-container[data-ynv-fullscreen-grid] {
+    :root:fullscreen .ytp-fullscreen-grid-buttons-container[data-ynv-fullscreen-grid="raised"] {
         transform: translate(calc(-50% + var(--ynv-grid-x)), var(--ynv-grid-y)) !important;
     }
 
     /* Above the row it lies on the picture. While the controls are hidden, a touch there
        belongs to the picture, as everywhere around it. */
     :root:fullscreen .ytp-autohide .ytp-fullscreen-grid-buttons-container[data-ynv-fullscreen-grid="raised"] > * {
+        pointer-events: none !important;
+    }
+}
+
+/* The same on a screen held upright, where the controls are placed for a finger. */
+@media (orientation: portrait), (max-device-aspect-ratio: 1/1) and (max-width: 540px), (max-device-aspect-ratio: 1/1) and (min-device-width: 540.02px) {
+    :root:fullscreen .ytp-fullscreen-grid-buttons-container[data-ynv-fullscreen-grid="upright"] {
+        transform: translate(calc(-50% + var(--ynv-grid-x)), var(--ynv-grid-y)) !important;
+    }
+
+    :root:fullscreen .ytp-autohide .ytp-fullscreen-grid-buttons-container[data-ynv-fullscreen-grid="upright"] > * {
         pointer-events: none !important;
     }
 }

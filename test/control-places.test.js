@@ -19,7 +19,7 @@ function open({ missing, edit, before, hasList = false } = {}) {
     const page = createTouchPage();
     page.lifecycle.destroy();
     allowWrites(page.listButton);
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     page.arrange(UPRIGHT);
     before?.(page);
     const told = loadProduct(page.window, { missing, edit });
@@ -72,6 +72,36 @@ test('upright and in fullscreen: each arrangement, by the part of the player tha
     session.wait();
     assert.equal(session.kind(), 'page');
     assert.deepEqual([session.browser.timers.size, session.browser.frames.size, session.wait()], [0, 0, 0]);
+    assert.deepEqual(session.told, []);
+});
+
+test('in a player with little width something has another place, and only in that arrangement', () => {
+    const session = open();
+    const narrow = () => session.player.getAttribute('data-ynv-places-narrow');
+    assert.equal(narrow(), null, 'the page');
+    session.go(BESIDE);
+    assert.equal(narrow(), null, 'a room of 576');
+    const beside = (width, height) => session.change({ view: [width + 300, height], player: [0, 0, width, height], video: [0, 0, width, height], chat: [width, 0, 300, height] });
+    for (const [width, height, expected] of [[487.9, 411, 'volume'], [489, 411, null], [395, 411, 'volume title'], [380, 411, 'volume title time'], [300, 340, 'volume title time'], [330, 320, 'volume time']]) {
+        beside(width, height);
+        assert.deepEqual([session.kind(), narrow()], ['fullscreen', expected], `${width}x${height}`);
+    }
+    beside(400, 290);
+    assert.deepEqual([session.kind(), narrow(), session.panelsOf()], [null, null, null], 'too low');
+    session.leave();
+    session.wait();
+    assert.deepEqual([session.kind(), narrow(), session.told], ['page', null, []]);
+});
+
+test('held upright in fullscreen: that of the page where buttons are folded away, otherwise that of fullscreen', () => {
+    const session = open({ hasList: true });
+    session.go({ ...UPRIGHT, player: [0, 0, 411.4, 231.4], video: [0, 0, 411.4, 231.4], chat: [0, 231.4, 411.4, 508.6] });
+    assert.deepEqual([session.kind(), session.player.getAttribute('data-ynv-places-narrow')], ['low', null]);
+    const { left, top } = session.buttons.read(session.listButton);
+    const exit = session.read('fullscreen-button');
+    assert.deepEqual([Math.round(left - exit.left), Math.round(top - exit.top)], [0, -48], 'the playlist right above the button for fullscreen');
+    session.change({ view: [600, 960], player: [0, 0, 600, 338], video: [0, 0, 600, 338], chat: [0, 338, 600, 622] });
+    assert.equal(session.kind(), 'fullscreen');
     assert.deepEqual(session.told, []);
 });
 
@@ -131,7 +161,7 @@ test('the bar of the page is one step late: closing and opening the chat, other 
         assert.deepEqual([session.kind(), session.panelsOf()], ['fullscreen', 'chat playlist'], id);
     }
     session.change({ ...BESIDE, view: [411.4, 923.4], player: [0, 0, 411.4, 231.4], chat: [0, 231.4, 411.4, 400] });
-    assert.equal(session.kind(), null, 'upright in fullscreen');
+    assert.equal(session.kind(), 'low', 'upright in fullscreen, where the page folds some away');
     session.change(BESIDE);
     assert.equal(session.kind(), 'fullscreen');
     assert.ok(Object.values(session.runtime.getStatus().features).every(({ state: is, failedVideos }) => is === 'CONNECTED' && failedVideos === 0));
@@ -278,7 +308,7 @@ test('rules: where it stays away, and at which size it begins', () => {
     const { findBlock, plan } = places;
     assert.equal(findBlock(snapshotOf()), null);
     for (const [change, reason] of [
-        [{ isTouch: false }, 'no-touch-input'], [{ isKnown: false }, 'unknown-look'], [{ view: [411, 411] }, 'not-landscape'], [{ isFolded: true }, 'folded'],
+        [{ isTouch: false }, 'no-touch-input'], [{ isKnown: false }, 'unknown-look'], [{ isFolded: true }, 'folded'],
         [{ player: box(400, 0, 600, 411.4) }, 'player-outside-viewport'], [{ player: box(20, 0, 600, 411.4) }, 'bar-not-in-player'],
         [{ bar: box(12, 339.4, 576, 0) }, 'bar-not-in-player'], [{ player: box(0, 113.4, 600, 298), bar: box(12, 339, 576, 72) }, 'player-too-small'],
         [{ player: box(0, 0, 299, 411.4) }, 'player-too-small']
@@ -288,7 +318,7 @@ test('rules: where it stays away, and at which size it begins', () => {
     const page = (width, height) => snapshotOf({ fullscreen: 'NONE', isFolded: true, view: [411, 740], player: box(0, 0, width, height), bar: box(12, height - 72, width - 24, 72) });
     assert.deepEqual([findBlock(page(360, 165)), findBlock(page(359, 165)), findBlock(page(360, 164))], [null, 'player-too-small', 'player-too-small']);
     const values = plan(snapshotOf());
-    assert.deepEqual(values, { kind: 'fullscreen', width: 576, height: 411.4 });
+    assert.deepEqual(values, { kind: 'fullscreen', width: 576, height: 411.4, narrow: '' });
     assert.equal(plan(snapshotOf({ player: box(0, 0, 600.4, 411.4) }), values), values, 'half a pixel');
     assert.deepEqual(plan(snapshotOf({ bar: box(12, 339.4, 900, 72) }), values), values, 'however wide the bar of the page is');
     // The page has moved its panel and has not measured since: its bar is short, the player is not.
@@ -356,7 +386,7 @@ test('the style sheet: only under a finger, only with both marks, and never what
     assert.ok(rules.length > 25);
     for (const [selector, body] of rules) {
         assert.match(selector, /#movie_player\[data-ynv-touch-controls\]/, selector);
-        assert.match(selector, /\[data-ynv-control-places="(page|fullscreen)"\]/, selector);
+        assert.match(selector, /\[data-ynv-control-places="(page|fullscreen|low)"\]/, selector);
         for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
         if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|margin|padding|transform|scale/, selector);
         if (!selector.endsWith('.ytp-bezel')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);

@@ -10,13 +10,13 @@ const FOLDED = 'ytp-xsmall-width-mode';
 const SMALL = 528; // the page folds some buttons away in a player that is less wide
 
 // Above the lower edge of the bar: the row of the time and of fullscreen, and the seek bar.
-const HEIGHTS = Object.freeze({ page: { row: 97, seek: 17 }, fullscreen: { row: 158, seek: 77 } });
+const HEIGHTS = Object.freeze({ page: { row: 97, seek: 17 }, low: { row: 97, seek: 17 }, fullscreen: { row: 158, seek: 77 } });
 
 // Puts the controls where the style sheet does. The player and the bar stay as they are.
 function addPlaces(page, input) {
     const { player, buttons, chat } = page;
     const kind = () => (input.isFinger && input.isEffective && input.arePlacesEffective && player.getAttribute('data-ynv-touch-controls') !== null ? player.getAttribute('data-ynv-control-places') : null);
-    const isActive = () => kind() !== null && kind() === (page.isFullscreen() ? 'fullscreen' : 'page');
+    const isActive = () => kind() !== null && (page.isFullscreen() ? ['fullscreen', 'low'] : ['page']).includes(kind());
     const isPanel = (name) => isActive() && (player.getAttribute('data-ynv-panel-buttons') ?? '').split(' ').includes(name);
     const px = (name) => Number.parseFloat(player.style.getPropertyValue(name));
     const room = () => {
@@ -166,17 +166,19 @@ function createTouchPage({ controls = {}, ...options } = {}) {
         player.classes = [...player.classes.filter((other) => other !== name), ...(isOn ? [name] : [])];
     };
     page.isFullscreen = () => document.fullscreenElement === document;
+    // In fullscreen the page goes by the size of the screen, whatever is open beside the player.
+    const fold = () => setClass(FOLDED, (page.isFullscreen() ? document.clientWidth : player.rect[2]) < SMALL);
     const panels = addPlaces(page, input);
     const menu = addMenu(page, input);
     return Object.assign(page, panels, menu, {
         input, setClass,
         arrange(overrides) {
             arrange(overrides);
-            setClass(FOLDED, player.rect[2] < SMALL);
+            fold();
         },
         enter(overrides) {
             enter(overrides);
-            setClass(FOLDED, player.rect[2] < SMALL);
+            fold();
         },
         // Back on the page. Without a place: as a phone that is held upright.
         leave(overrides = UPRIGHT) {

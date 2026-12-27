@@ -3,6 +3,9 @@
 // fullscreen in the row above the seek bar. In fullscreen the page's own buttons for the
 // video go below the seek bar, and those that open the chat and the playlist to its right.
 //
+// Where the page folds some of them away, in fullscreen on a phone held upright, it is the
+// arrangement of the normal page (low), with the recommendations in the row of the time.
+//
 // All of it goes by the part of the player that can be seen, so it is the same beside an
 // open chat. A place belongs to one button: when another one is missing it stays empty.
 //
@@ -11,7 +14,7 @@
 // panelButtons    the buttons of the chat and of the playlist, in fullscreen
 (function (global) {
     const { findBlock: findTouchBlock } = typeof require === 'function' ? require('./touch-controls-policy.js') : global.YouTubeNarrowViewTouchControlsPolicy;
-    const { findRoom: findPlayerRoom } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
+    const { findRoom: findPlayerRoom, findNarrow, isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const TOLERANCE_PX = 2;
     const REWRITE_PX = 0.5;
@@ -20,7 +23,7 @@
     // beside the one to play. In fullscreen: below the seek bar, seek bar, row, play, top, and
     // six buttons for the video, 48 wide from 374 on and 36 at least.
     const LEAST = Object.freeze({
-        page: Object.freeze({ width: 336, height: 165 }), fullscreen: Object.freeze({ width: 276, height: 298 })
+        page: Object.freeze({ width: 336, height: 165 }), low: Object.freeze({ width: 336, height: 165 }), fullscreen: Object.freeze({ width: 276, height: 298 })
     });
     // With less than this that of the playlist does not fit beside those for the video. It goes
     // into the row above, between the recommendations and the button for fullscreen.
@@ -38,7 +41,9 @@
     const isNear = (a, b, by = REWRITE_PX) => Math.abs(a - b) < by;
     const meets = (a, b) => a.left < right(b) - TOLERANCE_PX && right(a) > b.left + TOLERANCE_PX &&
         a.top < bottom(b) - TOLERANCE_PX && bottom(a) > b.top + TOLERANCE_PX;
-    const kindOf = ({ fullscreen }) => (fullscreen.state === 'NONE' ? 'page' : 'fullscreen');
+    // The page shows its buttons for the video, the title and the one before only unfolded.
+    const kindOf = (snapshot) => (snapshot.fullscreen.state === 'NONE' ? 'page'
+        : isUpright(snapshot) && snapshot.touchControls.isFolded ? 'low' : 'fullscreen');
 
     const findRoom = ({ elements }) => findPlayerRoom(elements.player.rect, elements.controlBar.rect);
 
@@ -47,9 +52,8 @@
         const block = findTouchBlock(snapshot);
         if (block) return block;
         const kind = kindOf(snapshot);
-        if (kind === 'fullscreen') {
-            if (view.width <= view.height) return 'not-landscape';
-            if (touchControls.isFolded) return 'folded';
+        if (kind !== 'page') {
+            if (kind === 'fullscreen' && touchControls.isFolded) return 'folded';
             if (player.left < -TOLERANCE_PX || right(player) > view.width + TOLERANCE_PX) return 'player-outside-viewport';
         }
         if (controlBar.rect.left < player.left - TOLERANCE_PX || controlBar.rect.height <= 0) return 'bar-not-in-player';
@@ -61,12 +65,13 @@
         const { width, height } = findRoom(snapshot);
         const kind = kindOf(snapshot);
         return applied?.kind === kind && isNear(applied.width, width) && isNear(applied.height, height) ? applied
-            : { kind, width: round(width), height: round(height) };
+            : { kind, width: round(width), height: round(height), narrow: kind === 'fullscreen' ? findNarrow({ width, height }) : '' };
     }
 
-    const toOperations = ({ kind, width, height }) => [
+    const toOperations = ({ kind, width, height, narrow }) => [
         { target: 'player', kind: 'property', name: '--ynv-places-width', value: `${width}px` },
         { target: 'player', kind: 'property', name: '--ynv-places-height', value: `${height}px` },
+        ...(narrow ? [{ target: 'player', kind: 'attribute', name: 'data-ynv-places-narrow', value: narrow }] : []),
         // Last, so that no rule matches without its values.
         { target: 'player', kind: 'attribute', name: 'data-ynv-control-places', value: kind }
     ];
@@ -132,14 +137,17 @@
     }
 
     function findPanelBlock(snapshot) {
-        if (snapshot.touchControls.places !== 'fullscreen' || !snapshot.touchControls.isSized) return findTouchBlock(snapshot) ?? 'controls-not-placed';
+        if (!['fullscreen', 'low'].includes(snapshot.touchControls.places) || !snapshot.touchControls.isSized) return findTouchBlock(snapshot) ?? 'controls-not-placed';
         return findBlock(snapshot);
     }
 
-    // At the right end below the seek bar, as high as the other buttons there.
+    // At the right end below the seek bar, as high as the other buttons there. In a low player,
+    // which has none there, above the button for fullscreen.
     const isInRow = (snapshot) => findRoom(snapshot).width < BESIDE_VIDEO_PX - REWRITE_PX;
+    const LOW_PX = 97 + BUTTON_PX;
     function findPlaylistPlace(snapshot) {
         const room = findRoom(snapshot);
+        if (snapshot.touchControls.places === 'low') return { left: room.right - BUTTON_PX, top: room.bottom - LOW_PX };
         if (isInRow(snapshot)) return { left: room.right - 2 * BUTTON_PX - 8, top: room.bottom - ROW_PX };
         return { left: room.right - BUTTON_PX, top: room.bottom - 4 - BUTTON_PX };
     }

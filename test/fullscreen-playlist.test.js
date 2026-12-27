@@ -16,7 +16,7 @@ const FULL = ['previous', 'play', 'next', 'mute', 'time'];
 function open({ panel = {}, before } = {}) {
     const page = createFullscreenPage({ connect: false, controls: { left: FULL }, panel: { playlist: true, ...panel } });
     page.lifecycle.destroy();
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     before?.(page);
     const told = loadProduct(page.window);
     const runtime = page.window.YouTubeNarrowViewRuntime;

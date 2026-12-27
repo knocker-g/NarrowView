@@ -17,7 +17,7 @@ const PHONE = { player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], view:
 function open({ place = UPRIGHT, isFinger = true, missing, edit, before, isFullscreen = false } = {}) {
     const page = createTouchPage({});
     page.lifecycle.destroy();
-    page.root.querySelectorAll('*').filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
+    [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     page.input.isFinger = isFinger;
     page.arrange(place);
     before?.(page);
@@ -64,8 +64,30 @@ test('upright a sheet, on its side two columns, and never both', () => {
     assert.equal(session.mark('menu-columns'), 'fullscreen');
     session.leave();
     session.wait();
-    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], ['on', null]);
+    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], ['page', null]);
     assert.deepEqual(session.told, []);
+});
+
+test('in fullscreen a sheet where the menu has no room beside its button', () => {
+    const below = { ...UPRIGHT, player: [0, 0, 411.4, 231.4], video: [0, 0, 411.4, 231.4], chat: [0, 231.4, 411.4, 508.6] };
+    const upright = open({ place: below, isFullscreen: true });
+    assert.deepEqual([upright.mark('menu-sheet'), upright.mark('menu-columns'), upright.value('--ynv-menu-sheet-height')], ['fullscreen', null, '183.4px']);
+    upright.opened();
+    assert.deepEqual([upright.mark('menu-sheet'), upright.failed('menuSheet')], ['fullscreen', 0]);
+    upright.closed();
+    upright.change({ view: [600, 960], player: [0, 0, 600, 338], video: [0, 0, 600, 338], chat: [0, 338, 600, 622] });
+    assert.equal(upright.mark('menu-sheet'), 'fullscreen', 'any phone held upright');
+    const beside = (width, height = 411.4) => ({ view: [width + 300, height], player: [0, 0, width, height], video: [0, 0, width, height], chat: [width, 0, 300, height] });
+    const session = open({ place: beside(300), isFullscreen: true });
+    assert.deepEqual([session.mark('control-places'), session.mark('menu-sheet')], ['fullscreen', 'fullscreen']);
+    session.change(beside(481.5));
+    assert.equal(session.mark('menu-sheet'), 'fullscreen');
+    session.change(beside(482));
+    assert.deepEqual([session.mark('menu-sheet'), session.blockOf('menuSheet')], [null, 'room-beside-button']);
+    // Without the button at the top the sheet would lie on it, and nothing could close the menu.
+    session.change(beside(400, 290));
+    assert.deepEqual([session.mark('control-places'), session.blockOf('menuSheet')], [null, 'controls-not-placed']);
+    assert.deepEqual([session.told, upright.told], [[], []]);
 });
 
 test('two columns from 632 of the player that can be seen, not of the screen', () => {
@@ -76,13 +98,13 @@ test('two columns from 632 of the player that can be seen, not of the screen', (
     }
     assert.equal(TWO_COLUMNS_PX, 632);
     const tablet = open({ place: { view: [800, 1280], player: [0, 0, 800, 450], video: [0, 0, 800, 450] } });
-    assert.deepEqual([tablet.blockOf('menuColumns'), tablet.blockOf('menuSheet')], ['not-landscape', 'not-upright'], 'a tablet held upright: order and background alone');
+    assert.deepEqual([tablet.blockOf('menuColumns'), tablet.blockOf('menuSheet')], ['not-landscape', 'room-beside-button'], 'a tablet held upright: order and background alone');
     const small = open({ place: { view: [560, 320], player: [0, 0, 560, 315], video: [0, 0, 560, 315] } });
-    assert.deepEqual([small.blockOf('menuColumns'), small.blockOf('menuSheet')], ['no-room', 'not-upright'], 'a small phone on its side');
+    assert.deepEqual([small.blockOf('menuColumns'), small.blockOf('menuSheet')], ['no-room', 'room-beside-button'], 'a small phone on its side');
     const upright = open();
     upright.enter({ view: [411.4, 840], player: [0, 0, 411.4, 840], video: [0, 304, 411.4, 231.4] });
     upright.wait();
-    assert.deepEqual([upright.blockOf('menuColumns'), upright.blockOf('menuSheet')], ['not-landscape', 'fullscreen'], 'fullscreen held upright');
+    assert.deepEqual([upright.blockOf('menuColumns'), upright.blockOf('menuSheet')], ['not-landscape', 'policy-agreed'], 'fullscreen held upright');
 });
 
 test('with a mouse nothing is read and nothing is written, and the menu is not listened to', () => {
@@ -253,7 +275,7 @@ test('turned while it is open: what does not fit goes at once, what is new waits
     session.change(UPRIGHT);
     assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], [null, null]);
     session.closed();
-    assert.equal(session.mark('menu-sheet'), 'on');
+    assert.equal(session.mark('menu-sheet'), 'page');
 });
 
 test('the slider is as long as there is room between its button and the seek bar', () => {

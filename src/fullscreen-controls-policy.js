@@ -101,7 +101,7 @@
             : follow(applied.need, time, count);
         const isTight = need.loose > width - need.group;
         // Placed for a finger (control-places-policy.js), they are not in this row.
-        const button = isTight && !snapshot.playerParts.isPlaced ? findButtonWidth(snapshot, width, need, need.group) : null;
+        const button = isTight && !snapshot.playerParts.places ? findButtonWidth(snapshot, width, need, need.group) : null;
         return { width, isTight, need, isOff, button };
     }
 

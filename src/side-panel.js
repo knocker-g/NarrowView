@@ -11,6 +11,8 @@
     const { classifyChatState } = typeof require === 'function'
         ? require('./chat-state.js') : global.YouTubeNarrowViewChatState;
 
+    const { isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
+
     const TOLERANCE_PX = 1.5;
     // A target that is still to be judged on devices.
     const WIDTH_SHARE = 0.35;
@@ -24,6 +26,9 @@
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
 
     const right = ({ left, width }) => left + width;
+
+    // Whether an open panel is below the player instead (panel-below.css asks for the same).
+    const isBelow = (snapshot) => snapshot.fullscreen.state === 'DOCUMENT' && snapshot.theatre?.isPanelBelow === true && isUpright(snapshot);
 
     // own: the width that the page gives to it, which is never exceeded.
     const findWidth = (view, own) => Math.min(Math.max(MIN_WIDTH_PX, view.width * WIDTH_SHARE), view.width * MAX_SHARE, own);
@@ -75,7 +80,7 @@
         // Holds before and after correcting.
         function findBlock(snapshot) {
             const { clientViewport: view } = snapshot;
-            if (view.width <= view.height) return 'not-landscape';
+            if (isUpright(snapshot)) return 'not-landscape';
             const state = classify(snapshot);
             if (state !== 'OPEN') return `${name}:${state}`;
             const other = findOther(snapshot);
@@ -122,7 +127,7 @@
         });
     }
 
-    const api = { TOLERANCE_PX, MIN_SHARE, findWidth, isAtEdge, isInside, classifyPlaylistState, classifyInfoState, findCover, describePanel };
+    const api = { TOLERANCE_PX, MIN_SHARE, isBelow, findWidth, isAtEdge, isInside, classifyPlaylistState, classifyInfoState, findCover, describePanel };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewSidePanel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

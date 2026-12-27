@@ -9,7 +9,8 @@
     const { computeVideoContent, computeFitCandidate, intersect } = isNode
         ? require('./video-content.js') : global.YouTubeNarrowViewVideoContent;
     const { classifyChatState } = isNode ? require('./chat-state.js') : global.YouTubeNarrowViewChatState;
-    const { findCover } = isNode ? require('./side-panel.js') : global.YouTubeNarrowViewSidePanel;
+    const { findCover, isBelow } = isNode ? require('./side-panel.js') : global.YouTubeNarrowViewSidePanel;
+    const { isUpright } = isNode ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const FEATURE = 'fullscreenVideo';
     const TOLERANCE_PX = 1.5; // rounding between client sizes and rects
@@ -26,6 +27,7 @@
     const QUIET_BLOCKS = Object.freeze([
         'chat:OFFSCREEN', 'player-outside-viewport', 'chat-not-beside-player', 'chat-outside-viewport',
         'playlist-not-beside-player', 'playlist-outside-viewport', 'info-not-beside-player', 'info-outside-viewport',
+        'chat-not-below-player', 'playlist-not-below-player', 'info-not-below-player',
         'candidate-not-visible', 'no-overlap', 'topmost-unknown', 'topmost:PLAYER', 'topmost:OTHER'
     ]);
     const CLOSED_CHAT = ['ABSENT', 'NOT_DISPLAYED', 'HIDDEN', 'COLLAPSED', 'OFFSCREEN'];
@@ -40,7 +42,9 @@
     function findBlock(snapshot) {
         const { clientViewport: view, elements, stage } = snapshot;
         const player = elements.player.rect;
-        if (view.width <= view.height) return 'not-landscape';
+        // On a screen held upright only where the panel is below the player (panel-below.css).
+        const isUnder = isBelow(snapshot);
+        if (!isUnder && isUpright(snapshot)) return 'not-landscape';
         const { name: cover, rect: panel, block } = findCover(snapshot);
         if (block) return block;
         for (const [name, box] of [['player', player], [cover, panel]]) {
@@ -49,8 +53,9 @@
         // The page already made room for the panel. Without that, its width
         // would have to be guessed.
         if (player.left < -TOLERANCE_PX || right(player) > view.width + TOLERANCE_PX) return 'player-outside-viewport';
-        if (player.width >= view.width - TOLERANCE_PX) return 'player-not-shrunk';
-        if (panel.left < right(player) - TOLERANCE_PX) return `${cover}-not-beside-player`;
+        if (isUnder ? player.height >= view.height - TOLERANCE_PX : player.width >= view.width - TOLERANCE_PX) return 'player-not-shrunk';
+        if (isUnder && panel.top < bottom(player) - TOLERANCE_PX) return `${cover}-not-below-player`;
+        if (!isUnder && panel.left < right(player) - TOLERANCE_PX) return `${cover}-not-beside-player`;
         if (right(panel) > view.width + TOLERANCE_PX) return `${cover}-outside-viewport`;
         // Offsets are only meaningful for a plain positioned box.
         if (!['absolute', 'relative'].includes(stage.video.position) ||
@@ -70,6 +75,9 @@
     // Returns a reason code, or null when the picture really is covered now.
     function findStartBlock(snapshot) {
         const { elements, stage } = snapshot;
+        // Below the player nothing of it has to cover the picture: a page that sizes it for the
+        // whole screen puts it into the middle of that, which is above, on or in the panel.
+        if (isBelow(snapshot)) return isEffective(snapshot) ? 'picture-of-the-page' : null;
         const { rect } = computeVideoContent(elements.video.rect, stage.video);
         const { name, rect: panel, top } = findCover(snapshot);
         const covered = intersect(rect, panel);
@@ -100,8 +108,12 @@
             width: candidate.width,
             height: candidate.height
         };
-        return Object.fromEntries(Object.entries(next).map(([name, value]) => [name,
-            applied && Math.abs(applied[name] - value) < REWRITE_PX ? applied[name] : round(value)]));
+        return {
+            // The style sheet asks for it: turned, the values of the other one have no effect.
+            place: isBelow(snapshot) ? 'below' : 'active',
+            ...Object.fromEntries(Object.entries(next).map(([name, value]) => [name,
+                applied && Math.abs(applied[name] - value) < REWRITE_PX ? applied[name] : round(value)]))
+        };
     }
 
     // Whether the video is where the correction wants it.
@@ -116,7 +128,7 @@
     function describeSituation(snapshot) {
         const { clientViewport, elements, identity } = snapshot;
         return JSON.stringify([
-            identity.rootKey, identity.frameKey, clientViewport.width, clientViewport.height,
+            identity.rootKey, identity.frameKey, clientViewport.width, clientViewport.height, isBelow(snapshot),
             // Another panel only while it is what the picture stays beside.
             ...['player', 'video', 'nativeChat', ...({ playlist: ['playlist'], info: ['infoPanel'] }[findCover(snapshot).name] ?? [])].map((name) => {
                 const { status, nodeId, rect } = elements[name];
