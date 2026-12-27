@@ -18,10 +18,14 @@
     const BUTTON_PX = 48;
     // The smallest player that has room for all. Upright: three buttons at the upper right
     // beside the one to play. In fullscreen: below the seek bar, seek bar, row, play, top, and
-    // six buttons for the video beside that of the playlist, 48 wide from 374 on and 36 at least.
+    // six buttons for the video, 48 wide from 374 on and 36 at least.
     const LEAST = Object.freeze({
-        page: Object.freeze({ width: 336, height: 165 }), fullscreen: Object.freeze({ width: 300, height: 298 })
+        page: Object.freeze({ width: 336, height: 165 }), fullscreen: Object.freeze({ width: 276, height: 298 })
     });
+    // With less than this that of the playlist does not fit beside those for the video. It goes
+    // into the row above, between the recommendations and the button for fullscreen.
+    const BESIDE_VIDEO_PX = 300;
+    const ROW_PX = 158; // the upper edge of that row above the lower edge of the bar
     // With a finger the seek bar takes touches from 11 below its lower edge to 29 above it.
     const SEEK_BELOW_PX = 11;
     const SEEK_ABOVE_PX = 29;
@@ -133,8 +137,10 @@
     }
 
     // At the right end below the seek bar, as high as the other buttons there.
+    const isInRow = (snapshot) => findRoom(snapshot).width < BESIDE_VIDEO_PX - REWRITE_PX;
     function findPlaylistPlace(snapshot) {
         const room = findRoom(snapshot);
+        if (isInRow(snapshot)) return { left: room.right - 2 * BUTTON_PX - 8, top: room.bottom - ROW_PX };
         return { left: room.right - BUTTON_PX, top: room.bottom - 4 - BUTTON_PX };
     }
 
@@ -147,7 +153,7 @@
         const { rect } = snapshot.elements.playlistButton;
         const [restX, restY] = [place.left - rect.left, place.top - rect.top];
         if (isSame && ((Math.abs(restX) < REWRITE_PX && Math.abs(restY) < REWRITE_PX) || steps >= MAX_STEPS)) return applied;
-        return { x: round(x + restX), y: round(y + restY), steps: steps + 1, place };
+        return { x: round(x + restX), y: round(y + restY), steps: steps + 1, place, isInRow: isInRow(snapshot) };
     }
 
     function planPanels(snapshot, applied = null) {
@@ -174,7 +180,7 @@
             ] : []),
             {
                 target: 'player', kind: 'attribute', name: 'data-ynv-panel-buttons',
-                value: [hasChat && 'chat', playlist && 'playlist'].filter(Boolean).join(' ')
+                value: [hasChat && 'chat', playlist && 'playlist', playlist?.isInRow && 'row'].filter(Boolean).join(' ')
             }
         ],
         findFailure(snapshot, { values }) {

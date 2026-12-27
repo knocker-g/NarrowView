@@ -211,6 +211,9 @@ test('rules: the limits', () => {
     assert.equal(findBlock(snapshotOf({ player: box(0, 56, 320, 160) })), null);
     assert.equal(findBlock(snapshotOf({ player: box(0, 56, 319, 160) })), 'player-too-small');
     assert.equal(findBlock(snapshotOf({ player: box(0, 56, 320, 159) })), 'player-too-small');
+    // On its side in fullscreen a phone 600 wide leaves 300 beside a panel.
+    assert.equal(findBlock(snapshotOf({ fullscreen: 'DOCUMENT', player: box(0, 0, 300, 360) })), null);
+    assert.equal(findBlock(snapshotOf({ fullscreen: 'DOCUMENT', player: box(0, 0, 299, 360) })), 'player-too-small');
     const [touch, opened, hints, theatre] = ['touchControls', 'openControls', 'buttonHints', 'theatreButton'].map(policyOf);
     assert.equal(touch.findFailure(snapshotOf({ play: { width: 46.5, height: 48 } })), null, 'rounding');
     assert.equal(touch.findFailure(snapshotOf({ play: { width: 48, height: 46 } })), 'not-effective');
@@ -222,7 +225,9 @@ test('rules: the limits', () => {
     assert.equal(theatre.findBlock(snapshotOf()), null);
     assert.equal(theatre.findBlock(snapshotOf({ view: [740, 740] })), 'not-upright');
     assert.equal(theatre.findBlock(snapshotOf({ fullscreen: 'DOCUMENT' })), 'not-upright');
-    assert.equal(theatre.findBlock(snapshotOf({ isFolded: false })), 'nothing-folded');
+    assert.equal(theatre.findBlock(snapshotOf({ isFolded: false })), null, 'a phone, whether the page has folded it or not');
+    assert.equal(theatre.findBlock(snapshotOf({ isFolded: false, view: [721.9, 1100] })), null);
+    assert.equal(theatre.findBlock(snapshotOf({ isFolded: false, view: [722, 1100] })), 'nothing-folded');
     const values = opened.plan(snapshotOf());
     assert.equal(values.height, 231);
     assert.equal(opened.plan(snapshotOf({ player: box(0, 55.6, 411, 231) }), values), values, 'half a pixel');
@@ -234,7 +239,7 @@ test('rules: the limits', () => {
 test('the style sheet: only under a finger, only what is marked, and never what the page seeks by', () => {
     const css = fs.readFileSync(path.join(__dirname, '../src/touch-controls.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const media = [...css.matchAll(/@media ([^{]+)\{/g)].map(([, query]) => query.trim());
-    assert.deepEqual(media, ['(pointer: coarse)', '(pointer: coarse) and (orientation: portrait)']);
+    assert.deepEqual(media, ['(pointer: coarse)', '(pointer: coarse) and (max-width: 721.98px) and (orientation: portrait)', '(pointer: coarse) and (orientation: portrait)']);
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*:[^{}]*)\}/g)].map(([, selector, body]) => [selector.replace(/@media[^{]*\{/, '').trim(), body]);
     assert.ok(rules.length > 15);
     for (const [selector, body] of rules) {
@@ -246,7 +251,7 @@ test('the style sheet: only under a finger, only what is marked, and never what 
     }
     const hidden = rules.filter(([, body]) => /display: none|visibility: hidden/.test(body)).map(([selector]) => selector);
     assert.equal(hidden.length, 2, 'an explanation, and the theatre mode while it is off');
-    assert.match(hidden[1], /\[default-layout\]:not\(\[theater\]\)/);
+    assert.match(hidden[1], /:is\(\[default-layout\], \[is-single-column\]\):not\(\[theater\]\):not\(\[fixed-panels\]\)/);
     // Both ways to tell an explanation leave out the picture and the time while seeking.
     assert.deepEqual([hidden[0].match(/\.ytp-tooltip(?![\w-])/g).length, hidden[0].match(/:not\(\.ytp-preview\):not\(\.ytp-tooltip-progress-bar-style\)/g).length], [2, 2]);
     assert.equal(FOLDED, 'ytp-xsmall-width-mode');

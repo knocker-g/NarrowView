@@ -32,14 +32,14 @@
 
     /* --- the row, and what goes from it to other places --- */
 
+    /* As wide as the player shows. The bar is as wide as the page has last measured: after it
+       has moved its panel that can be 100 in a player of 411, or more than the player has. The
+       seek bar keeps the width by which the page turns a touch into a time. */
     #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls {
         position: relative !important;
         top: calc(-1 * var(--ynv-lift)) !important;
-        pointer-events: none;
-    }
-
-    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls {
         width: var(--ynv-places-width) !important;
+        pointer-events: none;
     }
 
     #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls :is(button, a, input, .ytp-time-wrapper, .ytp-volume-panel) {
@@ -70,7 +70,7 @@
     }
 
     :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-time-display {
-        max-width: calc(var(--ynv-places-width) / 2 - 32px);
+        max-width: calc(var(--ynv-places-width) / 2 - 24px);
     }
 
     :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-chapter-container {
@@ -283,7 +283,7 @@
 
     /* --- fullscreen: chat and playlist at the right end below the seek bar --- */
 
-    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-panel-buttons~="playlist"] .ytp-fullscreen-quick-actions {
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-panel-buttons~="playlist"]:not([data-ynv-panel-buttons~="row"]) .ytp-fullscreen-quick-actions {
         --ynv-quick-end: 48px;
     }
 

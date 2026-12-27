@@ -281,16 +281,21 @@ test('rules: where it stays away, and at which size it begins', () => {
         [{ isTouch: false }, 'no-touch-input'], [{ isKnown: false }, 'unknown-look'], [{ view: [411, 411] }, 'not-landscape'], [{ isFolded: true }, 'folded'],
         [{ player: box(400, 0, 600, 411.4) }, 'player-outside-viewport'], [{ player: box(20, 0, 600, 411.4) }, 'bar-not-in-player'],
         [{ bar: box(12, 339.4, 576, 0) }, 'bar-not-in-player'], [{ player: box(0, 113.4, 600, 298), bar: box(12, 339, 576, 72) }, 'player-too-small'],
-        [{ player: box(0, 0, 323, 411.4) }, 'player-too-small']
+        [{ player: box(0, 0, 299, 411.4) }, 'player-too-small']
     ]) assert.equal(findBlock(snapshotOf(change)), reason);
     assert.equal(findBlock(snapshotOf({ player: box(0, 113.4, 600, 298) })), null);
-    assert.equal(findBlock(snapshotOf({ player: box(0, 0, 324, 411.4) })), null);
+    assert.equal(findBlock(snapshotOf({ player: box(0, 0, 300, 411.4) })), null, '600 wide, half of it a panel');
     const page = (width, height) => snapshotOf({ fullscreen: 'NONE', isFolded: true, view: [411, 740], player: box(0, 0, width, height), bar: box(12, height - 72, width - 24, 72) });
     assert.deepEqual([findBlock(page(360, 165)), findBlock(page(359, 165)), findBlock(page(360, 164))], [null, 'player-too-small', 'player-too-small']);
     const values = plan(snapshotOf());
     assert.deepEqual(values, { kind: 'fullscreen', width: 576, height: 411.4 });
     assert.equal(plan(snapshotOf({ player: box(0, 0, 600.4, 411.4) }), values), values, 'half a pixel');
     assert.deepEqual(plan(snapshotOf({ bar: box(12, 339.4, 900, 72) }), values), values, 'however wide the bar of the page is');
+    // The page has moved its panel and has not measured since: its bar is short, the player is not.
+    assert.equal(plan(page(411, 231)).width, 387);
+    const stale = page(411, 231);
+    stale.elements.controlBar = box(12, 159, 100, 72);
+    assert.deepEqual([findBlock(stale), plan(stale).width], [null, 387]);
     assert.equal(plan(snapshotOf({ fullscreen: 'NONE' }), values).kind, 'page');
 });
 
@@ -326,7 +331,7 @@ test('rules: the chat and the playlist', () => {
     assert.equal(findStartBlock(at({ count: 2, pressed: null })), 'no-panel-button');
     assert.equal(findStartBlock({ ...at(chat), elements: { ...at(chat).elements, nativeChat: { status: 'MISSING' } } }), 'no-panel-button');
     const first = plan(at(chat, box(500, 20, 48, 48)));
-    assert.deepEqual(first, { hasChat: true, count: 2, playlist: { x: 40, y: 339.4, steps: 1, place: { left: 540, top: 359.4 } } });
+    assert.deepEqual(first, { hasChat: true, count: 2, playlist: { x: 40, y: 339.4, steps: 1, place: { left: 540, top: 359.4 }, isInRow: false } });
     assert.equal(plan(at(chat, box(540, 359.4, 48, 48)), first), first);
     // Its button is pressed a moment before the chat is there, which changes nothing.
     assert.equal(plan(at({ count: 2, pressed: 'false' }, box(540, 359.4, 48, 48)), first), first);
@@ -336,6 +341,12 @@ test('rules: the chat and the playlist', () => {
     assert.equal(values.playlist.steps, 3, 'it does not run after the button forever');
     assert.equal(plan(at({ count: 0, pressed: null })), null);
     assert.deepEqual(toOperations(first).map(({ name, value }) => [name, value]), [['--ynv-playlist-x', '40px'], ['--ynv-playlist-y', '339.4px'], ['data-ynv-panel-buttons', 'chat playlist']]);
+    // Beside the buttons for the video from 324 on, below that in the row above the seek bar.
+    const narrow = (width) => plan(at(chat, box(100, 20, 48, 48), { player: box(0, 0, width, 360), bar: box(12, 288, width - 24, 72) }));
+    assert.deepEqual([narrow(324).playlist.isInRow, narrow(324).playlist.place], [false, { left: 264, top: 308 }]);
+    assert.deepEqual([narrow(323).playlist.isInRow, narrow(300).playlist.place], [true, { left: 184, top: 202 }]);
+    assert.deepEqual([narrow(323), narrow(324)].map((value) => toOperations(value).at(-1).value), ['chat playlist row', 'chat playlist']);
+    assert.equal(findBlock(at(chat, null, { player: box(0, 0, 299, 360), bar: box(12, 288, 275, 72) })), 'player-too-small');
 });
 
 test('the style sheet: only under a finger, only with both marks, and never what the page seeks by', () => {

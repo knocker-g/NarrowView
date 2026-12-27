@@ -13,25 +13,29 @@
     const TOLERANCE_PX = 1.5;
     const BUTTON_PX = 48;
     const MIN_WIDTH_PX = 320;
+    // Beside a panel in fullscreen on the smallest phones: 600 wide, of which 300 are the panel.
+    const MIN_FULLSCREEN_WIDTH_PX = 300;
     const MIN_HEIGHT_PX = 160;
+    const PHONE_WIDTH_PX = 721.98; // up to here theatre-chat.css puts the chat below the player
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
 
     const round = (value) => Math.round(value * 100) / 100;
     const mark = (name, value = 'on') => ({ target: 'player', kind: 'attribute', name: `data-ynv-${name}`, value });
 
-    function findBlock({ elements, touchControls }) {
+    function findBlock({ elements, fullscreen, touchControls }) {
         if (!touchControls.isTouch) return 'no-touch-input';
         if (!touchControls.isKnown) return 'unknown-look';
         const { width, height } = elements.player.rect;
-        return width < MIN_WIDTH_PX || height < MIN_HEIGHT_PX ? 'player-too-small' : null;
+        const least = fullscreen.state === 'NONE' ? MIN_WIDTH_PX : MIN_FULLSCREEN_WIDTH_PX;
+        return width < least || height < MIN_HEIGHT_PX ? 'player-too-small' : null;
     }
 
-    // Only where the page has folded it away. In a landscape or on a larger screen the
-    // button is that of the page.
+    // On a phone, where the page may have folded it away. In a landscape or on a larger screen
+    // the button is that of the page.
     function findOtherThanUpright(snapshot) {
         const { clientViewport: { width, height }, fullscreen, touchControls } = snapshot;
         if (width >= height || fullscreen.state !== 'NONE') return 'not-upright';
-        return touchControls.isFolded ? null : 'nothing-folded';
+        return touchControls.isFolded || width <= PHONE_WIDTH_PX ? null : 'nothing-folded';
     }
 
     // As far as the bar is up from the lower edge, as it is over the recommendations.

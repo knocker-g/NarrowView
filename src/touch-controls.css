@@ -163,12 +163,15 @@
 
 /* --- the theatre mode on a phone held upright --- */
 
-/* The state is that of the page. Where it cannot be told neither rule matches. */
-@media (pointer: coarse) and (orientation: portrait) {
-    :root:not(:fullscreen) ytd-watch-flexy[default-layout]:not([theater]) #movie_player[data-ynv-theatre-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-size-button {
+/* The state is that of the page. Where it cannot be told neither rule matches. In a single
+   column the page has no layout of its own for "no theatre mode", so that is told by both. */
+@media (pointer: coarse) and (max-width: 721.98px) and (orientation: portrait) {
+    :root:not(:fullscreen) ytd-watch-flexy:is([default-layout], [is-single-column]):not([theater]):not([fixed-panels]) #movie_player[data-ynv-theatre-button] .ytp-chrome-bottom .ytp-right-controls .ytp-size-button {
         display: none !important;
     }
+}
 
+@media (pointer: coarse) and (orientation: portrait) {
     :root:not(:fullscreen) ytd-watch-flexy[theater] #movie_player[data-ynv-theatre-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-size-button {
         display: inline-block;
     }
