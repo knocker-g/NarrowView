@@ -693,7 +693,7 @@
                 status: STATUS.MEASURED, isTouch: true, isMarked: has(THEATRE_MARKER), isPanelBelow: has(BELOW_MARKER),
                 ...Object.fromEntries(Object.entries(ARRANGEMENT).map(([name, attribute]) => [name, has(attribute)])),
                 panelWidth: panelWidth > 0 ? panelWidth : null,
-                isScreenPortrait: allFinite([width, height]) ? width < height : null, screenWidth: width ?? null
+                isScreenPortrait: allFinite([width, height]) ? width < height : null, screenWidth: width ?? null, screenHeight: height ?? null
             };
         }
 

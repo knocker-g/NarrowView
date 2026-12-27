@@ -65,10 +65,10 @@ const PANEL = box(0, 231, 411, 526);
 // The page has put the picture into the middle of the whole screen.
 const OLD = box(0, 263, 411, 231);
 
-function snapshotOf({ view = [411, 757], isScreenPortrait = true, isPanelBelow = true, fullscreen = 'DOCUMENT', isTouch = true, player = PLAYER, chat = PANEL, picture = OLD, size = [1920, 1080], ...elements } = {}) {
+function snapshotOf({ view = [411, 757], isScreenPortrait = true, isPanelBelow = true, fullscreen = 'DOCUMENT', isTouch = true, screenHeight = null, player = PLAYER, chat = PANEL, picture = OLD, size = [1920, 1080], ...elements } = {}) {
     return {
         identity: { rootKey: 1, frameKey: 1 }, clientViewport: { ...MEASURED, width: view[0], height: view[1] }, fullscreen: { ...MEASURED, state: fullscreen, containsChat: true, containsVideo: true },
-        theatre: { ...MEASURED, isTouch, isPanelBelow, isScreenPortrait },
+        theatre: { ...MEASURED, isTouch, isPanelBelow, isScreenPortrait, screenHeight },
         elements: {
             player: { ...MEASURED, rect: player }, video: { ...MEASURED, rect: picture }, chatPanel: { ...MEASURED, rect: chat },
             nativeChat: { ...MEASURED, rect: chat, computed: {} }, playlist: { status: 'MISSING' }, infoPanel: { status: 'MISSING' }, ...elements
@@ -102,6 +102,8 @@ test('rules: it stays away without a finger and without room, and not for a keyb
     assert.equal(findBlock(snapshotOf({ view: [411, 439] })), 'no-room');
     assert.equal(findBlock(snapshotOf({ view: [411, 440] })), null);
     assert.equal(findBlock(snapshotOf({ view: [411, 394] })), null, 'a keyboard');
+    assert.equal(findBlock(snapshotOf({ view: [360, 385], screenHeight: 740 })), null, 'and one that leaves more height than width');
+    assert.equal(findBlock(snapshotOf({ view: [360, 385], screenHeight: 430 })), 'no-room');
     assert.equal(findBlock(snapshotOf({ view: [757, 411] })), null, 'on its side it has no effect');
 });
 

@@ -16,11 +16,11 @@
     const MIN_HEIGHT_PX = 440;
     const bottom = ({ top, height }) => top + height;
 
-    // Asked for only while the height is that of the screen. A keyboard makes it less for a
-    // while, and nothing is to change place then.
+    // Goes by the screen. A keyboard makes the page lower for a while, also one that stays higher
+    // than wide, and nothing is to change place then.
     function findBlock({ clientViewport: view, theatre }) {
         if (!theatre.isTouch) return 'no-touch-input';
-        return view.width <= view.height && view.height < MIN_HEIGHT_PX ? 'no-room' : null;
+        return view.width <= view.height && Math.max(view.height, theatre.screenHeight ?? 0) < MIN_HEIGHT_PX ? 'no-room' : null;
     }
 
     // Only while it has an effect. Not where the panel is from left to right: it slides in.
