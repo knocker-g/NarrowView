@@ -21,6 +21,7 @@
         "src/feature-capability.js",
         "src/lifecycle.js",
         "src/video-content.js",
+        "src/player-room.js",
         "src/chat-state.js",
         "src/overflow-analysis.js",
         "src/diagnostic-recorders.js",

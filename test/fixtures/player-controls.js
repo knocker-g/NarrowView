@@ -13,7 +13,8 @@ const GAP = 4; // on both sides of each part
 
 // left: the parts of the left side. chapter: the width of a title that gives way.
 function addControls({ player, document, view }, { left = ['play', 'mute', 'time'], time = WIDTHS.time, chapter = 0, isEffective = true } = {}) {
-    const state = { left, time, chapter, isEffective, above: null, hasGrid: true };
+    // barWidth: as the page has left it, when it has not followed the size of the player.
+    const state = { left, time, chapter, isEffective, above: null, hasGrid: true, barWidth: null };
     const make = (parent, className, getBox) => {
         const element = new FakeElement('div', { classes: className ? [className] : [] });
         Object.defineProperty(element, 'rect', {
@@ -32,20 +33,23 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
     const barBox = () => ({
         left: base().left + BAR.inset, top: base().top + base().height - BAR.height, height: BAR.height,
         // The width of the window, not that of the player.
-        width: (document.fullscreenElement ? Math.floor(view().width) : base().width) - 2 * BAR.inset + 1
+        width: state.barWidth ?? (document.fullscreenElement ? Math.floor(view().width) : base().width) - 2 * BAR.inset + 1
     });
     const rowBox = () => {
         const { left, top, width } = barBox();
         const own = isOn(row, 'data-ynv-fullscreen-controls') ? value(row, '--ynv-controls-width') : width;
         return { left, top: top + BAR.height - BAR.rowHeight, width: own, height: BAR.rowHeight };
     };
-    const leftBox = () => ({ ...rowBox(), width: rowBox().width - RIGHT_WIDTH });
-    const rightBox = () => ({ ...rowBox(), left: rowBox().left + rowBox().width - RIGHT_WIDTH, width: RIGHT_WIDTH });
+    const mark = () => isOn(row, 'data-ynv-fullscreen-controls') ?? '';
+    const button = () => (mark().includes('narrow') ? value(row, '--ynv-controls-button') : 48);
+    const rightWidth = () => RIGHT_WIDTH - 3 * (48 - button());
+    const leftBox = () => ({ ...rowBox(), width: rowBox().width - rightWidth() });
+    const rightBox = () => ({ ...rowBox(), left: rowBox().left + rowBox().width - rightWidth(), width: rightWidth() });
     const partBox = (name) => () => {
         const index = state.left.indexOf(name);
         if (index < 0) return null;
-        const gap = isOn(row, 'data-ynv-fullscreen-controls') === 'tight' ? 0 : GAP;
-        const width = (part) => (part === 'time' ? state.time : WIDTHS[part]);
+        const gap = mark().includes('tight') ? 0 : GAP;
+        const width = (part) => (part !== 'time' ? button() : mark().includes('narrow') ? state.time - 24 : state.time);
         const start = state.left.slice(0, index).reduce((sum, part) => sum + width(part) + 2 * gap, gap);
         return { ...rowBox(), left: rowBox().left + start, width: width(name) };
     };
@@ -55,7 +59,14 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
     const row = make(bar, 'ytp-chrome-controls', rowBox);
     const leftControls = make(row, 'ytp-left-controls', leftBox);
     for (const name of ['previous', 'play', 'next', 'mute']) make(leftControls, 'ytp-button', partBox(name));
-    make(leftControls, 'ytp-time-wrapper', partBox('time'));
+    const timeDisplay = make(leftControls, 'ytp-time-display', partBox('time'));
+    const timeBox = make(timeDisplay, 'ytp-time-wrapper', partBox('time'));
+    // The box around it has a margin of 16 inside at each end.
+    const timeText = make(timeBox, 'ytp-time-contents', () => {
+        const box = partBox('time')();
+        return box && { ...box, left: box.left + (box.width - state.time + 32) / 2, width: state.time - 32 };
+    });
+    Object.defineProperty(timeText, 'scrollWidth', { get: () => state.time - 32 });
     make(leftControls, 'ytp-chapter-title', () => {
         if (!state.chapter) return null;
         const last = partBox(state.left.at(-1))();
@@ -63,6 +74,9 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
         return { ...rowBox(), left: from, width: Math.max(0, Math.min(state.chapter, leftBox().left + leftBox().width - from)) };
     });
     const rightControls = make(row, 'ytp-right-controls', rightBox);
+    for (const index of [0, 1, 2]) {
+        make(rightControls, 'ytp-button', () => ({ ...rightBox(), left: rightBox().left + 4 + index * button(), width: button() }));
+    }
     make(player, 'ytp-volume-popover', () => state.above);
     const gridButtons = make(player, 'ytp-fullscreen-grid-buttons-container', () => {
         if (!state.hasGrid) return null;
@@ -79,7 +93,7 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
     const parts = () => [...leftControls.children].filter(({ rect }) => rect?.[2] > 0).map(read);
     const meets = (a, b) => a.left < b.left + b.width - 1 && a.left + a.width - 1 > b.left && a.top < b.top + b.height - 1 && a.top + a.height - 1 > b.top;
     return {
-        state, bar, seekBar, controlRow: row, leftControls, rightControls, gridButtons, gridButton, read, parts,
+        state, bar, seekBar, timeDisplay, controlRow: row, leftControls, rightControls, gridButtons, gridButton, read, parts,
         elements: [bar, row, leftControls, rightControls, gridButtons, gridButton, ...leftControls.children],
         // Whether a touch on the middle of it arrives: it is cut off at the edge of the player.
         isReachable: (name) => {
@@ -88,7 +102,7 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
         },
         // How far a finger still means the seek bar, above the upper edge of the bar.
         isOnSeekBar: () => gridButton.rect && read(gridButton).top < barBox().top && read(gridButton).top + 48 > barBox().top - 29,
-        isRowInPlayer: () => read(rightControls).left + RIGHT_WIDTH <= base().left + base().width + 0.5,
+        isRowInPlayer: () => read(rightControls).left + rightWidth() <= base().left + base().width + 0.5,
         hasOverlap: () => {
             const all = [...parts(), read(rightControls), ...(gridButton.rect ? [read(gridButton)] : [])];
             return all.some((a, index) => all.slice(index + 1).some((b) => meets(a, b)));

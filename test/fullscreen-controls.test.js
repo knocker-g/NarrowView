@@ -213,6 +213,97 @@ test('closing the chat gives the page its own controls back, and opening it corr
     assert.deepEqual(session.told, []);
 });
 
+// The page sizes the bar one step late: as wide as beside the chat after that is closed.
+const BESIDE = 497.4;
+const isAtEnd = ({ buttons, player }) => {
+    const { left, width } = buttons.read(buttons.rightControls);
+    return Math.abs(left + width - (player.rect[1] + player.rect[2] - 12)) < 1;
+};
+
+test('closing the chat while the page leaves its bar as it was: the buttons go to the end of the player', () => {
+    const session = enter({ left: FULL });
+    const { state } = session.buttons;
+    for (let count = 0; count < 3; count += 1) {
+        state.barWidth = BESIDE;
+        session.change(CLOSED);
+        assert.deepEqual([session.marks()[0], isAtEnd(session), session.buttons.hasOverlap()], ['active', true, false]);
+        assert.ok(Math.abs(session.value('--ynv-controls-width') - 899.4) < 0.1);
+        state.barWidth = null;
+        session.change({});
+        assert.deepEqual([session.marks()[0], isAtEnd(session), reachable(session).length], ['active', true, 3]);
+    }
+    state.barWidth = BESIDE;
+    session.change(CLOSED);
+    // The page catches up: nothing of it stays.
+    state.barWidth = null;
+    session.change(CLOSED);
+    assert.deepEqual([session.marks()[0], session.buttons.controlRow.style.getPropertyValue('--ynv-controls-width'), isAtEnd(session)], [null, '', true]);
+    assert.deepEqual([session.buttons.seekBar.writes, session.buttons.bar.writes, session.told], [0, 0, []]);
+});
+
+test('a bar that stays short, through other videos, a turn and back to the page', () => {
+    const session = enter({ left: FULL });
+    session.buttons.state.barWidth = BESIDE;
+    session.change(CLOSED);
+    for (const id of ['B', 'C', 'D', 'E']) {
+        session.visit(id, '&list=PLsecret');
+        assert.deepEqual([isAtEnd(session), session.buttons.hasOverlap()], [true, false], id);
+    }
+    session.change({ view: [411.4, 923.4], player: [0, 0, 411.4, 231], chat: [0, 231, 411.4, 692] });
+    assert.equal(session.isClean(), true);
+    session.change(CLOSED);
+    assert.equal(isAtEnd(session), true);
+    session.exit();
+    session.wait();
+    assert.equal(session.isClean(), true);
+    const { features } = session.runtime.getStatus();
+    assert.deepEqual([features.fullscreenControls.failedVideos, features.fullscreenGrid.failedVideos], [0, 0]);
+});
+
+test('the class of the time tells a live video, and the button between the groups gives way to its longer text', () => {
+    const session = open({ left: ['play', 'time'], time: 60 });
+    session.enter(CLOSED);
+    session.wait();
+    assert.equal(session.marks()[1], null, 'enough room');
+    const { state, timeDisplay } = session.buttons;
+    const tell = (name, time) => {
+        state.time = time;
+        const count = session.browser.changeAttribute(timeDisplay, 'class', name);
+        session.wait();
+        return count;
+    };
+    tell('ytp-time-display ytp-live', 300);
+    assert.deepEqual([session.marks()[1], session.buttons.hasOverlap()], ['raised', false]);
+    tell('ytp-time-display', 60);
+    assert.deepEqual([session.marks()[1], session.buttons.hasOverlap()], [null, false], 'an archive after it');
+    session.exit();
+    session.wait();
+    assert.equal(tell('ytp-time-display ytp-live', 300), 0, 'only in fullscreen');
+});
+
+test('the end of the time is never cut off: the buttons get less wide, and wide again', () => {
+    const NARROW = { player: [0, 36, 440, 411.4], chat: [440, 60, 483.4, 596] };
+    const session = enter({ left: FULL, time: 137 });
+    const { buttons } = session;
+    const isWhole = () => { const time = buttons.read(buttons.timeDisplay), group = buttons.read(buttons.rightControls); return time.left + time.width <= group.left + 1; };
+    assert.deepEqual([session.marks()[0], isWhole()], ['tight', true]);
+    session.change(NARROW);
+    assert.deepEqual([session.marks()[0], isWhole(), buttons.hasOverlap()], ['tight narrow', true, false]);
+    const { writes } = buttons.controlRow;
+    session.change();
+    session.change();
+    assert.equal(buttons.controlRow.writes, writes, 'it does not go to and fro');
+    // 416 without the time (105), what is around it (8) and the margins of the right group (8), for 7 buttons.
+    assert.equal(session.value('--ynv-controls-button'), 42);
+    session.change({});
+    assert.deepEqual([session.marks()[0], isWhole(), session.value('--ynv-controls-button')], ['tight', true, NaN]);
+    // Also where the page has made the bar as it should be.
+    session.buttons.state.barWidth = 416;
+    session.buttons.state.time = 137;
+    session.change(NARROW);
+    assert.deepEqual([session.marks()[0], isWhole()], ['tight narrow', true]);
+});
+
 test('any other width of a panel is followed', () => {
     const session = enter({ left: ['play', 'mute', 'time'] });
     for (const width of [600.4, 480, 700, 521.4]) {
@@ -383,6 +474,49 @@ test('rules: where the row of buttons is left alone', () => {
     assert.equal(controlsPolicy.findFailure(snapshotOf({ right: box(5, 363, 152, 48) }), null), 'not-effective');
 });
 
+test('rules: what counts as short, and what only the buttons have shown', () => {
+    const { findStartBlock, findFailure, plan } = controlsPolicy;
+    const full = (bar, right, more = {}) => {
+        const snapshot = snapshotOf({ player: box(0, 0, 923.4, 411.4), bar: box(12, 353, bar, 58), right: box(right, 363, 152, 48) });
+        return { ...snapshot, playerParts: { ...snapshot.playerParts, ...more } };
+    };
+    // The room ends at 911.4.
+    assert.equal(findStartBlock(full(876, 736)), 'controls-fit', '23.4 before it, as a margin can be');
+    assert.equal(findStartBlock(full(875, 735)), null);
+    assert.deepEqual(plan(full(875, 735)).width, 899.4);
+    assert.deepEqual([findFailure(full(576, 436)), findFailure(full(576, 759.4))], ['not-effective', null]);
+    // The bar is right, and the buttons are not at its end: held for this width only.
+    const seen = plan(full(899, 436));
+    assert.deepEqual([seen.width, seen.isOff], [899.4, true]);
+    assert.equal(plan(full(899, 759.4), seen).isOff, true, 'it cannot be seen any more, so it stays');
+    assert.equal(plan({ ...full(1000, 759.4), elements: { ...full(976, 860).elements, player: box(0, 0, 1000, 411.4) } }, seen), null, 'another width');
+    // The text of the time reaches under the right group.
+    assert.equal(findStartBlock(full(899, 759.4, { time: { left: 650, width: 110 } })), 'controls-fit');
+    assert.equal(findStartBlock(full(899, 759.4, { time: { left: 650, width: 112 } })), null);
+});
+
+test('rules: less wide buttons, within limits, and with what comes later', () => {
+    const { plan, toOperations } = controlsPolicy;
+    const at = (player, time, count = 3) => {
+        const left = [48, 48, 48, 48, time + 32].map((width, index) => ({ left: 16 + index * 56, top: 363, width, height: 48 }));
+        const snapshot = snapshotOf({ player: box(0, 0, player, 411.4), left, right: box(760, 363, count * 48 + 8, 48) });
+        return { ...snapshot, playerParts: { ...snapshot.playerParts, time: { left: 256, width: time }, right: Array(count).fill({ left: 0, top: 363, width: 48, height: 48 }) } };
+    };
+    assert.equal(plan(at(521.4, 113)).button, null, 'without the gaps all fits');
+    const values = plan(at(440, 113));
+    assert.deepEqual([values.isTight, values.button], [true, 41]);
+    assert.equal(plan(at(380, 113)).button, 36, 'not less');
+    assert.equal(plan(at(440, 113), values).need, values.need);
+    assert.deepEqual([plan(at(440, 133), values).button, plan(at(440, 113, 4), values).button], [38, 36]);
+    assert.equal(plan(at(440, 30), values).button, null);
+    assert.deepEqual(toOperations(values).map(({ name, value }) => [name, value]), [
+        ['--ynv-controls-width', '416px'], ['--ynv-controls-button', '41px'], ['data-ynv-fullscreen-controls', 'tight narrow']]);
+    // A box that has given way already, with its text cut off, needs as much.
+    const cut = at(440, 113);
+    cut.playerParts.left[4].width = 24;
+    assert.equal(plan(cut).button, 41);
+});
+
 test('rules: half a pixel changes nothing that is written', () => {
     const values = controlsPolicy.plan(snapshotOf());
     assert.deepEqual([values.width, values.isTight], [497.4, false]);
@@ -404,6 +538,10 @@ test('rules: when the button is in the way, and where it goes', () => {
     // The right group is about to come to 357.4, wherever it is now.
     assert.equal(findStartBlock(snapshotOf({ grid: box(302, 363, 48, 48) })), null);
     assert.equal(findStartBlock(snapshotOf({ grid: box(301, 363, 48, 48) })), 'enough-room');
+    // Where the group really is, when it is not at the end of the player.
+    const early = { player: box(0, 0, 923.4, 411.4), grid: box(437.7, 363, 48, 48) };
+    assert.equal(findStartBlock(snapshotOf({ ...early, right: box(493, 363, 152, 48) })), null);
+    assert.equal(findStartBlock(snapshotOf({ ...early, right: box(494, 363, 152, 48) })), 'enough-room');
     // Moved: judged by where the page would put it, and it needs twice the room to go back.
     const moved = (width, player) => snapshotOf({ left: left(width), grid: box(12, 268, 48, 48), ...(player && { player: box(0, 0, player, 411.4) }) });
     assert.equal(plan(moved(100), values), values);

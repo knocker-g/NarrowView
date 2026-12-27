@@ -268,6 +268,16 @@ function createBrowser({ href, root = null, visualViewport = true, navigation = 
                 .filter((observer) => [...observer.targets].some(([target, options]) => covers(target, options)))
                 .forEach((observer) => observer.callback([record]));
         },
+        // Sets it and delivers a record to those that observe it. Returns how many do.
+        changeAttribute(target, attributeName, value) {
+            target.attributes[attributeName] = value;
+            const observing = [...observers.mutation].filter((observer) => {
+                const { attributes, attributeFilter } = observer.targets.get(target) ?? {};
+                return attributes && (!attributeFilter || attributeFilter.includes(attributeName));
+            });
+            observing.forEach((observer) => observer.callback([{ type: 'attributes', target, attributeName }]));
+            return observing.length;
+        },
         listenerCount: () => [window, window.navigation, window.visualViewport, window.screen.orientation]
             .reduce((sum, target) => sum + (target?.listenerCount ?? 0), 0) +
             [...documentListeners.values()].reduce((sum, set) => sum + set.size, 0)

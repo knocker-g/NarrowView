@@ -10,6 +10,8 @@
 //
 // It decides last, by where the other controls are, and none of them depends on it.
 (function (global) {
+    const { findRoom } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
+
     const FEATURE = 'fullscreenGrid';
     const TOLERANCE_PX = 1.5;
     const REWRITE_PX = 0.5;
@@ -32,7 +34,7 @@
     });
 
     // Where the right group is, or is about to come when it still sticks out of the player.
-    const findGroupLeft = ({ player, bar, group }) => right(player) - (bar.left - player.left) - group.width;
+    const findGroupLeft = ({ player, bar, group }) => Math.min(group.left, findRoom(player, bar).right - group.width);
     const findReach = ({ playerParts: { left, flexible } }) => Math.max(0, ...[...left, ...flexible].map(right));
 
     const hasBox = ({ elements }) => elements.gridButton?.rect?.width > 0 && elements.gridButton.rect.height > 0;

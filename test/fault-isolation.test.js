@@ -144,6 +144,7 @@ const NEEDED_BY = {
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/chat-state.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/player-room.js': ['fullscreenControls', 'fullscreenGrid'],
     'src/video-content.js': ['fullscreenChat', 'fullscreenVideo', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
 };

@@ -82,8 +82,11 @@
     const CHAT_PANEL = '#panels-full-bleed-container';
     // Parts of the left side that keep their width, those that give way, and what can
     // come up above the row.
-    const LEFT_PARTS = '.ytp-button:not(.ytp-chapter-title), .ytp-time-wrapper';
+    const LEFT_PARTS = '.ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
     const FLEXIBLE_PARTS = '.ytp-chapter-title';
+    const TIME_BOX = '.ytp-time-wrapper';
+    // Its class tells a live video from another one, and no size that is observed does.
+    const TIME_DISPLAY = '.ytp-time-display';
     const PARTS_ABOVE = '.ytp-volume-popover, .ytp-fullscreen-quick-actions button';
     // The page hides the controls by itself after a while. The button between the
     // groups has no box then, while the others only get transparent.
@@ -389,8 +392,15 @@
                     return { left, top, width, height };
                 }).filter(({ width, height }) => width > 0 && height > 0);
             const left = locatePlayerBox(root, 'leftControls').element;
+            // Its content, which is as wide as it needs also where the box around it is cut off.
+            const time = [...(left?.querySelector(TIME_BOX)?.children ?? [])].filter(isRendered).map((part) => {
+                const { left: from, width } = part.getBoundingClientRect();
+                return { left: from, width: Math.max(width, part.scrollWidth || 0) }; // a block is cut off with its box
+            });
+            const start = Math.min(...time.map(({ left: from }) => from));
             return {
-                status: STATUS.MEASURED, left: list(left, LEFT_PARTS), flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
+                status: STATUS.MEASURED, left: list(left, LEFT_PARTS), right: list(locatePlayerBox(root, 'rightControls').element, '.ytp-button'),
+                time: time.length ? { left: start, width: Math.max(...time.map(({ left: from, width }) => from + width)) - start } : null, flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
                 isGridOpen: player.matches(GRID_OPEN), isAutoHidden: player.matches(AUTO_HIDDEN)
             };
         }
@@ -1398,6 +1408,8 @@
                     { target, options: { attributes: true, attributeFilter: [DOM_VIDEO_ID_ATTRIBUTE, 'hidden'] } }
                 ]),
                 ...[...parents].map((target) => ({ target, options: { childList: true } })),
+                ...(isReadingFullscreen() ? roots.map((root) => find(root, 'player')?.querySelector(TIME_DISPLAY)).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: ['class'] } })) : []),
                 // The chat can be toggled without a size change. The playlist is of
                 // interest for diagnosis only.
                 ...roots.flatMap((root) => {
