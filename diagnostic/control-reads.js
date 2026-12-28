@@ -44,7 +44,7 @@
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer', 'chat-still',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-panel', 'fullscreen-controls', 'fullscreen-fit',
         'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'control-places', 'places-narrow', 'panel-buttons',
-        'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'menu-outside', 'menu-close', 'volume-slider', 'info-lines', 'landscape-card',
+        'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'menu-centre', 'menu-outside', 'menu-close', 'volume-slider', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));
     const OWN_TAGS = /^(?:ytd|yt|tp-yt)-[a-z-]{1,50}$/;

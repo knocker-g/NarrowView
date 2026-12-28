@@ -138,7 +138,7 @@
     // list is in settings-menu.css.
     const MENU = '.ytp-settings-menu';
     const MENU_OPEN = 'aria-expanded';
-    const MENU_MARKERS = Object.freeze(['data-ynv-menu-look', 'data-ynv-menu-order', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', 'data-ynv-menu-outside', 'data-ynv-menu-close']);
+    const MENU_MARKERS = Object.freeze(['data-ynv-menu-look', 'data-ynv-menu-order', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', 'data-ynv-menu-centre', 'data-ynv-menu-outside', 'data-ynv-menu-close']);
     const KEYBOARD = '.ytp-probably-keyboard-focus';
     const MENU_CLASSES = Object.freeze({ audio: '.ytp-audio-menu-item, .ytp-audio-settings-menu-item', volume: '.ytp-drc-menu-item' });
     const MENU_PICTURES = Object.freeze({

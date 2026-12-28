@@ -21,7 +21,7 @@
     const ADAPTER_OPTIONS = Object.freeze({ readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true, readsTouch: true, readsTheatre: true });
 
     const TOUCH = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton']);
-    const MENU = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider']);
+    const MENU = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider']);
     const THEATRE = Object.freeze(['theatreChat', 'theatreVideo']);
     const ANYWHERE = Object.freeze(['NONE', 'DOCUMENT']); // on the normal page and in fullscreen
 
@@ -177,8 +177,8 @@
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenPanel: infoFit, pageOrder: orderFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
         const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
-        const { menuLook, menuOrder, menuColumns, menuSheet, menuOutside, menuClose, volumeSlider, panelBelow: belowFit } = connected;
-        return { controller, belowFit, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuOutside, menuClose, volumeSlider };
+        const { menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider, panelBelow: belowFit } = connected;
+        return { controller, belowFit, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

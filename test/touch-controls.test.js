@@ -122,7 +122,7 @@ test('into fullscreen and back, through videos and turns: the marks stay, and ar
         assert.deepEqual(session.ours().sort(), [...MARKS].sort());
     }
     // These differ between upright and on its side, or between a page and fullscreen.
-    const TURNING = ['data-ynv-control-places', 'data-ynv-panel-buttons', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', '--ynv-menu-columns-height', '--ynv-menu-sheet-height'];
+    const TURNING = ['data-ynv-control-places', 'data-ynv-panel-buttons', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', 'data-ynv-menu-centre', '--ynv-menu-centre-x', '--ynv-menu-centre-y', '--ynv-menu-centre-start', '--ynv-menu-centre-end', '--ynv-menu-columns-height', '--ynv-menu-sheet-height'];
     assert.deepEqual([...new Set(seen)].filter((name) => !TURNING.includes(name)), ['data-ynv-theatre-button'], 'what others go by never comes and goes');
     assert.deepEqual(session.told, []);
 });
@@ -274,7 +274,7 @@ test('the style sheet: only under a finger, only what is marked, and never what 
     assert.ok(rules.length > 15);
     for (const [selector, body] of rules) {
         const parts = selector.split(/,(?![^(]*\))/).map((part) => part.trim());
-        for (const part of parts) assert.match(part, /#movie_player\[data-ynv-(touch-controls|open-controls|button-hints|theatre-button)\]/, part);
+        for (const part of parts) assert.match(part, /#movie_player(\[data-ynv-(touch-controls|open-controls|button-hints|theatre-button)\]|:is\(\[data-ynv-open-controls\], \[data-ynv-control-places\]\))/, part);
         // The page turns a touch into a time by the width of the bar.
         if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|margin|padding|transform|scale/, selector);
         assert.doesNotMatch(selector, /ytp-ad-|caption|ytp-preview(?!\))|:not\(\.ytp-tooltip\)/, selector);

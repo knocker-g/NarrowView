@@ -21,7 +21,7 @@
     // Before the page is arranged like that, wherever that happens.
     const STANDING_FEATURES = Object.freeze(['theatreChat', 'panelBelow']);
     // The settings menu and the slider of the volume. Marks for what is not open yet.
-    const MENU_FEATURES = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider']);
+    const MENU_FEATURES = Object.freeze(['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider']);
     const ABSENT = ['MISSING', 'NOT_RENDERED'];
 
     // What a feature needs observed besides the player, the picture and the chat. When it

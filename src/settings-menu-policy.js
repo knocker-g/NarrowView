@@ -6,7 +6,9 @@
 // menuOrder      what is used most comes first (only the first level, never with a keyboard)
 // menuColumns    two columns where the player that can be seen is wide enough
 // menuSheet      on a phone held upright, or in a player that is too narrow for the menu beside
-//                its button: as wide as the player, at its lower edge
+//                its button: as wide as the player, at its lower edge. In fullscreen a box in
+//                the middle of the player
+// menuCentre     anywhere else: in the middle of the player that can be seen
 // menuOutside    a touch beside the open menu meets its button, and only closes it
 // menuClose      the button is a cross while the menu is open, and the menu is beside it
 // volumeSlider   a slider of the volume that a finger can hold
@@ -15,7 +17,7 @@
 // before the menu is opened, so the page itself measures and moves what they lead to. None
 // says anything about a video, so they stay from one to the next (settled-correction.js).
 (function (global) {
-    const { findBlock: findTouchBlock } = typeof require === 'function' ? require('./touch-controls-policy.js') : global.YouTubeNarrowViewTouchControlsPolicy;
+    const { findBlock: findTouchBlock, describeScope } = typeof require === 'function' ? require('./touch-controls-policy.js') : global.YouTubeNarrowViewTouchControlsPolicy;
     const { findRoom, isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const TOLERANCE_PX = 2;
@@ -31,6 +33,8 @@
     const MENU_ABOVE_BAR_PX = 78; // the lower edge of the menu above that of the bar
     const ABOVE_MENU_PX = 8;
     const ABOVE_SHEET_PX = 48; // the buttons at the upper right, one of which closes it
+    const AROUND_BOX_PX = 8; // in fullscreen, also between it and these buttons
+    const BESIDE_CENTRE_PX = 60; // the button that closes it, at the right end, and a gap
     // The slider opens below its button, 60 from the upper edge, with 14 above and below it. On the
     // page it ends above the seek bar. In fullscreen the button of the recommendations is in the
     // row above that, in the middle of the player (fullscreen-grid-policy.js): it ends there.
@@ -92,9 +96,28 @@
     }
 
     function planSheet(snapshot, applied) {
-        const height = round(snapshot.elements.player.rect.height - ABOVE_SHEET_PX);
         const kind = kindOf(snapshot);
+        const height = round(snapshot.elements.player.rect.height - ABOVE_SHEET_PX - (kind === 'page' ? 0 : 2 * AROUND_BOX_PX));
         return applied?.kind === kind && Math.abs(applied.height - height) < REWRITE_PX ? applied : { kind, height };
+    }
+
+    // Where the menu is at the lower right of the page: neither a sheet nor without its button.
+    const findNoCentre = (snapshot) => {
+        const block = findRoomBeside(snapshot);
+        return block === 'room-beside-button' ? null : block ?? 'sheet';
+    };
+
+    // All of it from the left and the upper edge of the player.
+    function planCentre(snapshot, applied) {
+        const { rect } = snapshot.elements.player;
+        const seen = findSeen(snapshot);
+        const start = seen.left - rect.left;
+        const next = {
+            kind: kindOf(snapshot), x: round(start + seen.width / 2), y: round(rect.height / 2),
+            start: round(start + AROUND_BOX_PX), end: round(start + seen.width - BESIDE_CENTRE_PX)
+        };
+        const isSame = applied?.kind === next.kind && ['x', 'y', 'start', 'end'].every((name) => Math.abs(applied[name] - next[name]) < REWRITE_PX);
+        return isSame ? applied : next;
     }
 
     function planSlider({ elements: { player, controlBar }, touchControls: { places } }, applied) {
@@ -137,9 +160,22 @@
         if (!menu?.isOpen || !menu.box || isSetAside) return null;
         const { rect: player } = snapshot.elements.player;
         if (menu.box.top < player.top - TOLERANCE_PX) return 'outside-player';
-        const isThere = Math.abs(menu.box.left - player.left) <= TOLERANCE_PX && Math.abs(right(menu.box) - right(player)) <= TOLERANCE_PX &&
-            Math.abs(bottom(menu.box) - bottom(player)) <= TOLERANCE_PX;
-        return isThere ? null : 'not-effective';
+        const isPage = kindOf(snapshot) === 'page';
+        const gap = isPage ? 0 : AROUND_BOX_PX;
+        const isWide = Math.abs(menu.box.left - player.left - gap) <= TOLERANCE_PX && Math.abs(right(menu.box) - right(player) + gap) <= TOLERANCE_PX;
+        const isThere = isPage ? Math.abs(bottom(menu.box) - bottom(player)) <= TOLERANCE_PX
+            : Math.abs(menu.box.top + menu.box.height / 2 - player.top - (player.height + ABOVE_SHEET_PX) / 2) <= TOLERANCE_PX;
+        return isWide && isThere ? null : 'not-effective';
+    }
+
+    function findCentreFailure(snapshot, { values: { x, y, start, end } }) {
+        const { menu, isSetAside } = snapshot.touchControls;
+        if (!menu?.isOpen || !menu.box || isSetAside) return null;
+        const { box } = menu;
+        const { rect: player } = snapshot.elements.player;
+        if (box.top < player.top - TOLERANCE_PX || bottom(box) > bottom(player) + TOLERANCE_PX) return 'outside-player';
+        const left = player.left + Math.max(start, Math.min(x - box.width / 2, end - box.width));
+        return Math.abs(box.left - left) <= TOLERANCE_PX && Math.abs(box.top + box.height / 2 - player.top - y) <= TOLERANCE_PX ? null : 'not-effective';
     }
 
     // Beside the player there is something else: the chat, a panel, the page. And in it there
@@ -161,7 +197,7 @@
         FEATURE, isStanding: true, isMenu: true,
         findBlock: (snapshot) => findTouchBlock(snapshot) ?? findMore(snapshot),
         findStartBlock: (snapshot) => (isOpen(snapshot) ? 'menu-open' : null),
-        isForeign: () => true, isOrdinaryPause: () => true,
+        isForeign: () => true, isOrdinaryPause: () => true, describeScope,
         plan, toOperations, findFailure, describeSituation,
         // Not tried again in a player of this size.
         describeCondition: (snapshot) => `${kindOf(snapshot)}|${Math.round(findSeen(snapshot).width)}|${Math.round(snapshot.elements.player.rect.height)}`
@@ -189,6 +225,15 @@
             plan: planSheet,
             toOperations: ({ kind, height }) => [property('menu-sheet-height', height), mark('menu-sheet', kind)],
             findFailure: findSheetFailure
+        }),
+        describePolicy('menuCentre', {
+            findMore: findNoCentre,
+            plan: planCentre,
+            toOperations: ({ kind, x, y, start, end }) => [
+                property('menu-centre-x', x), property('menu-centre-y', y), property('menu-centre-start', start), property('menu-centre-end', end),
+                mark('menu-centre', kind)
+            ],
+            findFailure: findCentreFailure
         }),
         describePolicy('menuOutside', { toOperations: () => [mark('menu-outside')], findFailure: findOutsideFailure }),
         describePolicy('menuClose', { toOperations: () => [mark('menu-close')] }),

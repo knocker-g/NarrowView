@@ -226,7 +226,7 @@
             panelBelow: 'belowFit', theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', pageOrder: 'orderFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit'
         };
         const ANYWHERE = ['touchControls', 'controlPlaces'];
-        const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider'];
+        const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider'];
         const IN_FULLSCREEN = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons'];
         // The copy has little room: only those that can work where the page is now.
         const isOfInterest = (name) => ANYWHERE.includes(name) || IN_FULLSCREEN.includes(name) === isInFullscreen();

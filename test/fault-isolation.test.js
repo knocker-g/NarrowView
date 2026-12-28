@@ -16,12 +16,12 @@ const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 
 const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton'];
 const THEATRE = ['theatreChat', 'theatreVideo'];
 const PLACES = ['controlPlaces', 'panelButtons'];
-const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider'];
+const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider'];
 // What cannot work without another one: it is taken back with it.
-const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'] };
+const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'], menuCentre: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
 const FEATURES = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
-const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'menuColumns', 'fullscreenControls', 'fullscreenGrid'];
+const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'menuColumns', 'menuCentre', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
@@ -106,8 +106,8 @@ const PAGES = {
         return [name, {
             create: createTouchPage,
             prepare: (page) => {
-                if (!['panelButtons', 'menuColumns'].includes(name)) return page.arrange(UPRIGHT);
-                if (name === 'menuColumns') return page.enter({ player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], chat: [923.4, 0, 402, 411.4] });
+                if (!['panelButtons', 'menuColumns', 'menuCentre'].includes(name)) return page.arrange(UPRIGHT);
+                if (['menuColumns', 'menuCentre'].includes(name)) return page.enter({ player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], chat: [923.4, 0, 402, 411.4] });
                 page.player.append(page.listButton);
                 return page.enter({ player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] });
             },
@@ -228,7 +228,8 @@ for (const [file, lost] of Object.entries(NEEDED_BY)) {
                 session.visit(id);
                 session.page.browser.emitDocument('scroll');
                 session.wait();
-                assert.equal(lost.includes(kind) ? session.isUntouched() : session.isCorrected(), true, `${kind} ${id}`);
+                const isLost = [kind, ...(kind === 'menuCentre' ? BUILDS_ON[kind] : [])].some((name) => lost.includes(name));
+                assert.equal(isLost ? session.isUntouched() : session.isCorrected(), true, `${kind} ${id}`);
             }
         }
     });
@@ -300,7 +301,7 @@ test('what one feature needs observed cannot be found: only that one waits, and 
                 .some((name) => capabilities()[name].reason.startsWith('unwatched'));
             assert.equal(isOther, false, part);
             // The columns observe nothing of their own, but are planned from the bar, which cannot be read then.
-            const isWaiting = blind.includes(kind) || (kind === 'menuColumns' && part === 'playerControls');
+            const isWaiting = blind.includes(kind) || (['menuColumns', 'menuCentre'].includes(kind) && part === 'playerControls');
             assert.equal(isWaiting ? session.isUntouched() : session.isCorrected(), true, `${kind} without ${part}`);
             assert.deepEqual([session.told, others(session)], [[], []], 'which is no failure of a feature');
             isBroken = false;

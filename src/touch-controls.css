@@ -167,6 +167,13 @@
 }
 
 /* --- the theatre mode on a phone held upright --- */
+    /* But for the settings. The page takes this one away in a player narrower than 400, where a
+       mouse has no room for it, and finds that out when the menu is opened for the first time:
+       the button went under the finger, and with it the way to close the menu. Here it has its place. */
+    #movie_player:is([data-ynv-open-controls], [data-ynv-control-places]) .ytp-chrome-bottom .ytp-right-controls .ytp-settings-button {
+        display: inline-block !important;
+    }
+
 
 /* The state is that of the page. Where it cannot be told neither rule matches. In a single
    column the page has no layout of its own for "no theatre mode", so that is told by both. */

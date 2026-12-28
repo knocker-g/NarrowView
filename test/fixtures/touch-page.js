@@ -97,8 +97,13 @@ function addMenu(page, input) {
     const isTwo = () => mark('columns') !== null && !isKeyboard() && state.names.includes('quality');
     const getBox = () => {
         const [top, left, width, height] = player.rect;
-        if (mark('sheet') !== null) return [top + height - px('--ynv-menu-sheet-height'), left, width, px('--ynv-menu-sheet-height')];
+        if (mark('sheet') === 'page') return [top + height - px('--ynv-menu-sheet-height'), left, width, px('--ynv-menu-sheet-height')];
+        if (mark('sheet') === 'fullscreen') return [top + 24 + (height - px('--ynv-menu-sheet-height')) / 2, left + 8, width - 16, px('--ynv-menu-sheet-height')];
         const size = isTwo() ? [560, Math.min(256, px('--ynv-menu-columns-height'))] : [340, Math.min(state.names.length * 48 + 16, (height - 72) * 0.82)];
+        if (mark('centre') !== null && !state.isOff) {
+            const start = Math.max(px('--ynv-menu-centre-start'), Math.min(px('--ynv-menu-centre-x') - size[0] / 2, px('--ynv-menu-centre-end') - size[0]));
+            return [top + px('--ynv-menu-centre-y') - size[1] / 2, left + start, ...size];
+        }
         const end = Math.min(left + width, state.isWide ? Infinity : page.browser.document.clientWidth);
         return [top + height - 78 - size[1], end - 12 - size[0], ...size];
     };

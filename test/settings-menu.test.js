@@ -10,7 +10,7 @@ const { UPRIGHT, TURNED, createTouchPage } = require('./fixtures/touch-page.js')
 const { POLICIES, TWO_COLUMNS_PX, AT_LEFT } = require('../src/settings-menu-policy.js');
 const { MENU_CLASSES, MENU_PICTURES } = require('../src/youtube-adapter.js');
 
-const NAMES = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuOutside', 'menuClose', 'volumeSlider'];
+const NAMES = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider'];
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 const PHONE = { player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], view: [923.4, 411.4] };
 
@@ -71,7 +71,7 @@ test('upright a sheet, on its side two columns, and never both', () => {
 test('in fullscreen a sheet where the menu has no room beside its button', () => {
     const below = { ...UPRIGHT, player: [0, 0, 411.4, 231.4], video: [0, 0, 411.4, 231.4], chat: [0, 231.4, 411.4, 508.6] };
     const upright = open({ place: below, isFullscreen: true });
-    assert.deepEqual([upright.mark('menu-sheet'), upright.mark('menu-columns'), upright.value('--ynv-menu-sheet-height')], ['fullscreen', null, '183.4px']);
+    assert.deepEqual([upright.mark('menu-sheet'), upright.mark('menu-columns'), upright.value('--ynv-menu-sheet-height')], ['fullscreen', null, '167.4px']);
     upright.opened();
     assert.deepEqual([upright.mark('menu-sheet'), upright.failed('menuSheet')], ['fullscreen', 0]);
     upright.closed();
@@ -196,15 +196,15 @@ test('what does not work is taken back alone: the others stay', () => {
         ['menuOrder', UPRIGHT, (menu) => { menu.lost = 'sleep'; }, 'menu-order'],
         ['menuColumns', PHONE, (menu) => { menu.cut = 'speed'; }, 'menu-columns'],
         ['menuSheet', UPRIGHT, (menu) => { Object.defineProperty(menu.popup, 'rect', { get: () => (menu.isOpen ? [100, 20, 300, 120] : null) }); }, 'menu-sheet'],
-        ['menuColumns', PHONE, (menu) => { Object.defineProperty(menu.popup, 'rect', { get: () => (menu.isOpen ? [100, 420, 560, 256] : null) }); }, 'menu-columns']
+        ['menuColumns', PHONE, (menu) => { Object.defineProperty(menu.popup, 'rect', { get: () => (menu.isOpen ? [100, 420, 560, 256] : null) }); }, 'menu-columns', 'menu-centre']
     ];
-    for (const [name, place, harm, mark] of cases) {
+    for (const [name, place, harm, mark, ...alsoLost] of cases) {
         const session = open({ place });
         const before = session.ours();
         assert.ok(before.includes(mark), name);
         harm(session.menu);
         session.opened();
-        assert.deepEqual(session.ours(), before.filter((other) => other !== mark), name);
+        assert.deepEqual(session.ours(), before.filter((other) => other !== mark && !alsoLost.includes(other)), name);
         session.closed();
         session.change();
         assert.equal(session.mark(mark), null, `${name} is not tried again in the same player`);
@@ -251,7 +251,7 @@ test('with a keyboard the order is that of the page, and no failure', () => {
     const session = open({ place: PHONE });
     session.setClass('ytp-probably-keyboard-focus', true);
     session.opened();
-    assert.deepEqual(session.ours(), ['menu-close', 'menu-columns', 'menu-look', 'menu-order', 'menu-outside', 'volume-slider']);
+    assert.deepEqual(session.ours(), ['menu-centre', 'menu-close', 'menu-columns', 'menu-look', 'menu-order', 'menu-outside', 'volume-slider']);
 });
 
 test('a level below is not judged by the first one', () => {
@@ -295,9 +295,38 @@ test('the slider is as long as there is room between its button and the seek bar
     assert.equal(session.value('--ynv-volume-length'), '96px', 'in the row of the page it opens upwards as ever');
 });
 
+test('anywhere but in a sheet the menu is in the middle of the player that can be seen', () => {
+    const boxOf = (session) => { const { box } = session.runtime.getCurrent().snapshot.touchControls.menu; return [box.left + box.width / 2, box.top + box.height / 2].map(Math.round); };
+    const beside = { view: [923.4, 411.4], player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] };
+    for (const [place, isFullscreen, expected] of [[PHONE, false, [462, 206]], [PHONE, true, [462, 206]], [beside, true, [300, 206]]]) {
+        const session = open({ place, isFullscreen });
+        session.opened();
+        assert.deepEqual([session.mark('menu-centre'), boxOf(session), session.failed('menuCentre')], [isFullscreen ? 'fullscreen' : 'page', expected, 0]);
+    }
+    // Two columns are nearly as wide as this player: beside the button that closes them, not on it.
+    const narrow = open({ place: { ...PHONE, player: [0, 0, 640, 360], video: [0, 0, 640, 360] } });
+    narrow.opened();
+    const { box } = narrow.runtime.getCurrent().snapshot.touchControls.menu;
+    assert.deepEqual([box.left, box.left + box.width, narrow.failed('menuCentre')], [20, 580, 0]);
+    // A page that puts it elsewhere: this alone is taken back.
+    const other = open({ place: PHONE });
+    other.menu.isOff = true;
+    const before = other.ours();
+    other.opened();
+    assert.deepEqual(other.ours(), before.filter((name) => name !== 'menu-centre'));
+});
+
+test('in fullscreen the sheet is a box with room around it, away from the button that closes it', () => {
+    const session = open({ place: { view: [600, 411.4], player: [0, 0, 300, 411.4], video: [0, 0, 300, 411.4], chat: [300, 0, 300, 411.4] }, isFullscreen: true });
+    session.opened();
+    const { box } = session.runtime.getCurrent().snapshot.touchControls.menu;
+    assert.deepEqual([box.left, box.width, Math.round(box.top), Math.round(411.4 - box.top - box.height)], [8, 284, 56, 8]);
+    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-centre')], ['fullscreen', null]);
+});
+
 test('without its rules the menu is that of the page, and nothing else changes', () => {
     const session = open({ missing: ['src/settings-menu-policy.js'] });
-    assert.deepEqual([session.ours(), session.told.length], [[], 8]);
+    assert.deepEqual([session.ours(), session.told.length], [[], 9]);
     assert.ok(session.marks().includes('control-places'));
 });
 
