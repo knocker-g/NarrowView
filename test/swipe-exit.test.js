@@ -140,12 +140,14 @@ test('the same where no event has told of it: two fingers at once, or another sc
     page.send('touchmove', page.video, [b, [500, 100]], [b], 140);
     page.send('touchend', page.video, [], [b], 190);
     assert.equal(page.calls.length, 0, 'the second one is seen in a move');
-    const { fullscreenElement } = page.document;
     assert.equal(page.swipe(DOWN, { before: () => { page.document.fullscreenElement = null; } }), 0, 'left');
-    page.document.fullscreenElement = page.video;
-    assert.equal(page.swipe(DOWN, { before: () => { page.document.fullscreenElement = fullscreenElement; } }), 0, 'another element');
-    const { children } = page.player.parentNode;
-    assert.equal(page.swipe(DOWN, { before: () => { children.splice(children.indexOf(page.player), 1); } }), 0, 'another player');
+    const other = open();
+    const { fullscreenElement } = other.document;
+    other.document.fullscreenElement = other.video;
+    assert.equal(other.swipe(DOWN, { before: () => { other.document.fullscreenElement = fullscreenElement; } }), 0, 'another element');
+    const last = open();
+    const { children } = last.player.parentNode;
+    assert.equal(last.swipe(DOWN, { before: () => { children.splice(children.indexOf(last.player), 1); } }), 0, 'another player');
 });
 
 test('a browser that refuses is told of, and asked twice at most until fullscreen begins anew', async () => {
