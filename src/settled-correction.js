@@ -15,6 +15,7 @@
     const MAX_RECHECKS = 8;
     // How often failures are forgotten because the user went to another part of the scope.
     const MAX_RENEWALS = 8;
+    const WAITS = 'waits-for-another';
 
     // policy:
     //   findStartBlock(snapshot)      reason not to start, or null
@@ -35,6 +36,8 @@
     //   resumes                       optional: once confirmed, it does not wait until the page
     //                                 has settled when a block that is not its own ends. It is
     //                                 checked like any other afterwards
+    //   needs                         optional: the correction without which this one has no effect.
+    //                                 It waits for that one, and goes with it. Neither is a failure
     //   staysForNextVideo             optional: it says nothing about a video, so it stays while
     //                                 the watch page gets another one, but starts settled
     //   isMenu                        optional: once started, its check needs the menu only
@@ -95,6 +98,7 @@
         let part = null; // of the scope, as the policy tells it
         let renewals = 0;
         let hasWorked = false; // confirmed, and nothing has failed since
+        let isDue = false; // the page has settled, but what it needs was not there yet
         let target = { key: null, isInScope: false };
         let quietChecks = []; // the times that are left for this target
         let reportFailures = 0;
@@ -133,6 +137,7 @@
 
         function arm({ identity }, delay = SETTLE_MS, name = 'settle-check') {
             disarm();
+            isDue = false;
             // guard() drops the callback once the target or generation is gone.
             timer = lifecycle.after(lifecycle.guard(() => {
                 timer = null;
@@ -333,7 +338,10 @@
             choice = null;
         }
 
+        const isWaiting = () => Boolean(policy.needs) && !controller.isApplied(policy.needs);
+
         function start(snapshot) {
+            isDue = false;
             tell(() => onStage?.('before', snapshot, null)); // may still read the page
             const condition = policy.describeCondition?.(snapshot) ?? null;
             if (policy.SETTINGS) {
@@ -570,6 +578,7 @@
             }
             // Between two videos nothing is known about the page, so nothing speaks against it.
             if (trial && isLasting && snapshot.targetBinding !== 'MATCH' && controller.isApplied(feature)) return;
+            if (trial && !block && isWaiting() && controller.isApplied(feature)) endTrial(WAITS, false);
             // The controller has already undone what is blocked or was replaced.
             if (trial && (block || !controller.isApplied(feature))) {
                 const isCounted = !trial.confirmed && !isForeign(block);
@@ -612,7 +621,13 @@
                 return;
             }
             if (block || startBlock) {
+                isDue = false;
                 if (last.state !== 'RELEASED' || last.reason !== block) report('BLOCKED', block ?? startBlock);
+                return;
+            }
+            if (isWaiting()) {
+                isDue ||= settled;
+                if (last.state !== 'RELEASED' || last.reason !== WAITS) report('BLOCKED', WAITS);
                 return;
             }
             const isRejected = rejected !== null && rejected === policy.describeCondition(snapshot);
@@ -623,7 +638,7 @@
                     start(snapshot);
                 } else if (trigger && timer !== null) report('WAITING', 'settling');
                 else report('STOPPED', isRejected ? 'failed-here-before' : 'did-not-last');
-            } else if (settled || policy.isStanding || (policy.resumes && hasWorked)) start(snapshot);
+            } else if (settled || isDue || policy.isStanding || (policy.resumes && hasWorked)) start(snapshot);
             else if (timer !== null) report('WAITING', 'settling');
         }
 
@@ -648,6 +663,7 @@
             isUndone = false;
             part = null;
             renewals = 0;
+            isDue = false;
             hasWorked = false;
             report('INACTIVE', reason);
         }

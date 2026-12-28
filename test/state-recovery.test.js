@@ -5,16 +5,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProduct } = require('./fixtures/product-page.js');
 const { allowWrites } = require('./fixtures/fake-browser.js');
+const { POLICIES } = require('../src/touch-controls-policy.js');
 const { UPRIGHT, TURNED, createTouchPage } = require('./fixtures/touch-page.js');
 
-function open({ place = UPRIGHT, before } = {}) {
+function open({ place = UPRIGHT, before, edit } = {}) {
     const page = createTouchPage({});
     page.lifecycle.destroy();
     [page.root, ...page.root.querySelectorAll('*')].filter((element) => !Object.hasOwn(element, 'setAttribute')).forEach(allowWrites);
     page.input.isFinger = true;
     page.arrange(place);
     before?.(page);
-    loadProduct(page.window, {});
+    loadProduct(page.window, { edit });
     page.wait();
     const runtime = page.window.YouTubeNarrowViewRuntime;
     return Object.assign(page, {
@@ -79,4 +80,24 @@ test('a passing state of the page takes the marks back, and they are there again
     assert.deepEqual([session.has('touch-controls'), session.has('control-places')], [true, true], 'without waiting until it has settled');
     session.wait();
     assert.equal(session.has('control-places'), true);
+});
+
+test('the places wait for the larger buttons, which can come later, and it is no failure of theirs', () => {
+    const isLate = "findStartBlock: () => (global.isLate ? 'late' : null),";
+    const session = open({
+        before: (page) => { page.window.isLate = true; },
+        edit: { 'src/touch-controls-policy.js': (source) => source.replace('findStartBlock: () => null,', isLate) }
+    });
+    for (const height of [240, 250, 260, 270]) session.change({ ...UPRIGHT, player: [0, 56, 411.4, height] });
+    assert.deepEqual([session.has('touch-controls'), session.has('control-places')], [false, false], 'no mark that has no effect');
+    session.window.isLate = false;
+    session.change(UPRIGHT);
+    assert.deepEqual([session.has('touch-controls'), session.has('control-places')], [true, true]);
+});
+
+test('a button that another correction makes narrower on purpose is no failure of the larger ones', () => {
+    const { findFailure } = POLICIES.find(({ FEATURE }) => FEATURE === 'touchControls');
+    const failureOf = (width, height, isNarrowed) => findFailure({ touchControls: { play: { width, height }, isNarrowed } });
+    assert.deepEqual([failureOf(48, 48, false), failureOf(36, 48, true), failureOf(0, 0, false)], [null, null, null]);
+    assert.deepEqual([failureOf(36, 48, false), failureOf(32, 32, true), failureOf(48, 40, true)], ['not-effective', 'not-effective', 'not-effective']);
 });

@@ -672,7 +672,7 @@
             const { width, height } = buttons.play.getBoundingClientRect();
             return {
                 status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
-                isSetAside: player.matches(SET_ASIDE), play: { width, height }, ...readUnfolded(player),
+                isSetAside: player.matches(SET_ASIDE), play: { width, height }, isNarrowed: (bar.querySelector(PLAYER_BOXES.controlRow)?.getAttribute('data-ynv-fullscreen-controls') ?? '').includes('narrow'), ...readUnfolded(player),
                 isFullscreenShown: isRendered(buttons.fullscreen), menu: readMenu(player, buttons.settings)
             };
         }

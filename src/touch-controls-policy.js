@@ -12,6 +12,7 @@
 (function (global) {
     const TOLERANCE_PX = 1.5;
     const BUTTON_PX = 48;
+    const NARROW_PX = 36; // the least width in fullscreen-controls-policy.js
     const MIN_WIDTH_PX = 320;
     // Beside a panel in fullscreen on the smallest phones: 600 wide, of which 300 are the panel.
     const MIN_FULLSCREEN_WIDTH_PX = 300;
@@ -69,8 +70,9 @@
     const POLICIES = Object.freeze([
         describePolicy('touchControls', {
             toOperations: () => [mark('touch-controls')],
-            findFailure: ({ touchControls: { play } }) =>
-                ([play.width, play.height].some((size) => size > 0 && size < BUTTON_PX - TOLERANCE_PX) ? 'not-effective' : null)
+            // Beside a wide panel another correction makes them narrower on purpose, not lower.
+            findFailure: ({ touchControls: { play, isNarrowed } }) =>
+                ([[play.width, isNarrowed ? NARROW_PX : BUTTON_PX], [play.height, BUTTON_PX]].some(([size, least]) => size > 0 && size < least - TOLERANCE_PX) ? 'not-effective' : null)
         }),
         // Marked also while nothing is folded, where no rule matches: the page folds them
         // when fullscreen is left, and what goes by these buttons would start twice.

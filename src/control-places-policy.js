@@ -115,7 +115,7 @@
         QUIET_CHECKS_MS, isForeign: () => true, isOrdinaryPause: () => true, describeScope, resumes: true
     };
     const places = Object.freeze({
-        ...COMMON, FEATURE: 'controlPlaces', findBlock, findStartBlock: () => null, plan, toOperations, findFailure, describeCondition,
+        ...COMMON, FEATURE: 'controlPlaces', needs: 'touchControls', findBlock, findStartBlock: () => null, plan, toOperations, findFailure, describeCondition,
         // Also when the page puts another button there, or moves one, with the player as it was.
         describeSituation: (snapshot) => `${describeSituation(snapshot)}|${(snapshot.touchControls?.parts ?? [])
             .map(({ left, top }) => `${Math.round(left)},${Math.round(top)}`).join(' ')}`,
