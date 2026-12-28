@@ -6,7 +6,7 @@
 // short by itself, then details for as long as there is room. So the readings that matter
 // are always in it. What is left out is told as numbers, not as a list of names.
 (function (window) {
-    const LIMITS = Object.freeze({ layout: 9000, controls: 10000, transition: 4000, events: 1500, menus: 2400 });
+    const LIMITS = Object.freeze({ layout: 9000, controls: 10000, transition: 4000, events: 2600, menus: 2400 });
     const CORE_SHARE = 0.75; // the rest is kept for the details of the first ones
     const MAX_READINGS = 18; // per purpose
     const MAX_EVENTS = 60;

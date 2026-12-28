@@ -203,7 +203,7 @@ test('the sources only read: no write, event, timer, request, storage, or way in
         for (const pattern of [
             /setTimeout|setInterval|requestAnimationFrame|Observer/, /\bfetch\b|XMLHttpRequest|WebSocket|sendBeacon|\bchrome\./,
             /localStorage|sessionStorage|indexedDB|cookie/, /contentDocument|contentWindow|postMessage/,
-            /\.click\(|dispatchEvent|preventDefault|stopPropagation|\.focus\(|scrollTo|scrollBy|scrollIntoView/,
+            /\.click\(|dispatchEvent|preventDefault|stopPropagation|\.focus\(|scrollTo\b|scrollTop\s*=[^=]|scrollBy|scrollIntoView/,
             /setAttribute|removeAttribute|toggleAttribute|classList|\.style\b|innerHTML|append|remove\(|insertBefore|replaceWith/,
             /\.play\(|\.pause\(|currentTime|playbackRate|muted|requestFullscreen|exitFullscreen/, /location|document\.title|error\.(message|stack)/
         ]) assert.doesNotMatch(read(file), pattern, `${file}: ${pattern}`);
@@ -553,11 +553,36 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-6R-0123456789' }, []));
+    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7A-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
     assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());
     assert.ok(lines.some((line) => /^fullscreenVideo CONFLICT:/.test(line)), lines.join());
+});
+
+test('after a touch in fullscreen it tells where everything is, only when it has moved, and how wide the bar was made', () => {
+    const page = startTrial((window) => {
+        window.innerHeight = 411;
+        window.outerWidth = 923;
+        window.visualViewport = { offsetTop: 0, pageTop: 0, height: 411, addEventListener() {} };
+        window.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 14; SECRET) Chrome/140', maxTouchPoints: 5 };
+    });
+    const touch = () => {
+        page.browser.emitDocument('touchend', page.video);
+        page.wait();
+    };
+    const told = () => JSON.parse(page.controls.exportEvidence({ build: 'P6-7A-0123456789' }, []));
+    const shifts = () => told().events.filter((line) => / shift /.test(line));
+    touch();
+    touch();
+    assert.equal(shifts().length, 1);
+    page.window.visualViewport.offsetTop = 38;
+    touch();
+    assert.equal(shifts().length, 2);
+    assert.match(shifts()[1], /view:38\/0\/411/);
+    const { seekBar } = told();
+    assert.deepEqual([seekBar.android, seekBar.chrome, seekBar.outer], [true, true, 923]);
+    assert.doesNotMatch(JSON.stringify(told()), /SECRET|Mozilla/);
 });
 
 test('the settings menu is told by kinds and numbers, never by its words', () => {

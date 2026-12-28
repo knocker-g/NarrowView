@@ -514,11 +514,39 @@
             coarse: matchesMedia('(pointer: coarse)'), hover: matchesMedia('(hover: hover)'), touchPoints: page.navigator?.maxTouchPoints ?? null
         });
 
+        // Where the view, the page and the player are, for a swipe that moves them: only a
+        // page that scrolls has a number at "doc" or "app", and a browser that shows its own
+        // bars has one at "view" or another height.
+        const readShift = () => {
+            const topOf = (element) => (element ? Math.round(element.getBoundingClientRect().top) : null);
+            const { documentElement } = page.document;
+            const view = page.visualViewport;
+            const player = adapter.resolve('player')?.element;
+            return [
+                `player:${topOf(player)}`, `video:${topOf(player?.querySelector('video'))}`,
+                `doc:${Math.round(documentElement.scrollTop)}`, `app:${attempt(() => Math.round(page.document.querySelector('ytd-app')?.scrollTop ?? 0), '?')}`,
+                `view:${view ? [view.offsetTop, view.pageTop, view.height].map(Math.round).join('/') : 'none'}`,
+                `heights:${[page.innerHeight, documentElement.clientHeight, page.outerHeight, page.screen?.height].map((value) => value ?? '?').join('/')}`,
+                `grid:${/--ytp-grid-scroll-percentage:\s*(-?[\d.]{1,5})/.exec(player?.getAttribute('style') ?? '')?.[1] ?? '-'}`
+            ].join(' ');
+        };
+        // By which of its ways the page has found the width of the seek bar. Of the name of
+        // the browser only the two words that the page itself looks for.
+        const readBarWidth = () => {
+            const agent = page.navigator?.userAgent?.toLowerCase() ?? '';
+            const player = adapter.resolve('player')?.element;
+            return {
+                android: agent.includes('android'), chrome: agent.includes('chrome'),
+                outer: page.outerWidth, inner: page.innerWidth, player: player?.clientWidth ?? null,
+                bar: Math.round(player?.querySelector('.ytp-chrome-bottom')?.getBoundingClientRect().width ?? 0) || null
+            };
+        };
+
         // For the reading of the page around the player (layout-reads.js).
         const tools = {
             attempt, inOneReading, find, findAll, tokenOf, outwards, styleOf, rectOf, isRendered, compact, readView, readEdges, readRelation, classifyChat, round
         };
-        return { read, readSignature, readSettings, nameOf, readOwnMarks, readInput, tools };
+        return { read, readSignature, readSettings, nameOf, readOwnMarks, readInput, readShift, readBarWidth, tools };
     }
 
     window.YouTubeNarrowViewControlReads = { CONTROLS, RIGHT, OWN_MARKS, createControlReads };

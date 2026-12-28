@@ -13,7 +13,7 @@
     const MOVED_BY = Object.freeze(['opacity', 'visibility', 'transform', 'bottom', 'width', 'margin-bottom']);
     // States of a correction that is still on its way, and those that tell of trouble.
     const IS_MOVING = /^WAITING|unconfirmed/;
-    const IS_TROUBLE = /^(?:RELEASED|STOPPED|CONFLICT|FAILED|REJECTED)/;
+    const IS_TROUBLE = /^(?:RELEASED|STOPPED|CONFLICT|FAILED|REJECTED|BLOCKED:waits-for-another)/;
     const IDLE_WITHIN_MS = 1000;
     const MENU_REST_MS = 600; // the page moves its levels for 270
     // To compare the page with and without the corrections, without another build. Off
@@ -205,6 +205,8 @@
         let gates = {};
         let waiting = null; // the cause of the reading that is asked for
         let states = {};
+        const failures = {}; // correction -> videos that it has failed on
+        let shift = null;
         let change = null; // { kind, t } of fullscreen, until the corrections are at rest
         note = (kind, detail) => log.note(now(), kind, detail);
 
@@ -275,12 +277,18 @@
             if (page.requestIdleCallback) page.requestIdleCallback(take, { timeout: IDLE_WITHIN_MS });
             else take();
         }
-        // What went wrong on the way is not in a later reading.
+        // What went wrong on the way is not in a later reading: which correction was taken
+        // back or held up, why, and whether that counted as a failure of its own.
         function followStates() {
-            const next = Object.fromEntries(Object.entries(NAMES).filter(([name]) => isOfInterest(name)).map(([name, key]) => {
+            const { features } = lifecycle.getStatus();
+            const next = {};
+            for (const [name, key] of [...Object.entries(NAMES).filter(([name]) => isOfInterest(name)), ...MENU.map((name) => [name, name])]) {
                 const status = corrections[key]?.getStatus();
-                return [name, status ? `${status.state}:${status.reason}` : 'NOT_CONNECTED'];
-            }));
+                next[name] = status ? `${status.state}:${status.reason}` : 'NOT_CONNECTED';
+                const failed = features[name]?.failedVideos ?? 0;
+                if (failed !== (failures[name] ?? 0)) note(name, `failed_on ${failed} ${features[name].state}`);
+                failures[name] = failed;
+            }
             for (const [name, state] of Object.entries(next)) {
                 if (states[name] !== state && IS_TROUBLE.test(state)) note(name, state);
             }
@@ -350,13 +358,36 @@
             if (isInFullscreen() && !isOwnOverlay(clicked)) note('click', reads.nameOf(clicked));
         });
 
+        // A swipe in fullscreen: where everything is when the finger has gone, and once more
+        // when the browser may have come to rest. Only what differs from the last time.
+        const readShift = () => timed('shift', () => {
+            if (!isInFullscreen()) return;
+            const next = reads.readShift();
+            if (next !== shift) note('shift', next);
+            shift = next;
+        });
+        let shiftTimer = null;
+        watch('touchend', () => {
+            if (!isInFullscreen()) return;
+            shiftTimer?.();
+            sampleShift();
+            shiftTimer = lifecycle.after(lifecycle.guard(() => {
+                shiftTimer = null;
+                readShift();
+            }), MENU_REST_MS);
+        });
+        function sampleShift() {
+            if (page.requestIdleCallback) page.requestIdleCallback(readShift, { timeout: IDLE_WITHIN_MS });
+            else readShift();
+        }
+
         readMarks = () => timed('marks', () => { marks[mode()] = reads.readOwnMarks(); });
         exportAll = (envelope, purposes) => {
             readMarks();
             return exportLog(log, {
                 ...envelope,
                 mode: mode(), meaning: MEANINGS[mode()],
-                marksLeft: marks, input: reads.readInput()
+                marksLeft: marks, input: reads.readInput(), seekBar: timed('seekBar', reads.readBarWidth)
             }, { purposes, right: RIGHT, exportTransition: (limit) => diagnostics.exportCompact('transition', {}, limit) });
         };
         const takeNow = (cause) => {
