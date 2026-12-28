@@ -6,7 +6,7 @@ The root manifest is the shipping allowlist. It injects only in the top frame on
 2. Keep site selectors and outer-frame measurements in youtube-adapter.js. Do not inspect the chat document.
 3. Decide in feature policies. Connect once through content.js and corrections.js.
 4. Apply scoped markers through the mutation ledger. Yield when another owner changes them. Release on navigation, orientation changes or loss of eligibility.
-5. Keep the product free of analytics, network calls, persistence, simulated input and automatic chat actions. src/swipe-exit.js is the only file that leaves fullscreen, by the standard API, and no file holds up a touch or writes to the playback (test/extension-safety.test.js). See [native chat provenance](liveflow-handoff.md).
+5. Keep the product free of analytics, network calls, persistence, simulated input and automatic chat actions. src/swipe-exit.js is the only file that leaves fullscreen, by the standard API, and the only one that changes how an event travels: in fullscreen a pointerdown of a finger that comes down on something else than the picture is not passed on above the player, with its default untouched. No file prevents a default or writes to the playback (test/extension-safety.test.js). See [native chat provenance](liveflow-handoff.md).
 
 Run the Node test suite and build described in the [README](../README.md). Development-only diagnostic and trial sources support regression tests. Do not ship those builds, paste diagnostic dumps in public issues, or enable two builds together.
 
