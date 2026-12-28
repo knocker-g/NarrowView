@@ -29,7 +29,7 @@ Keep only one copy enabled. Disable older copies and trial builds, and do not ru
 - **Landscape fullscreen** — Open chat, a playlist, the description or another panel using the site's controls, and the video fits beside it. The seek bar runs along the lower edge of the whole screen, so the second half of a video stays within reach. The panel is a little shorter for it.
 - **Portrait fullscreen** — A panel opens below the picture.
 - **Leave fullscreen** — Draw one finger clearly down over the picture, at least 12% of the screen height and 48 pixels. Buttons, the seek bar, menus and panels keep their own gestures.
-- **Player controls** — On a touch screen the buttons are larger, and the settings menu closes with × or a tap outside it. The first tap still shows the controls and the second one plays or pauses, as YouTube does it.
+- **Player controls** — On a touch screen the buttons are larger, and the settings menu closes with ×, and in fullscreen also with a tap outside it. The first tap still shows the controls and the second one plays or pauses, as YouTube does it.
 - **Portrait** — On supported single-column pages, long titles can wrap, details and chat become easier to distinguish, and the layout adjusts to the on-screen keyboard.
 - **Landscape outside fullscreen** — Look for separate description and chat entry cards. A blue line and “少し待ってからタップ” (wait briefly before tapping) may appear after another touch. Wait for the line to disappear, then tap. This is an estimate, not a chat control.
 

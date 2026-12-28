@@ -59,6 +59,7 @@
 
 | 機能 | 必須部品のほかに必要なファイル |
 |---|---|
+| `dragRest` | `settled-correction`、`drag-rest-policy` |
 | `panelBelow` | `settled-correction`、`panel-below-policy`、`side-panel`、`chat-state`、`video-content`、`player-room` |
 | `fullscreenVideo` | `settled-correction`、`fullscreen-video`、`fullscreen-video-policy`、`side-panel`、`chat-state`、`video-content`、`player-room` |
 | `fullscreenChat`、`fullscreenPlaylist`、`fullscreenPanel` | `settled-correction`、それぞれの `-policy`、`side-panel`、`chat-state`、`video-content`、`player-room` |

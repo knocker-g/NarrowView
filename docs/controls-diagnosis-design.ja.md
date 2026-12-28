@@ -163,7 +163,9 @@ Narrow View は1つだけを有効にし、他は無効にする。まず**診�
 | 配置が元に戻ったまま | 出来事の `controlPlaces` と `touchControls` を見る。`waits-for-another` は前提を待っている。`failed_on` が付けば、本当の失敗 |
 | シートにならない | `menuSheet` の理由を見る。`not-effective` なら、YouTube の書く位置が勝っている |
 | `OVERLAP` が残る | 組の名前を見る。再配置を OFF にしても同じなら、再配置が原因ではない |
-| 外を押すと再生が切り替わる | `menuOutside` の理由を見る。`covers-another-control` は、他の拡張のボタンが後ろにあるため（設計どおり）。「×」で閉じられる |
+| 外を押すと再生が切り替わる | `menuOutside` の理由を見る。`covers-another-control` は、他の拡張のボタンが後ろにあるため（設計どおり）。`sheet-on-page` は縦の通常画面（設計どおり）。「×」で閉じられる |
+| 「×」か歯車が見えない | 「「×」と歯車だけコピー」を使う。`menuButton` に、開いた直後、落ち着いた後、閉じた直後、次に操作が出た時の順で、位置（`box`）、絵の形（`looks`）、そこにあるもの（`hits`）、隠している枠と理由（`hiding`）が出る |
+| 動画の上に隙間が残る | 「位置ずれだけコピー」を使う。`shift` の `drag:LEFT/marked` で `player` が普通の位置なら直っている。`LEFT/unmarked` なら `dragRest` の理由を、`none` なら `moved` に出る別の枠を見る |
 | 概要や関連情報で映像が切れる | `fullscreenPanel` と `fullscreenVideo` の理由を見る。`info:ABSENT` なら、想定と別の箱に出ている |
 | 「＞」が残る | `expandButton` の理由を見る。`something-to-unfold` なら、開くと増えるボタンがある（設計どおり） |
 | 再生リストがチャットより先 | `pageOrder` の理由を見る。`chat-and-playlist-not-together` なら、想定と別の箱に出ている |
