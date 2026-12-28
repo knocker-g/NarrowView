@@ -19,11 +19,55 @@
 
     #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls .ytp-button:not(.ytp-chapter-title) > svg,
     #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-volume-icon svg,
-    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button > svg {
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button svg {
         box-sizing: content-box !important;
         width: 30px !important;
         height: 30px !important;
         padding: 9px !important;
+    }
+
+    /* The pictures do not fill their boxes: subtitles 22 of 24, settings 21, fullscreen 18. As
+       drawn they are about 30 each with these. The one for subtitles is in a box of its own. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-subtitles-button svg {
+        width: 32px !important;
+        height: 32px !important;
+        padding: 8px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-settings-button svg {
+        width: 34px !important;
+        height: 34px !important;
+        padding: 7px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-fullscreen-button svg {
+        width: 40px !important;
+        height: 40px !important;
+        padding: 4px !important;
+    }
+
+    /* The switch for autoplay: 38 wide, with a knob that shows its state as the page has it. A
+       browser that darkens pages by itself would make the switch black on the dark picture. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle-button.ytp-autonav-toggle-button {
+        box-sizing: border-box !important;
+        width: 38px !important;
+        height: 22px !important;
+        margin: 0 5px !important;
+        border-radius: 11px !important;
+        color-scheme: only light;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle-button.ytp-autonav-toggle-button::after {
+        left: 0 !important;
+        width: 18px !important;
+        height: 18px !important;
+        margin: 2px !important;
+        border-radius: 9px !important;
+        background-size: 12px 12px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle-button.ytp-autonav-toggle-button[aria-checked="true"]::after {
+        transform: translateX(16px) !important;
     }
 
     /* As high as in a larger player. The seek bar goes up with the row. */
@@ -85,6 +129,15 @@
         line-height: 40px;
     }
 
+    /* The button for a chapter, or for what is in the video, on the line of the others. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-chapter-container {
+        padding-top: 20px;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-chapter-container > .ytp-chapter-title.ytp-button {
+        height: 48px;
+    }
+
     #movie_player[data-ynv-touch-controls] .ytp-time-wrapper .ytp-live-badge {
         height: 48px !important;
         margin: -4px 0 !important;
@@ -112,6 +165,13 @@
        does not have, stays hidden. */
     #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-subtitles-button, .ytp-settings-button, .ytp-fullscreen-button) {
         display: inline-block;
+    }
+
+    /* But for the settings. The page takes this one away in a player narrower than 400, where a
+       mouse has no room for it, and finds that out when the menu is opened for the first time:
+       the button went under the finger, and with it the way to close the menu. Here it has its place. */
+    #movie_player:is([data-ynv-open-controls], [data-ynv-control-places]) .ytp-chrome-bottom .ytp-right-controls .ytp-settings-button {
+        display: inline-block !important;
     }
 
     #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-left-controls .ytp-time-display {
@@ -144,6 +204,13 @@
         display: none !important;
     }
 
+    /* The switch for autoplay alone would come: it is there itself, in the same place. Not
+       important, so that it goes as soon as the page takes it away. */
+    :root #movie_player[data-ynv-open-controls][data-ynv-expand-button="autoplay"].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle {
+        --ynv-slot: 0;
+        display: inline-block;
+    }
+
     /* While the controls are hidden, a touch there is for the picture. */
     #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode.ytp-autohide:not(.ytp-autohide-active) .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-expand-right-bottom-section-button, .ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button) {
         pointer-events: none !important;
@@ -158,22 +225,16 @@
 
     /* The page uses one box for these, for the time and the picture while seeking, and for
        the next video. Those have classes of their own and stay. An explanation has a key
-       ("K"), or it is that of a button, from which the page takes the text away meanwhile.
+       ("K"), or it is that of a button, from which the page takes the text away meanwhile
+       (autoplay is on or off, settings and cast are told by that alone).
        What tells a result is not hidden from assistive technology, and stays. */
     #movie_player[data-ynv-button-hints].ytp-touch-mode:not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style):has(.ytp-tooltip-keyboard-shortcut:not(:empty)),
-    #movie_player[data-ynv-button-hints].ytp-touch-mode:not(.ytp-probably-keyboard-focus):has(.ytp-chrome-controls .ytp-button[data-title-no-tooltip]:not([data-tooltip-title])) .ytp-tooltip[aria-hidden="true"]:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) {
+    #movie_player[data-ynv-button-hints].ytp-touch-mode:not(.ytp-probably-keyboard-focus):has(.ytp-chrome-controls .ytp-button:is([data-title-no-tooltip], .ytp-autonav-toggle, .ytp-settings-button, .ytp-remote-button):not([data-tooltip-title])) .ytp-tooltip[aria-hidden="true"]:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) {
         visibility: hidden !important;
     }
 }
 
 /* --- the theatre mode on a phone held upright --- */
-    /* But for the settings. The page takes this one away in a player narrower than 400, where a
-       mouse has no room for it, and finds that out when the menu is opened for the first time:
-       the button went under the finger, and with it the way to close the menu. Here it has its place. */
-    #movie_player:is([data-ynv-open-controls], [data-ynv-control-places]) .ytp-chrome-bottom .ytp-right-controls .ytp-settings-button {
-        display: inline-block !important;
-    }
-
 
 /* The state is that of the page. Where it cannot be told neither rule matches. In a single
    column the page has no layout of its own for "no theatre mode", so that is told by both. */

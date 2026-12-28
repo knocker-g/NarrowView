@@ -169,6 +169,14 @@
         opacity: 0 !important;
     }
 
+    /* Before the first playing the page has a large button of its own at the same place, on a
+       picture for the whole player. Only while that one is seen, this one is not: a touch goes to
+       the page's, and it is still there for a keyboard and for assistive technology. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):not(.ytp-menu-shown):not(.ytp-probably-keyboard-focus) > .ytp-cued-thumbnail-overlay:not([aria-hidden="true"]):not([style*="display: none"], [style*="display:none"]):has(> .ytp-large-play-button):not(:has(> .ytp-large-play-button:is([style*="display: none"], [style*="display:none"]))) ~ .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-play-button {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
     /* --- volume, subtitles, settings at the upper right --- */
 
     #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls :is(.ytp-settings-button, .ytp-subtitles-button, .ytp-mute-button.ytp-standalone-mute-button) {
@@ -192,6 +200,13 @@
         background: var(--ynv-places-round) !important;
         -webkit-backdrop-filter: none !important;
         backdrop-filter: none !important;
+    }
+
+    /* What a small player folds away is at the upper left (touch-controls.css), here on the line
+       of those at the upper right and as far from the end of the player. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-expand-right-bottom-section-button, .ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button) {
+        left: calc(var(--ynv-slot) * 48px - var(--ynv-places-edge)) !important;
+        bottom: var(--ynv-places-top) !important;
     }
 
     #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-settings-button { --ynv-place: 1; }

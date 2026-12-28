@@ -82,7 +82,13 @@ test('the button that unfolds the rest is there only while something would come'
     assert.equal(isGone(), true, 'what the page does not offer does not count');
     session.browser.changeAttribute(autoplay, 'style', '');
     session.wait();
-    assert.deepEqual([isGone(), session.blockOf('expandButton')], [false, 'something-to-unfold'], 'and is heard of when it does');
+    assert.deepEqual([isGone(), session.player.getAttribute('data-ynv-expand-button')], [true, 'autoplay'], 'alone it is there itself');
+    const cast = add('ytp-remote-button');
+    assert.deepEqual([isGone(), session.blockOf('expandButton')], [false, 'something-to-unfold'], 'with another one both are unfolded');
+    session.browser.changeAttribute(cast, 'style', 'display: none;');
+    session.wait();
+    assert.equal(session.player.getAttribute('data-ynv-expand-button'), 'autoplay');
+    session.browser.changeAttribute(cast, 'style', 'display: none;');
     session.browser.changeAttribute(autoplay, 'style', 'display: none;');
     session.wait();
     assert.equal(isGone(), true);

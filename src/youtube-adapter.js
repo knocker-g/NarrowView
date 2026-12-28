@@ -124,6 +124,7 @@
     const UNFOLDED = '.ytp-right-controls .ytp-button:not(.ytp-subtitles-button):not(.ytp-settings-button):not(.ytp-fullscreen-button)';
     const UNFOLDED_NODES = '.ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button';
     const THEATRE_BUTTON = '.ytp-size-button';
+    const AUTOPLAY_BUTTON = '.ytp-autonav-toggle';
     const THEATRE_BUTTON_MARKER = 'data-ynv-theatre-button'; // it is shown or not without unfolding then
     const PLACED_PARTS = '.ytp-chrome-controls .ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
     const SEEK_BAR = '.ytp-progress-bar-container';
@@ -651,11 +652,12 @@
 
         // How many buttons would come when the rest is unfolded. The page takes the display of
         // one it does not offer; what its style sheet folds away has none of its own.
-        function countUnfolded(player) {
+        function readUnfolded(player) {
             const isOffered = (button) => !/(?:^|;)\s*display:\s*none/.test(button.getAttribute('style') ?? '');
             const isTold = player.getAttribute(THEATRE_BUTTON_MARKER) !== null;
-            return [...player.querySelectorAll(UNFOLDED)].filter((button) => !button.matches(UNFOLDS) && isOffered(button) &&
-                !(isTold && button.matches(THEATRE_BUTTON))).length;
+            const offered = [...player.querySelectorAll(UNFOLDED)].filter((button) => !button.matches(UNFOLDS) && isOffered(button) &&
+                !(isTold && button.matches(THEATRE_BUTTON)));
+            return { unfolds: offered.length, isAutoplayAlone: offered.length === 1 && offered[0].matches(AUTOPLAY_BUTTON) };
         }
 
         function readTouchControls(root) {
@@ -670,7 +672,7 @@
             const { width, height } = buttons.play.getBoundingClientRect();
             return {
                 status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
-                isSetAside: player.matches(SET_ASIDE), play: { width, height }, unfolds: countUnfolded(player),
+                isSetAside: player.matches(SET_ASIDE), play: { width, height }, ...readUnfolded(player),
                 isFullscreenShown: isRendered(buttons.fullscreen), menu: readMenu(player, buttons.settings)
             };
         }

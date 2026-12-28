@@ -389,9 +389,22 @@ test('the style sheet: only under a finger, only with both marks, and never what
         assert.match(selector, /\[data-ynv-control-places="(page|fullscreen|low)"\]/, selector);
         for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
         if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|margin|padding|transform|scale/, selector);
-        if (!selector.endsWith('.ytp-bezel')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
+        if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
     }
     assert.equal(TURNED.view[0] > TURNED.view[1], true);
+});
+
+test('the style sheet: the button to play gives way only to the one of the page that is seen at its place', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const [rule, ...others] = [...css.matchAll(/([^{}]+)\{([^{}]*:[^{}]*)\}/g)].filter(([, selector]) => selector.includes('cued-thumbnail'));
+    assert.equal(others.length, 0);
+    const [, selector, body] = rule;
+    // Not while a menu is open, where the page hides its own, and not for a keyboard.
+    for (const part of [':not(.ytp-menu-shown)', ':not(.ytp-probably-keyboard-focus)', '.ytp-cued-thumbnail-overlay:not([aria-hidden="true"]):not([style*="display: none"], [style*="display:none"])',
+        ':has(> .ytp-large-play-button)', ':not(:has(> .ytp-large-play-button:is([style*="display: none"], [style*="display:none"])))']) assert.ok(selector.includes(part), part);
+    assert.match(selector.trim(), / > \.ytp-play-button$/);
+    // Neither out of reach for a keyboard nor for assistive technology.
+    assert.deepEqual(body.split(';').map((line) => line.trim()).filter(Boolean), ['opacity: 0 !important', 'pointer-events: none !important']);
 });
 
 test('the style sheet: a pressed button shows one circle, and what the page tells is still told', () => {

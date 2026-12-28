@@ -39,7 +39,7 @@ test('there are such rules, and each is read as it is', () => {
 
 test('nothing without a name to the right of what is asked for', () => {
     for (const { name, selector, parts } of all) {
-        for (const { after } of parts) assert.doesNotMatch(after, /\*/, `${name}: ${selector}`);
+        for (const { after } of parts) assert.doesNotMatch(after.replace(/\[[^\]]*\]/g, ''), /\*/, `${name}: ${selector}`);
     }
 });
 

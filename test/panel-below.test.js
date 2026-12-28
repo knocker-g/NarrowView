@@ -162,6 +162,10 @@ test('rules: what has another place in a narrow player, and where the recommenda
     assert.deepEqual(findGridPlace(room(276), 'fullscreen'), { left: 240, bottom: 182 });
     // Beside the button for the volume, which is over the margin by up to 8.
     assert.deepEqual([findGridPlace(room(336), 'low'), findGridPlace(room(392), 'low')], [{ left: 164, bottom: 299 }, { left: 212, bottom: 299 }]);
+    // As high as the buttons beside it are, unless those are still on their way.
+    const row = (top) => ({ left: 0, top, width: 48, height: 48 });
+    assert.deepEqual([193, 190, 250].map((top) => findGridPlace(room(576), 'fullscreen', 48, row(top)).bottom), [241, 238, 238]);
+    assert.equal(findGridPlace(room(276), 'fullscreen', 48, row(193)).bottom, 185);
 });
 
 test('the style sheet: only with the mark, under a finger, and while the page has a panel open in fullscreen', () => {

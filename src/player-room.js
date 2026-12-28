@@ -34,6 +34,7 @@
     // below them, where the player is high enough for it above the button to play.
     const TITLE_BESIDE_PX = 372;
     const TITLE_BELOW_HEIGHT_PX = 326;
+    const ROW_OFF_PX = 8; // farther away it is not that row, but on its way
 
     // How far the outer buttons reach over the margin (the same in control-places.css).
     const findEdge = (width) => Math.min(Math.max((392 - width) / 4, 0), 8);
@@ -46,10 +47,13 @@
     // of the time, 110 above the lower edge of the bar (low: 49). In the middle of it, if that
     // leaves enough for a long time. If not, above the button for fullscreen; and in a low
     // player, which has no room there, before the column of the volume.
-    function findGridPlace(room, places, size = 48) {
-        if (places === 'low') return { left: room.right + findEdge(room.width) - 4 * 48, bottom: room.bottom - 49 };
-        if (findNarrow(room).includes('time')) return { left: room.right - size, bottom: room.bottom - 166 };
-        return { left: null, bottom: room.bottom - 110 };
+    // row: the box of the buttons at the right end, by which it is as high as they are. The page
+    // has them a few pixels lower or higher in players of different sizes.
+    function findGridPlace(room, places, size = 48, row = null) {
+        const usual = room.bottom - (places === 'low' ? 49 : 110);
+        const low = row?.height > 0 && Math.abs(bottom(row) - usual) <= ROW_OFF_PX ? bottom(row) : usual;
+        if (places === 'low') return { left: room.right + findEdge(room.width) - 4 * 48, bottom: low };
+        return findNarrow(room).includes('time') ? { left: room.right - size, bottom: low - 56 } : { left: null, bottom: low };
     }
 
     const api = { isUpright, findRoom, findNarrow, findGridPlace };

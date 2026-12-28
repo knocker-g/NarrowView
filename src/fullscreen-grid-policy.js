@@ -84,7 +84,7 @@
         const own = findOwn(snapshot, applied);
         // Once it is moved it needs clearly more room to go back, or it could go to and fro.
         if (!isInTheWay(own, snapshot, applied ? 2 * GROWTH_PX : GROWTH_PX)) return null;
-        const place = places && findGridPlace(findRoom(player, bar), places, own.width);
+        const place = places && findGridPlace(findRoom(player, bar), places, own.width, snapshot.elements.rightControls?.rect);
         const [x, y] = place ? [place.left === null ? 0 : round(place.left - own.left), round(place.bottom - bottom(own))]
             : [round(bar.left - own.left), round(bar.top - ABOVE_PX - bottom(own))];
         const value = isUpright(snapshot) ? 'upright' : 'raised';
@@ -106,7 +106,7 @@
         const button = snapshot.elements.gridButton.rect;
         // Beside the popover of the volume and what else comes up above the row.
         const { places } = snapshot.playerParts;
-        const lowest = places ? findGridPlace(findRoom(player, bar), places).bottom : bar.top - SEEK_REACH_PX;
+        const lowest = places ? findGridPlace(findRoom(player, bar), places, button.width, snapshot.elements.rightControls?.rect).bottom : bar.top - SEEK_REACH_PX;
         const isFree = bottom(button) <= lowest + TOLERANCE_PX && button.top >= player.top - TOLERANCE_PX &&
             !snapshot.playerParts.above.some((other) => meets(button, other, -TOLERANCE_PX));
         return isFree ? null : 'not-effective';

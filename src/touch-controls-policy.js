@@ -39,7 +39,7 @@
     }
 
     // The mark also stays where nothing is folded: no rule matches there.
-    const findUnfolding = ({ touchControls }) => (touchControls.unfolds === 0 ? null : 'something-to-unfold');
+    const findUnfolding = ({ touchControls }) => (touchControls.unfolds === 0 || touchControls.isAutoplayAlone ? null : 'something-to-unfold');
 
     // As far as the bar is up from the lower edge, as it is over the recommendations.
     const findHeight = ({ elements: { player, controlBar } }) =>
@@ -87,10 +87,18 @@
         }),
         describePolicy('buttonHints', { toOperations: () => [mark('button-hints')] }),
         describePolicy('theatreButton', { findMore: findOtherThanUpright, toOperations: () => [mark('theatre-button')] }),
-        // The button that unfolds the rest, where nothing would come: touch-controls.css shows
-        // the others without it, and what the page does not offer now stays hidden. Whatever is
-        // not known counts as something that comes.
-        describePolicy('expandButton', { findMore: findUnfolding, toOperations: () => [mark('expand-button')] })
+        // The button that unfolds the rest, where nothing would come, or the switch for autoplay
+        // alone, which is there itself then: touch-controls.css shows the others without it, and
+        // what the page does not offer now stays hidden. Whatever is not known counts as
+        // something that comes.
+        describePolicy('expandButton', {
+            findMore: findUnfolding,
+            plan: ({ touchControls }, applied = null) => {
+                const kind = touchControls.unfolds === 0 ? 'on' : 'autoplay';
+                return applied?.kind === kind ? applied : { kind };
+            },
+            toOperations: ({ kind }) => [mark('expand-button', kind)]
+        })
     ]);
 
     const api = { POLICIES, findBlock, describeScope };
