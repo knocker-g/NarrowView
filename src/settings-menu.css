@@ -35,9 +35,11 @@
         font-weight: 600;
     }
 
-    /* The page draws the way of a switch darker than its own background, which is not seen on this one. */
+    /* The page draws the way of a switch darker than its own background, which is not seen on this one.
+       "only": a browser that darkens pages by itself would draw both the way and the knob black. */
     #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem-toggle-checkbox {
         background: rgba(255, 255, 255, .22);
+        color-scheme: only light;
     }
 
     #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem[aria-checked="true"] .ytp-menuitem-toggle-checkbox {
