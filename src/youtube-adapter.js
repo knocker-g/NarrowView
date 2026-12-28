@@ -162,6 +162,10 @@
     const SEEKING = '.ytp-unified-seek-active, .ytp-fine-scrubbing-enable';
     // While a finger is on the bar the page tells it there.
     const SEEK_DRAG = '.ytp-drag';
+    // Its strip of pictures, which it draws up from the bar and can leave open, and our mark for that time.
+    const STRIP = '.ytp-fine-scrubbing';
+    const STRIP_OPEN = '.ytp-fine-scrubbing-enable';
+    const PREVIEW_MARKER = 'data-ynv-seek-preview';
     // How the page names what it has put into its player. Anything else there is not its own.
     const PAGE_PART = /(?:^| )(?:ytp|yt|ytd|html5|iv|video|annotation|caption)-/;
     const OTHER_CONTROLS = 'button, a, input, select';
@@ -444,7 +448,8 @@
             const element = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2)
                 .find((candidate) => !isOwnOverlay(candidate));
             if (!element) return { status: STATUS.UNAVAILABLE }; // outside the viewport
-            const owner = chat.contains(element) ? name
+            // It lets every touch through while it stands back for the page's preview.
+            const owner = chat.contains(element) || isStandingBack() ? name
                 : video.contains(element) || player?.contains(element) ? 'PLAYER' : 'OTHER';
             return { status: STATUS.MEASURED, owner };
         }
@@ -461,7 +466,7 @@
                     rect: null, ...attempt(() => measure(locate(chat, SELECTORS.chatIframe)))
                 },
                 // false: visibility or opacity hides it although it has a box.
-                chatVisible: attempt(() => ({ status: STATUS.MEASURED, value: isShown(chat) })),
+                chatVisible: attempt(() => ({ status: STATUS.MEASURED, value: isPanelShown(chat) })),
                 video: attempt(() => readVideoStyle(video)),
                 topmost: attempt(() => readTopmost(player, video, chat)),
                 ...(isReadingFullscreen() && {
@@ -522,7 +527,7 @@
             const { status, element } = locateInfoPanel(root);
             if (status !== STATUS.MEASURED) return { status: STATUS.UNAVAILABLE };
             return {
-                status: STATUS.MEASURED, isVisible: isShown(element),
+                status: STATUS.MEASURED, isVisible: isPanelShown(element),
                 topmost: attempt(() => readTopmost(find(root, 'player'), find(root, 'video'), element, 'INFO'))
             };
         }
@@ -532,7 +537,7 @@
             const playlist = locatePlaylistPanel(root).status === STATUS.MEASURED ? locateIn(root, 'playlist') : null;
             if (playlist?.status !== STATUS.MEASURED) return { status: STATUS.UNAVAILABLE };
             return {
-                status: STATUS.MEASURED, isVisible: isShown(playlist.element),
+                status: STATUS.MEASURED, isVisible: isPanelShown(playlist.element),
                 isCollapsed: playlist.element.getAttribute('collapsed') !== null,
                 topmost: attempt(() => readTopmost(find(root, 'player'), find(root, 'video'), playlist.element, 'PLAYLIST'))
             };
@@ -618,6 +623,18 @@
             const player = resolve('player');
             return { player: player?.nodeId ?? null, block: player && findBusy(player.element) };
         }
+
+        // Whether a finger comes down on the seek bar, where it can be moved along it. The strip
+        // that is open there is not the bar.
+        function isOnSeekBar({ target }) {
+            const player = attempt(locateRoot).element && find(locateRoot().element, 'player');
+            const bar = player?.querySelector(SEEK_BAR);
+            if (!bar?.contains(target) || bar.getAttribute('aria-disabled') === 'true') return false;
+            return ![...bar.querySelectorAll(STRIP)].some((strip) => strip.contains(target));
+        }
+
+        // Whether the page has left its strip of pictures open, between two measurements.
+        const isStripOpen = () => Boolean(resolve('player')?.element.matches(STRIP_OPEN));
 
         // Whether a finger that comes down here is on the picture itself, with nothing of the page
         // or of another extension that it could be for. Asked once for a touch, never while it moves.
@@ -753,7 +770,7 @@
             if (missing.length) return { status: STATUS.MISSING, missing };
             const { width, height } = buttons.play.getBoundingClientRect();
             return {
-                status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
+                status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED), isStripOpen: player.matches(STRIP_OPEN),
                 isSetAside: player.matches(SET_ASIDE), play: { width, height }, isNarrowed: (bar.querySelector(PLAYER_BOXES.controlRow)?.getAttribute('data-ynv-fullscreen-controls') ?? '').includes('narrow'), ...readUnfolded(player),
                 isFullscreenShown: isRendered(buttons.fullscreen), ...(readFullscreenKind() !== 'NONE' && { seek: readSeek(root, player, bar) }), menu: buttons.settings && readMenu(player, buttons.settings)
             };
@@ -1661,8 +1678,16 @@
 
         const find = (root, name) => attempt(() => locateIn(root, name)).element ?? null;
 
-        const isShown = (element) =>
-            element?.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? null;
+        // For the page's preview the panel beside the player is made clear by our own mark. It is
+        // as open as before: only the page's own ways to hide something count.
+        const isStandingBack = () => {
+            const root = attempt(locateRoot).element;
+            return Boolean(root) && root.getAttribute(PREVIEW_MARKER) !== null;
+        };
+
+        const isShown = (element, opacityProperty = true) =>
+            element?.checkVisibility?.({ visibilityProperty: true, opacityProperty }) ?? null;
+        const isPanelShown = (panel) => isShown(panel, !isStandingBack());
 
         // True for the player, video or chat and for anything that contains them.
         function affectsGeometry(node) {
@@ -1997,7 +2022,7 @@
             ...diagnosis?.reads,
             read, inOnePass, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
             getMutationTargets, getResizeTargets, isRelevantMutation, isMenuMutation, forgetReading,
-            affectsGeometry, isDragNews, readPositions, describeTap, describeSwipeStart, describeSwipeEnd, relateToEntry, readEntryPlace
+            affectsGeometry, isDragNews, readPositions, describeTap, describeSwipeStart, describeSwipeEnd, isOnSeekBar, isStripOpen, relateToEntry, readEntryPlace
         };
     }
 

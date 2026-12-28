@@ -17,7 +17,7 @@
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS_FEATURES]);
     // The controls of the player, for a finger: on the normal page and in fullscreen.
-    const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton', 'controlPlaces']);
+    const TOUCH_FEATURES = Object.freeze(['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton', 'controlPlaces', 'seekPreview']);
     // Before the page is arranged like that, wherever that happens.
     const STANDING_FEATURES = Object.freeze(['theatreChat', 'panelBelow', 'dragRest']);
     // The settings menu and the slider of the volume. Marks for what is not open yet.
@@ -146,6 +146,7 @@
         theatreButton: requireTouch,
         expandButton: requireTouch,
         controlPlaces: requireTouch,
+        seekPreview: requireTouch,
         ...Object.fromEntries(MENU_FEATURES.map((name) => [name, requireTouch])),
         // Neither of the two buttons has to be there, which its rules know about.
         panelButtons: (snapshot) => (snapshot.fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')

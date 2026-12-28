@@ -1,0 +1,22 @@
+/*
+ * While the page shows its preview for a finger on the seek bar (src/seek-preview.js). What
+ * would lie under it or on it is clear and lets touches through, and keeps its size, its place
+ * and its content. The preview, the bar, the title and the picture stay as the page has them.
+ */
+@media (pointer: coarse) and (orientation: landscape) {
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-preview][fullscreen][panel-expanded] > #full-bleed-container > #panels-full-bleed-container {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+}
+
+@media (pointer: coarse) {
+    ytd-watch-flexy[data-ynv-seek-preview] #movie_player[data-ynv-touch-controls][data-ynv-control-places] :is(.ytp-chrome-bottom .ytp-chrome-controls, .ytp-fullscreen-quick-actions, .ytp-playlist-menu-button) {
+        opacity: 0 !important;
+    }
+
+    ytd-watch-flexy[data-ynv-seek-preview] #movie_player[data-ynv-touch-controls][data-ynv-control-places] :is(.ytp-chrome-bottom .ytp-chrome-controls, .ytp-fullscreen-quick-actions, .ytp-playlist-menu-button),
+    ytd-watch-flexy[data-ynv-seek-preview] #movie_player[data-ynv-touch-controls][data-ynv-control-places] :is(.ytp-chrome-bottom .ytp-chrome-controls, .ytp-fullscreen-quick-actions, .ytp-playlist-menu-button) * {
+        pointer-events: none !important;
+    }
+}

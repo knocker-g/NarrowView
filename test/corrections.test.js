@@ -10,7 +10,7 @@ const { createColumnPage } = require('./fixtures/column-page.js');
 const source = path.join(__dirname, '../src');
 
 test('every policy there is is decided on, and all that they need is read', () => {
-    const features = fs.readdirSync(source).filter((name) => /(-policy|entry-wait|swipe-exit)\.js$/.test(name)).flatMap((name) => {
+    const features = fs.readdirSync(source).filter((name) => /(-policy|entry-wait|swipe-exit|seek-preview)\.js$/.test(name)).flatMap((name) => {
         const policy = require(path.join(source, name));
         return (policy.POLICIES ?? [policy]).map(({ FEATURE, findBlock }) => [FEATURE, findBlock]);
     });
@@ -36,7 +36,7 @@ test('a tap is listened to without a way to hold it up, and told as one word', (
         report: { onTap: (type, event, hit) => told.push([type, hit.on]) }
     });
     document.addEventListener = original;
-    assert.deepEqual(Object.keys(connected).sort(), ['acrossFit', 'belowFit', 'chatFit', 'columnFit', 'controller', 'controlsFit', 'dragRest', 'entryWait', 'fullscreenChatFit', 'gridFit', 'infoFit', 'menuCentre', 'menuClose', 'menuColumns', 'menuLook', 'menuOrder', 'menuOutside', 'menuSheet', 'orderFit', 'panelFit', 'placesFit', 'playlistFit', 'swipeExit', 'theatreFit', 'theatreVideoFit', 'touchFit', 'videoFit', 'volumeSlider']);
+    assert.deepEqual(Object.keys(connected).sort(), ['acrossFit', 'belowFit', 'chatFit', 'columnFit', 'controller', 'controlsFit', 'dragRest', 'entryWait', 'fullscreenChatFit', 'gridFit', 'infoFit', 'menuCentre', 'menuClose', 'menuColumns', 'menuLook', 'menuOrder', 'menuOutside', 'menuSheet', 'orderFit', 'panelFit', 'placesFit', 'playlistFit', 'seekPreview', 'swipeExit', 'theatreFit', 'theatreVideoFit', 'touchFit', 'videoFit', 'volumeSlider']);
     assert.deepEqual([...added.keys()], taps);
     // Frozen: writing to the event, or stopping it, would throw.
     const event = Object.freeze({ pointerId: 1, pointerType: 'touch' });
