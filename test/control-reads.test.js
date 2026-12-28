@@ -513,7 +513,7 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const { layout } = page.copy();
     const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
     assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
-    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelBelow', 'touchControls', 'controlPlaces', 'panelButtons', 'settingsMenu']);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelBelow', 'touchControls', 'controlPlaces', 'panelButtons', 'seekAcross', 'settingsMenu']);
     page.exit();
     page.wait();
     page.controls.readBeforePanel();

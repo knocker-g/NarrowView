@@ -43,7 +43,7 @@
     const OWN_MARKS = Object.freeze([
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer', 'chat-still',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-panel', 'fullscreen-controls', 'fullscreen-fit',
-        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'control-places', 'places-narrow', 'panel-buttons',
+        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across',
         'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'menu-centre', 'menu-outside', 'menu-close', 'volume-slider', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));
@@ -522,12 +522,19 @@
             const { documentElement } = page.document;
             const view = page.visualViewport;
             const player = adapter.resolve('player')?.element;
+            // Boxes around the player that are not at the upper edge, or are moved by a transform.
+            const moved = [];
+            for (let box = player; box?.nodeType === 1; box = box.parentNode) {
+                const { transform = 'none', translate = 'none' } = page.getComputedStyle(box);
+                const isMoved = [transform, translate].some((value) => value !== 'none');
+                if (topOf(box) !== 0 || isMoved) moved.push(`${tokenOf(box)}=${topOf(box)}${isMoved ? '~' : ''}`);
+            }
             return [
-                `player:${topOf(player)}`, `video:${topOf(player?.querySelector('video'))}`,
+                `fs:${page.document.fullscreenElement ? 1 : 0}`, `player:${topOf(player)}`, `video:${topOf(player?.querySelector('video'))}`, `bar:${topOf(player?.querySelector('.ytp-progress-bar-container'))}`,
                 `doc:${Math.round(documentElement.scrollTop)}`, `app:${attempt(() => Math.round(page.document.querySelector('ytd-app')?.scrollTop ?? 0), '?')}`,
                 `view:${view ? [view.offsetTop, view.pageTop, view.height].map(Math.round).join('/') : 'none'}`,
                 `heights:${[page.innerHeight, documentElement.clientHeight, page.outerHeight, page.screen?.height].map((value) => value ?? '?').join('/')}`,
-                `grid:${/--ytp-grid-scroll-percentage:\s*(-?[\d.]{1,5})/.exec(player?.getAttribute('style') ?? '')?.[1] ?? '-'}`
+                `grid:${/--ytp-grid-scroll-percentage:\s*(-?[\d.]{1,5})/.exec(player?.getAttribute('style') ?? '')?.[1] ?? '-'}`, `moved:${moved.slice(0, 6).join(',') || '-'}`
             ].join(' ');
         };
         // By which of its ways the page has found the width of the seek bar. Of the name of

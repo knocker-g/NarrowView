@@ -25,7 +25,9 @@
     const MEANINGS = Object.freeze({
         ON: 'AS_THE_PRODUCT', SIZE_ONLY: 'WITHOUT_THE_PLACES_OF_THE_CONTROLS', OFF: 'CORRECTIONS_OFF_BUT_EXTENSION_RUNNING'
     });
-    const PLACES = Object.freeze(['controlPlaces', 'panelButtons']);
+    const PLACES = Object.freeze(['controlPlaces', 'panelButtons', 'seekAcross']);
+    const { findCover, classifyPlaylistState, classifyInfoState } = window.YouTubeNarrowViewSidePanel;
+    const { classifyChatState } = window.YouTubeNarrowViewChatState;
     let current = 'ON';
     const mode = () => current;
     const isOff = (name) => current === 'OFF' || (current === 'SIZE_ONLY' && PLACES.includes(name));
@@ -111,6 +113,7 @@
                     pageInSync, framePending, correction: `${state}:${reason}`, failedTrials, timer: pending, marks: adapter.describeFitMarks()
                 });
             };
+            let lastSwipe = null;
             let uncorrected = null; // the page before the column was changed
             const corrections = connectCorrections({
                 window: page, lifecycle, adapter,
@@ -140,6 +143,13 @@
                             diagnostics.recordChatStage(stage, snapshot, reason, adapter.readChatSpacing()),
                         onSample: (snapshot, isApplied, values) =>
                             diagnostics.recordChatSample(snapshot, isApplied, chat.isCovered(snapshot), values)
+                    },
+                    // How a touch in fullscreen was judged, how far it went, and what the browser said.
+                    // Touches that began nothing look the same one after the other.
+                    onSwipe(result, detail) {
+                        const told = detail ? `${result} down:${detail.y} side:${detail.x} ms:${detail.ms}` : result;
+                        if (detail || told !== lastSwipe) note?.('swipe', told);
+                        lastSwipe = told;
                     },
                     onTap(type, event, hit, estimate) {
                         const now = page.performance.now();
@@ -207,6 +217,7 @@
         let states = {};
         const failures = {}; // correction -> videos that it has failed on
         let shift = null;
+        let panels = null;
         let change = null; // { kind, t } of fullscreen, until the corrections are at rest
         note = (kind, detail) => log.note(now(), kind, detail);
 
@@ -225,11 +236,11 @@
         // Why each of these is applied or not, and on how many videos it has failed.
         const NAMES = {
             fullscreenChat: 'fullscreenChatFit', fullscreenPlaylist: 'playlistFit', fullscreenPanel: 'infoFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
-            panelBelow: 'belowFit', theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', pageOrder: 'orderFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit'
+            panelBelow: 'belowFit', theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', pageOrder: 'orderFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit', seekAcross: 'acrossFit'
         };
         const ANYWHERE = ['touchControls', 'controlPlaces'];
         const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider'];
-        const IN_FULLSCREEN = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons'];
+        const IN_FULLSCREEN = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons', 'seekAcross'];
         // The copy has little room: only those that can work where the page is now.
         const isOfInterest = (name) => ANYWHERE.includes(name) || IN_FULLSCREEN.includes(name) === isInFullscreen();
         function describeCorrections() {
@@ -297,6 +308,17 @@
             log.cost(`${change.kind}ToRest`, page.performance.now() - change.t);
             change = null;
         }
+        // Which panel was seen beside the player, what each of them was taken for, and whether the
+        // page was already that of the video in the address. Only when it changes.
+        function followPanels(snapshot) {
+            if (snapshot.fullscreen.state === 'NONE') { panels = null; return; }
+            const next = timed('panels', () => [
+                `cover:${findCover(snapshot).name ?? 'none'}`, `chat:${classifyChatState(snapshot)}`, `list:${classifyPlaylistState(snapshot)}`,
+                `info:${classifyInfoState(snapshot)}`, `video:${snapshot.targetBinding}`
+            ].join(' '));
+            if (next && next !== panels) note('panels', next);
+            panels = next;
+        }
         const watch = (type, listener) => page.document.addEventListener(type, (event) => {
             try {
                 listener(event);
@@ -310,7 +332,9 @@
                 if (target !== null && targetKey !== target) note('page', 'OTHER_VIDEO_OR_PAGE');
                 target = targetKey;
             },
-            result({ snapshot: { fullscreen, clientViewport, elements }, eligibility }) {
+            result({ snapshot, eligibility }) {
+                const { fullscreen, clientViewport, elements } = snapshot;
+                followPanels(snapshot);
                 gates = Object.fromEntries(Object.keys(NAMES).map((name) => [name, `${eligibility[name].state}:${eligibility[name].reason}`]));
                 // Again only when another arrangement is likely.
                 const widthOf = (name) => Math.round(elements[name].rect?.width ?? -1);
