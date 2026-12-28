@@ -34,6 +34,9 @@
     const SEEK_ABOVE_PX = 29;
     // The bar is below these buttons while it goes across (seek-across.css).
     const ACROSS_LIFT_PX = 42;
+    // What a finger can touch of the bar where seek-across.css puts it, from its lower edge.
+    const ACROSS_ABOVE_PX = 24;
+    const ACROSS_BELOW_PX = 16;
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
     const MAX_STEPS = 3;
 
@@ -207,7 +210,7 @@
         }
     });
 
-    const api = { POLICIES: Object.freeze([places, panels]), SEEK_ABOVE_PX, SEEK_BELOW_PX };
+    const api = { POLICIES: Object.freeze([places, panels]), ACROSS_ABOVE_PX, ACROSS_BELOW_PX };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewControlPlacesPolicy = api;
 })(typeof window !== 'undefined' ? window : globalThis);

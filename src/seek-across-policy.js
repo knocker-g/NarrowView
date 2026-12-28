@@ -14,7 +14,7 @@
     const isNode = typeof require === 'function';
     const { isUpright } = isNode ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
     const { findCover } = isNode ? require('./side-panel.js') : global.YouTubeNarrowViewSidePanel;
-    const { SEEK_ABOVE_PX, SEEK_BELOW_PX } = isNode ? require('./control-places-policy.js') : global.YouTubeNarrowViewControlPlacesPolicy;
+    const { ACROSS_ABOVE_PX, ACROSS_BELOW_PX } = isNode ? require('./control-places-policy.js') : global.YouTubeNarrowViewControlPlacesPolicy;
 
     const FEATURE = 'seekAcross';
     const TOLERANCE_PX = 2;
@@ -48,7 +48,7 @@
         const { elements, touchControls: { isSetAside, seekBar, seek }, playerParts } = snapshot;
         if (isSetAside) return null; // the bar is where the page has it, meanwhile
         if (!seekBar || !seek?.isAcross) return 'not-effective';
-        const area = { left: seekBar.left, width: seekBar.width, top: bottom(seekBar) - SEEK_ABOVE_PX, height: SEEK_ABOVE_PX + SEEK_BELOW_PX };
+        const area = { left: seekBar.left, width: seekBar.width, top: bottom(seekBar) - ACROSS_ABOVE_PX, height: ACROSS_ABOVE_PX + ACROSS_BELOW_PX };
         const { rect: panel } = findCover(snapshot);
         if (bottom(panel) > area.top + TOLERANCE_PX) return 'panel-on-seek-bar';
         // Where the buttons are and what can be touched can only be told while the controls are

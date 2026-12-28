@@ -2,7 +2,8 @@
  * The seek bar from one end of the screen to the other while a panel is open at the right of
  * the fullscreen player (src/seek-across-policy.js). Its width stays that of the page, which
  * turns a touch into a time by it. The panel ends above the bar: 40 high, what a finger can
- * touch of it, from 11 below its lower edge to 29 above.
+ * touch of it. The bar itself is 4 higher than its lowest place, its middle 19 above the edge
+ * of the screen, and what can be touched stays the same 40, down to the edge.
  *
  * The page's own state is asked for again, so closing the panel and leaving fullscreen take
  * effect at once, before the mark is taken off. So does turning the screen.
@@ -34,7 +35,13 @@
     }
 
     :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-progress-bar-container {
-        bottom: 0 !important;
+        bottom: 4px !important;
+    }
+
+    /* The page has it from 11 below the bar to 29 above. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player.ytp-touch-mode[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-progress-bar-container:not([aria-disabled="true"]) .ytp-progress-bar-padding {
+        bottom: -16px !important;
+        height: 40px !important;
     }
 
     /* The buttons for the video and that of the playlist, which were below the bar, are above it. */

@@ -83,7 +83,7 @@ test('where it has no effect, or a touch does not reach the bar, everything is a
 // --- the rules ---
 
 const MEASURED = { status: 'MEASURED' };
-function snapshotOf({ view = [923, 411], player = box(0, 0, 600, 411), chat = box(600, 0, 323, 411), bar: controls = box(12, 327, 899, 72), seekBar: seek = box(12, 393, 899, 6), touch = {}, seekState = {}, above = [], isAutoHidden = false, playlistButton = null, visible = true } = {}) {
+function snapshotOf({ view = [923, 411], player = box(0, 0, 600, 411), chat = box(600, 0, 323, 411), bar: controls = box(12, 327, 899, 72), seekBar: seek = box(12, 389, 899, 6), touch = {}, seekState = {}, above = [], isAutoHidden = false, playlistButton = null, visible = true } = {}) {
     return {
         identity: { rootKey: 1, frameKey: 1 }, clientViewport: { ...MEASURED, width: view[0], height: view[1] }, fullscreen: { ...MEASURED, state: 'DOCUMENT', containsChat: true, containsVideo: true },
         theatre: { isScreenPortrait: view[0] < view[1], screenWidth: view[0] },
@@ -158,15 +158,18 @@ test('the style sheet asks for the state of the page, for a finger and a landsca
     assert.equal((css.match(/@media/g) ?? []).length, 1);
     assert.match(css, /@media \(pointer: coarse\) and \(orientation: landscape\)/);
     const rules = [...css.matchAll(/^ {4}(\S[^{}]*) \{([^}]*)\}/gm)];
-    assert.equal(rules.length, 10);
+    assert.equal(rules.length, 11);
     for (const [, selector, body] of rules) {
         assert.ok(selector.startsWith(`:root:fullscreen ytd-watch-flexy[${MARK}][fullscreen][squeezeback][panel-expanded] `), selector);
         assert.doesNotMatch(selector, /:has\(/);
         if (/ytp-progress-bar|ytp-chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|scale|transform/);
     }
     // The page puts the preview, the bar and its buttons back while it shows something else.
-    for (const [, selector] of rules.filter(([, , body]) => /overflow-x: visible|bottom: 0|translate/.test(body))) {
+    for (const [, selector] of rules.filter(([, , body]) => /overflow-x: visible|bottom: |translate/.test(body))) {
         for (const name of ['ad-showing', 'ad-interrupting', 'ended-mode', 'ytp-player-minimized', 'ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(.${name})`), `${name} ${selector}`);
     }
+    // What can be touched stays 40, down to the edge of the screen: the bar is 4 higher, 12 above it before.
+    assert.match(css, /ytp-progress-bar-container \{\s*bottom: 4px/);
+    assert.match(css, /ytp-progress-bar-padding \{\s*bottom: -16px !important;\s*height: 40px/);
     assert.match(css, /aria-expanded="true"\]::after \{\s*right:/, 'the place that closes the menu ends with the player');
 });
