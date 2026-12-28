@@ -35,8 +35,8 @@
     // The bar is below these buttons while it goes across (seek-across.css).
     const ACROSS_LIFT_PX = 42;
     // What a finger can touch of the bar where seek-across.css puts it, from its lower edge.
-    const ACROSS_ABOVE_PX = 24;
-    const ACROSS_BELOW_PX = 16;
+    const ACROSS_ABOVE_PX = 19;
+    const ACROSS_BELOW_PX = 21;
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
     const MAX_STEPS = 3;
 
