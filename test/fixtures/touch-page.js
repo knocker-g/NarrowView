@@ -1,12 +1,13 @@
 // A watch page under a finger: the fullscreen page with the player as a phone shows it, on
 // the normal page and in fullscreen. It reacts to the marks as src/touch-controls.css and
-// src/control-places.css do.
+// src/control-places.css do, and to the mark of src/seek-across.css.
 const { createFullscreenPage } = require('./fullscreen-page.js');
 const { FakeElement, allowWrites } = require('./fake-browser.js');
 
 const UPRIGHT = Object.freeze({ view: [411.4, 740], player: [0, 56, 411.4, 231.4], video: [0, 56, 411.4, 231.4], chat: [12, 560, 387, 400] });
 const TURNED = Object.freeze({ view: [923.4, 411.4], player: [0, 56, 640, 360], video: [0, 56, 640, 360], chat: [652, 56, 260, 360] });
 const FOLDED = 'ytp-xsmall-width-mode';
+const PAGE_STATES = Object.freeze(['fullscreen', 'squeezeback', 'panel-expanded']); // of the watch page, beside a panel
 const SMALL = 528; // the page folds some buttons away in a player that is less wide
 
 // Above the lower edge of the bar: the row of the time and of fullscreen, and the seek bar.
@@ -38,7 +39,22 @@ function addPlaces(page, input) {
     move(find('time-wrapper'), inRow(({ left }) => left, 121));
     move(find('fullscreen-button'), inRow(({ left, width }) => left + width - 48, 48));
     move(find('right-controls'), inRow(({ left, width }) => left + width - 48, 48));
-    move(buttons.seekBar, (current, box) => [current.bottom - HEIGHTS[kind()].seek, box[1], box[2], 5]);
+    // From one end of the screen to the other, below all of them: the panel ends above it.
+    const { root } = page;
+    const isAcross = () => input.isAcrossEffective && kind() === 'fullscreen' && isActive() && ['data-ynv-seek-across', ...PAGE_STATES].every((name) => root.getAttribute(name) !== null) &&
+        page.browser.document.clientWidth > page.browser.document.clientHeight;
+    move(buttons.seekBar, (current, box) => [current.bottom - (isAcross() ? 18 : HEIGHTS[kind()].seek), box[1], box[2], 5]);
+    const shorten = (element) => {
+        const { get, value } = Object.getOwnPropertyDescriptor(element, 'rect');
+        const own = () => (get ? get() : value);
+        Object.defineProperty(element, 'rect', { configurable: true, get: () => { const box = own(); return box && isAcross() ? [box[0], box[1], box[2], box[3] - 40] : box; } });
+    };
+    [chat, page.chatPanel].filter(Boolean).forEach(shorten);
+    const { elementsFromPoint } = page.browser.document;
+    page.browser.document.elementsFromPoint = (x, y) => {
+        const [top, left, width] = buttons.seekBar.rect ?? [0, 0, 0];
+        return isAcross() && y >= top - 24 && x >= left && x <= left + width ? [input.isBarCovered ? chat : buttons.seekBar] : elementsFromPoint(x, y);
+    };
 
     // What the page shows for the video in fullscreen. The last one stays pressed while the chat is open.
     const quick = player.append(new FakeElement('div', { classes: ['ytp-fullscreen-quick-actions'] }));
@@ -148,11 +164,12 @@ function addMenu(page, input) {
 
 // input.isFinger can be changed. isEffective: whether the style sheet has an effect.
 function createTouchPage({ controls = {}, ...options } = {}) {
-    const input = { isFinger: true, isEffective: true, arePlacesEffective: true, shift: 0 };
+    const input = { isFinger: true, isEffective: true, arePlacesEffective: true, isAcrossEffective: true, isBarCovered: false, shift: 0 };
     const page = createFullscreenPage({ connect: false, panel: {}, controls: { left: ['previous', 'play', 'next', 'mute', 'time'], ...controls }, ...options });
     const { player, window, document } = page;
     allowWrites(player);
-    window.matchMedia = (query) => ({ matches: query === '(pointer: coarse)' && input.isFinger });
+    const media = { '(pointer: coarse)': () => input.isFinger, '(orientation: landscape)': () => document.clientWidth > document.clientHeight };
+    window.matchMedia = (query) => ({ matches: media[query]?.() ?? false });
     const find = (name) => player.querySelector(`.ytp-${name}-button`);
     const isMarked = (name) => input.isFinger && input.isEffective && player.getAttribute(`data-ynv-${name}`) !== null;
     const isFolded = () => player.classes.includes(FOLDED);
@@ -182,12 +199,14 @@ function createTouchPage({ controls = {}, ...options } = {}) {
             fold();
         },
         enter(overrides) {
+            PAGE_STATES.forEach((name) => { page.root.attributes[name] = ''; });
             enter(overrides);
             fold();
         },
         // Back on the page. Without a place: as a phone that is held upright.
         leave(overrides = UPRIGHT) {
             page.arrange(overrides);
+            PAGE_STATES.forEach((name) => { delete page.root.attributes[name]; });
             page.browser.setFullscreen(null);
         },
         marks: () => Object.keys(player.attributes).filter((name) => name.startsWith('data-ynv-')).map((name) => name.slice(9)),

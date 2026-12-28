@@ -32,6 +32,8 @@
     // With a finger the seek bar takes touches from 11 below its lower edge to 29 above it.
     const SEEK_BELOW_PX = 11;
     const SEEK_ABOVE_PX = 29;
+    // The bar is below these buttons while it goes across (seek-across.css).
+    const ACROSS_LIFT_PX = 42;
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
     const MAX_STEPS = 3;
 
@@ -149,7 +151,8 @@
         const room = findRoom(snapshot);
         if (snapshot.touchControls.places === 'low') return { left: room.right - BUTTON_PX, top: room.bottom - LOW_PX };
         if (isInRow(snapshot)) return { left: room.right - 2 * BUTTON_PX - 8, top: room.bottom - ROW_PX };
-        return { left: room.right - BUTTON_PX, top: room.bottom - 4 - BUTTON_PX };
+        const lift = snapshot.touchControls.seek?.isAcross ? ACROSS_LIFT_PX : 0;
+        return { left: room.right - BUTTON_PX, top: room.bottom - 4 - BUTTON_PX - lift };
     }
 
     // The button is shifted from where the page has it. That place can change, so the
@@ -200,11 +203,11 @@
         describeSituation: (snapshot) => {
             const { panelToggles, touchControls } = snapshot;
             return JSON.stringify([describeSituation(snapshot), touchControls?.places ?? null, panelToggles?.count ?? null,
-                panelToggles?.pressed ?? null, hasPlaylist(snapshot)]);
+                panelToggles?.pressed ?? null, hasPlaylist(snapshot), touchControls?.seek?.isAcross ?? null]);
         }
     });
 
-    const api = { POLICIES: Object.freeze([places, panels]) };
+    const api = { POLICIES: Object.freeze([places, panels]), SEEK_ABOVE_PX, SEEK_BELOW_PX };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewControlPlacesPolicy = api;
 })(typeof window !== 'undefined' ? window : globalThis);

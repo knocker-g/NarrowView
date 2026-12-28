@@ -175,6 +175,30 @@ test('it comes back at once only while it works: after a failure the page has to
     assert.equal(page.applied.has('own'), false);
 });
 
+test('beside another panel it is judged once that has been fitted, and only once later', () => {
+    const page = drive({ resumes: true, settlesWithPart: true, describeScope: ({ part }) => part, describeSituation: ({ part }) => part });
+    const unfitted = { part: 'playlist', failure: 'panel-on-seek-bar' };
+    page.measure();
+    page.settle();
+    page.settle();
+    assert.equal(page.told.at(-1), 'APPLIED:confirmed');
+    page.measure(unfitted);
+    page.settle(unfitted); // another correction starts with the same measurement
+    page.settle({ part: 'playlist' });
+    assert.deepEqual([page.applied.has('own'), page.correction.getStatus().failedTrials], [true, 0]);
+    // The same where it is back before the page has settled, as after a turn.
+    page.measure({ block: 'not-landscape' });
+    page.measure(unfitted);
+    page.settle(unfitted);
+    page.settle({ part: 'playlist' });
+    assert.deepEqual([page.applied.has('own'), page.correction.getStatus().failedTrials], [true, 0]);
+    // What does not get better is a failure all the same.
+    page.measure({ part: 'info', failure: 'panel-on-seek-bar' });
+    page.settle({ part: 'info', failure: 'panel-on-seek-bar' });
+    page.settle({ part: 'info', failure: 'panel-on-seek-bar' });
+    assert.equal(page.applied.has('own'), false);
+});
+
 test('a block of its own before it is confirmed ends that too', () => {
     const page = drive({ resumes: true, isForeign: (block) => block !== 'left-the-view', isOrdinaryPause: () => false });
     page.measure();

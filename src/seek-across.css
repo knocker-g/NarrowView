@@ -1,0 +1,60 @@
+/*
+ * The seek bar from one end of the screen to the other while a panel is open at the right of
+ * the fullscreen player (src/seek-across-policy.js). Its width stays that of the page, which
+ * turns a touch into a time by it. The panel ends above the bar: 40 high, what a finger can
+ * touch of it, from 11 below its lower edge to 29 above.
+ *
+ * The page's own state is asked for again, so closing the panel and leaving fullscreen take
+ * effect at once, before the mark is taken off. So does turning the screen.
+ */
+@media (pointer: coarse) and (orientation: landscape) {
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] > #full-bleed-container > #panels-full-bleed-container {
+        align-self: flex-start !important;
+        height: calc(100% - 40px) !important;
+    }
+
+    /* Only the bar and its preview reach over the end of the player. They come before the panel. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] > #full-bleed-container > #player-full-bleed-container {
+        z-index: 1 !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) {
+        overflow-x: visible !important;
+        overflow-y: clip !important;
+    }
+
+    /* The picture ends where the player ends, also while it still has the size of before. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"] > .html5-video-container {
+        overflow-x: clip !important;
+        overflow-y: visible !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"] > .ytp-fullscreen-grid {
+        width: 100% !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-progress-bar-container {
+        bottom: 0 !important;
+    }
+
+    /* The buttons for the video and that of the playlist, which were below the bar, are above it. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-fullscreen-quick-actions {
+        translate: 0 -42px !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"][data-ynv-panel-buttons~="playlist"]:not([data-ynv-panel-buttons~="row"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-playlist-menu-button {
+        translate: var(--ynv-playlist-x) calc(var(--ynv-playlist-y) - 42px) !important;
+    }
+
+    /* While the menu is open the place to touch that closes it is as large as the player
+       (settings-menu.css), and was cut off by the player's box. It ends there by itself now: its
+       button is at the right end, 12 from the edge less what it reaches over the margin. The part
+       of the bar beside the player is out of reach meanwhile, as the part on it is. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-menu-outside][data-ynv-control-places="fullscreen"]:not(.ytp-probably-keyboard-focus) .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"]::after {
+        right: calc(var(--ynv-places-edge, 0px) - 12px) !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player:is(.ytp-menu-shown, .ytp-settings-shown) .ytp-chrome-bottom .ytp-progress-bar-container {
+        pointer-events: none !important;
+    }
+}

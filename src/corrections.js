@@ -85,6 +85,8 @@
             reportNothing, ANYWHERE),
         describeCorrection('panelButtons', () => take('./control-places-policy.js', 'ControlPlacesPolicy').POLICIES[1],
             reportNothing, 'DOCUMENT'),
+        // Below all of them, from one end of the screen to the other.
+        describeCorrection('seekAcross', () => take('./seek-across-policy.js', 'SeekAcrossPolicy'), reportNothing, 'DOCUMENT'),
         // Marks for a menu that is not open yet. The slider of the volume goes by the places.
         ...MENU.map((name) => describeCorrection(name,
             () => take('./settings-menu-policy.js', 'SettingsMenuPolicy').POLICIES.find(({ FEATURE }) => FEATURE === name),
@@ -176,9 +178,9 @@
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenPanel: infoFit, pageOrder: orderFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
-        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
+        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, seekAcross: acrossFit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
         const { menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider, panelBelow: belowFit } = connected;
-        return { controller, belowFit, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
+        return { controller, belowFit, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, acrossFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

@@ -115,6 +115,10 @@
     const SET_ASIDE = '.ad-showing, .ad-interrupting, .ended-mode, .ytp-player-minimized, .ytp-fullscreen-grid-active';
     const FULLSCREEN_PLACES = Object.freeze(['fullscreen', 'low']);
     const TOUCH_MARKERS = Object.freeze(['data-ynv-touch-controls', 'data-ynv-control-places']);
+    const ACROSS_MARKER = 'data-ynv-seek-across';
+    // The states of the watch page that seek-across.css asks for, besides the mark.
+    const BESIDE_PANEL = Object.freeze(['fullscreen', 'squeezeback', 'panel-expanded']);
+    const LANDSCAPE = '(orientation: landscape)';
     const TOUCH_BUTTONS = Object.freeze({
         play: '.ytp-play-button', settings: '.ytp-settings-button', fullscreen: '.ytp-fullscreen-button'
     });
@@ -147,6 +151,7 @@
         sleep: 'M12.33 1.00C12.22 1.00', boost: 'M11.48 2.14 3.91 6.68A6', cinematic: 'M12 .5C11.73 .5 11.48'
     });
     const MAX_MENU_ITEMS = 30;
+    const MENU_SHOWN = '.ytp-menu-shown, .ytp-settings-shown';
     // How the page names what it has put into its player. Anything else there is not its own.
     const PAGE_PART = /(?:^| )(?:ytp|yt|ytd|html5|iv|video|annotation|caption)-/;
     const OTHER_CONTROLS = 'button, a, input, select';
@@ -569,6 +574,27 @@
             };
         }
 
+        // Whether the page lets a finger move along its bar, whether that goes across the screen
+        // now (seek-across.css), and at how many of two places it is there for a touch: in the
+        // middle of the part beside the player, and at its end.
+        function readSeek(root, player, bar) {
+            const seekBar = bar.querySelector(SEEK_BAR);
+            if (!seekBar) return null;
+            const isAcross = root.getAttribute(ACROSS_MARKER) !== null && BESIDE_PANEL.every((name) => root.getAttribute(name) !== null) &&
+                isSized(player) && player.getAttribute('data-ynv-control-places') === 'fullscreen' && !player.matches(SET_ASIDE) &&
+                window.matchMedia(LANDSCAPE).matches;
+            const seek = { isSeekable: seekBar.getAttribute('aria-disabled') !== 'true', isAcross };
+            if (!isAcross || player.matches(AUTO_HIDDEN) || player.matches(MENU_SHOWN)) return { ...seek, reached: null };
+            const { left, top, width, height } = boxOf(seekBar);
+            const frame = boxOf(player);
+            const end = left + width;
+            const isReached = (x) => {
+                const topmost = document.elementsFromPoint(x, top + height / 2).find((candidate) => !isOwnOverlay(candidate));
+                return Boolean(topmost) && seekBar.contains(topmost);
+            };
+            return { ...seek, reached: [(frame.left + frame.width + end) / 2, end - 2].filter(isReached).length };
+        }
+
         // The buttons that open the chat and the playlist, in fullscreen only.
         const locatePlaylistButton = (root) => once(root, 'playlistButton', () => locate(find(root, 'player'), [PLAYLIST_BUTTON]));
         function readPanelToggles(root) {
@@ -673,7 +699,7 @@
             return {
                 status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
                 isSetAside: player.matches(SET_ASIDE), play: { width, height }, isNarrowed: (bar.querySelector(PLAYER_BOXES.controlRow)?.getAttribute('data-ynv-fullscreen-controls') ?? '').includes('narrow'), ...readUnfolded(player),
-                isFullscreenShown: isRendered(buttons.fullscreen), menu: readMenu(player, buttons.settings)
+                isFullscreenShown: isRendered(buttons.fullscreen), ...(readFullscreenKind() !== 'NONE' && { seek: readSeek(root, player, bar) }), menu: readMenu(player, buttons.settings)
             };
         }
 
@@ -1768,6 +1794,9 @@
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: [...TOUCH_MARKERS] } })) : []),
                 ...(isTouch() ? roots.map((root) => find(root, 'player')?.querySelector(TOUCH_BUTTONS.settings)).filter(Boolean)
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: [MENU_OPEN] } })) : []),
+                // Whether the bar can be moved, which a live stream may tell later.
+                ...(isTouch() && isReadingFullscreen() ? roots.map((root) => find(root, 'player')?.querySelector(SEEK_BAR)).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: ['aria-disabled'] } })) : []),
                 // The page offers these or not, as with another video or a device to cast to.
                 ...(isTouch() && isReadingPage() ? roots.flatMap((root) => [...(find(root, 'player')?.querySelectorAll(UNFOLDED) ?? [])])
                     .map((target) => ({ target, options: { attributes: true, attributeFilter: ['style'] } })) : []),

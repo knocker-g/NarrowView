@@ -73,6 +73,8 @@ class FakeElement {
                 for (let box = this.parentNode; box; box = box.parentNode) if (box.matches(within[1])) return true;
                 return false;
             }
+            const having = /^([\w-]*)\[([\w-]+)(?:="([^"]*)")?\]$/.exec(raw.trim());
+            if (having) return (!having[1] || having[1] === this.tag) && this.getAttribute(having[2]) !== null && (having[3] === undefined || this.getAttribute(having[2]) === having[3]);
             const match = /^([\w-]+)?(?:#([\w-]+))?(?:\.([\w-]+))?$/.exec(raw.trim());
             if (!match) throw new Error(`unsupported fixture selector: ${raw}`);
             const [, tag, id, className] = match;
@@ -250,6 +252,7 @@ function createBrowser({ href, root = null, visualViewport = true, navigation = 
         emitDocument(type, target = document, detail = {}) {
             [...(documentListeners.get(type) ?? [])].forEach((listener) => listener({ ...detail, type, target }));
         },
+        listenersOf: (type) => [...(documentListeners.get(type) ?? [])],
         navigate(nextHref) {
             window.location.href = nextHref;
             if (window.navigation) window.navigation.emit('currententrychange');

@@ -33,6 +33,10 @@
     //                                 told. The user changes it, no correction can. What failed in
     //                                 one part is no reason to stay away in another one, as when
     //                                 the scope itself is left
+    //   settlesWithPart               optional, with describeScope: in another part, or
+    //                                 started before the page has settled, it is judged one
+    //                                 settled measurement later, as another correction has to
+    //                                 do its work there first
     //   resumes                       optional: once confirmed, it does not wait until the page
     //                                 has settled when a block that is not its own ends. It is
     //                                 checked like any other afterwards
@@ -172,6 +176,8 @@
             if (next === null) return;
             const isOther = part !== null && next !== part;
             part = next;
+            // What it needs there is only corrected with the next settled measurement.
+            if (isOther && trial && policy.settlesWithPart) trial.isNewHere = true;
             if (!isOther || (failedTrials === 0 && rejected === null) || renewals >= MAX_RENEWALS) return;
             renewals += 1;
             failedTrials = 0;
@@ -340,7 +346,7 @@
 
         const isWaiting = () => Boolean(policy.needs) && !controller.isApplied(policy.needs);
 
-        function start(snapshot) {
+        function start(snapshot, isSettledStart = true) {
             isDue = false;
             tell(() => onStage?.('before', snapshot, null)); // may still read the page
             const condition = policy.describeCondition?.(snapshot) ?? null;
@@ -358,7 +364,7 @@
                 report(state, reason);
                 return;
             }
-            trial = { values, remaining: [], confirmed: false, before: snapshot, condition };
+            trial = { values, remaining: [], confirmed: false, before: snapshot, condition, isNewHere: Boolean(policy.settlesWithPart) && !isSettledStart };
             report('APPLIED', 'unconfirmed');
             arm(snapshot); // check that it took effect
         }
@@ -510,6 +516,12 @@
                 }
                 ignored = next;
             }
+            if (trial.isNewHere) {
+                if (!settled) return;
+                trial.isNewHere = false;
+                arm(snapshot);
+                return;
+            }
             // A setting that is known not to fit does not wait for the check.
             const isChosen = Boolean(policy.SETTINGS) && !trial.confirmed;
             if (!settled && !isChosen) return;
@@ -638,7 +650,7 @@
                     start(snapshot);
                 } else if (trigger && timer !== null) report('WAITING', 'settling');
                 else report('STOPPED', isRejected ? 'failed-here-before' : 'did-not-last');
-            } else if (settled || isDue || policy.isStanding || (policy.resumes && hasWorked)) start(snapshot);
+            } else if (settled || isDue || policy.isStanding || (policy.resumes && hasWorked)) start(snapshot, settled);
             else if (timer !== null) report('WAITING', 'settling');
         }
 

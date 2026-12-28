@@ -12,7 +12,7 @@
         ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
     });
     // Features that work in fullscreen; all others belong to the normal page.
-    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'fullscreenControls', 'fullscreenGrid']);
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'fullscreenControls', 'fullscreenGrid']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS_FEATURES]);
@@ -33,6 +33,7 @@
         fullscreenPanel: ['infoPanel'],
         pageOrder: ['playlist'],
         panelButtons: ['playerControls', 'playlistButton'],
+        seekAcross: ['playerControls', 'infoPanel'],
         fullscreenControls: ['playerControls'],
         fullscreenGrid: ['playerControls'],
         watchColumn: [...IN_COLUMN, 'controls', 'header'],
@@ -148,6 +149,10 @@
         ...Object.fromEntries(MENU_FEATURES.map((name) => [name, requireTouch])),
         // Neither of the two buttons has to be there, which its rules know about.
         panelButtons: (snapshot) => (snapshot.fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')
+            : requireTouch(snapshot)),
+
+        // Which panel is open is up to its rules.
+        seekAcross: (snapshot) => (snapshot.fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')
             : requireTouch(snapshot)),
 
         // The mark is for the watch page, with any video or none that can be measured.
