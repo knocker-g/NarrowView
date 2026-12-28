@@ -1,5 +1,6 @@
 // Leaving fullscreen by a finger drawn down: in the product as it is loaded, with touches as a
-// browser tells them. Each event is frozen, so to stop or to change one would throw.
+// browser tells them. Each event is frozen, so to stop or to change one would throw. The one
+// that may be kept from the page above the player counts how often that happens.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProduct, insertAfter } = require('./fixtures/product-page.js');
@@ -103,7 +104,7 @@ test('on a control, a list, the menu, an advertisement or something of another e
         chat: page.chat, page: page.root
     };
     for (const [name, target] of Object.entries(targets)) assert.equal(page.swipe(DOWN, { target }), 0, name);
-    for (const name of ['ad-showing', 'ad-interrupting', 'ended-mode', 'ytp-fullscreen-grid-active', 'ytp-menu-shown', 'ytp-unified-seek-active']) {
+    for (const name of ['ad-showing', 'ad-interrupting', 'ended-mode', 'ytp-fullscreen-grid-active', 'ytp-menu-shown', 'ytp-unified-seek-active', 'ytp-fine-scrubbing-enable']) {
         page.setClass(name, true);
         assert.equal(page.swipe(DOWN), 0, name);
         page.setClass(name, false);
@@ -114,6 +115,100 @@ test('on a control, a list, the menu, an advertisement or something of another e
     page.menu.open();
     assert.equal(page.swipe(DOWN), 0, 'menu open');
     page.menu.close();
+    const bar = player.querySelector('.ytp-progress-bar-container');
+    bar.classes.push('ytp-drag');
+    assert.equal(page.swipe(DOWN), 0, 'another finger moves along the bar');
+    bar.classes.pop();
+    assert.equal(page.swipe(DOWN), 1);
+});
+
+// What the page above the player gets of a finger that comes down. Returns whether it does.
+function press(page, target, { pointerType = 'touch', isTrusted = true, isPrimary = true } = {}) {
+    let stopped = 0;
+    const event = Object.freeze({ type: 'pointerdown', target, pointerType, isTrusted, isPrimary, stopPropagation: () => { stopped += 1; } });
+    for (const { type, listener, options } of page.player.listeners ?? []) {
+        assert.deepEqual([type, structuredClone(options)], ['pointerdown', { passive: true }]);
+        listener(event);
+    }
+    return stopped === 0;
+}
+
+test('the page does not hear above its player of a finger on something else than the picture', () => {
+    const page = open();
+    const { player } = page;
+    const button = player.querySelector('.ytp-fullscreen-button');
+    const bar = player.querySelector('.ytp-progress-bar-container');
+    assert.equal(player.listeners.length, 1);
+    assert.deepEqual([press(page, page.video), press(page, button), press(page, bar)], [true, false, false]);
+    page.menu.open();
+    assert.deepEqual([press(page, page.video), press(page, page.menu.list)], [false, false], 'over the menu and beside it');
+    page.menu.close();
+    assert.equal(press(page, page.video), true);
+    for (const [name, isPassed] of [['ytp-unified-seek-active', false], ['ytp-fine-scrubbing-enable', false], ['ad-showing', true], ['ended-mode', true], ['ytp-fullscreen-grid-active', true]]) {
+        page.setClass(name, true);
+        assert.deepEqual([press(page, page.video), press(page, button)], [isPassed, isPassed], name);
+        page.setClass(name, false);
+    }
+    page.setClass('ytp-delhi-modern', false);
+    assert.equal(press(page, button), true, 'a player that is not known is left alone');
+    page.setClass('ytp-delhi-modern', true);
+    const add = (options, parent = player) => parent.append(allowWrites(new FakeElement('div', options)));
+    const list = add({ classes: ['ytp-some-list'], attributes: { class: 'ytp-some-list' } });
+    Object.assign(list, { overflowY: 'auto', scrollHeight: 900, clientHeight: 100 });
+    assert.equal(press(page, add({}, list)), false, 'a list');
+    assert.equal(press(page, add({}, add({ id: 'someone' }))), false, 'of another extension');
+    assert.equal(press(page, button, { pointerType: 'mouse' }), true);
+    assert.equal(press(page, button, { isTrusted: false }), true);
+    assert.deepEqual(page.told, []);
+});
+
+test('another finger goes with the first one', () => {
+    const page = open();
+    const button = page.player.querySelector('.ytp-fullscreen-button');
+    assert.deepEqual([press(page, button), press(page, page.video, { isPrimary: false })], [false, false]);
+    assert.deepEqual([press(page, page.video), press(page, button, { isPrimary: false })], [true, true]);
+});
+
+test('the player is listened to in fullscreen only, once, and another one instead of it', () => {
+    const page = open();
+    const again = () => { page.window.emit('resize'); page.wait(); };
+    const [{ listener }] = page.player.listeners;
+    let count = 0;
+    const { addEventListener } = page.player;
+    page.player.addEventListener = function add(...all) { count += 1; return addEventListener.apply(this, all); };
+    again();
+    again();
+    page.player.addEventListener = addEventListener;
+    assert.deepEqual([page.player.listeners.length, page.player.listeners[0].listener === listener, count], [1, true, 0]);
+    const { fullscreenElement } = page.document;
+    page.document.fullscreenElement = null;
+    assert.equal(press(page, page.player.querySelector('.ytp-fullscreen-button')), true, 'left without a word yet');
+    page.document.fullscreenElement = fullscreenElement;
+    page.leave();
+    assert.equal(page.player.listeners.length, 0, 'before anything is measured');
+    page.wait();
+    assert.equal(page.player.listeners.length, 0);
+    page.enter(FULL);
+    again();
+    assert.equal(page.player.listeners.length, 1);
+    page.browser.navigate('https://www.youtube.com/watch?v=BBBBBBBBBBB');
+    assert.equal(page.player.listeners.length, 0, 'another video');
+    page.root.attributes['video-id'] = 'BBBBBBBBBBB';
+    again();
+    assert.equal(page.player.listeners.length, 1);
+    page.setClass('ytp-delhi-modern', false);
+    again();
+    assert.equal(page.player.listeners.length, 0, 'a player that is not known');
+});
+
+test('the menu opened, or the bar moved, while the finger was down', () => {
+    const page = open();
+    assert.equal(page.swipe(DOWN, { before: () => page.menu.open() }), 0);
+    page.menu.close();
+    assert.equal(page.swipe(DOWN, { before: () => page.setClass('ytp-unified-seek-active', true) }), 0);
+    page.setClass('ytp-unified-seek-active', false);
+    assert.equal(page.swipe(DOWN, { before: () => page.setClass('ytp-fine-scrubbing-enable', true) }), 0);
+    page.setClass('ytp-fine-scrubbing-enable', false);
     assert.equal(page.swipe(DOWN), 1);
 });
 
@@ -210,6 +305,9 @@ test('a fault of the swipe leaves the others alone, and one of the seek bar leav
     assert.equal(page.swipe(DOWN), 0);
     again();
     assert.deepEqual([isAcross(), page.told, states()], [true, [failed], []], 'what cannot be read now can be later');
+    assert.equal(press(page, page.player.querySelector('.ytp-fullscreen-button')), true, 'what it cannot judge it leaves to the page');
+    assert.equal(page.told.pop(), failed);
+    again();
     broken = 'own';
     assert.equal(page.swipe(DOWN), 0);
     broken = null;
@@ -234,15 +332,15 @@ test('the page is asked once for a touch, not while the finger moves', () => {
     const swipes = [];
     createSwipeExit({
         window: { document, get innerWidth() { asked.push('width'); return 923; }, get innerHeight() { asked.push('height'); return 411; } },
-        adapter: { describeSwipeStart: () => { asked.push('start'); return { block: null, player: 7 }; }, resolve: () => ({ nodeId: 7 }) },
-        lifecycle: { listen: (target, type, listener, options) => { assert.deepEqual(options, { capture: true, passive: true }); listeners[type] = listener; }, subscribe: (subscriber) => { told = subscriber; }, report: (send) => send() },
+        adapter: { describeSwipeStart: () => { asked.push('start'); return { block: null, player: 7 }; }, describeSwipeEnd: () => ({ block: null, player: 7 }), resolve: () => ({ nodeId: 7, element: 'player' }) },
+        lifecycle: { listen: (target, type, listener, options) => { if (target === 'player') return () => {}; assert.deepEqual(options, { capture: true, passive: true }); listeners[type] = listener; return () => {}; }, subscribe: (subscriber) => { told = subscriber; }, report: (send) => send() },
         onSwipe: (result, detail) => swipes.push([result, detail])
     });
     assert.deepEqual(Object.keys(listeners), ['touchstart', 'touchmove', 'touchend', 'touchcancel']);
     const at = (y) => [{ clientX: 300, clientY: y }];
     listeners.touchstart({ touches: at(100), isTrusted: true, timeStamp: 0 });
     assert.deepEqual(asked, [], 'not measured yet');
-    told.result({ featureApplicability: { swipeExit: 'APPLICABLE' }, eligibility: { swipeExit: { state: 'ELIGIBLE' } } });
+    told.result({ snapshot: { elements: { player: { nodeId: 7 } } }, featureApplicability: { swipeExit: 'APPLICABLE' }, eligibility: { swipeExit: { state: 'ELIGIBLE' } } });
     listeners.touchstart({ touches: at(100), isTrusted: true, timeStamp: 0 });
     const before = asked.length;
     for (let y = 102; y < 260; y += 2) listeners.touchmove({ touches: at(y), timeStamp: y });
@@ -251,6 +349,23 @@ test('the page is asked once for a touch, not while the finger moves', () => {
     assert.equal(asked.filter((what) => what === 'start').length, 1);
     assert.equal(asked.at(-1), 'leave');
     assert.deepEqual(swipes[0], ['swiped', { x: 0, y: 160, ms: 300 }]);
+});
+
+test('another player in the place of the first is guarded instead of it', () => {
+    let told = null;
+    const heard = [];
+    createSwipeExit({
+        window: { document: { exitFullscreen() {} } },
+        adapter: { resolve: () => ({ nodeId: now, element: now }) },
+        lifecycle: { listen: (target, type) => { if (type !== 'pointerdown') return () => {}; heard.push(`on ${target}`); return () => heard.push(`off ${target}`); }, subscribe: (subscriber) => { told = subscriber; }, report: (send) => send() }
+    });
+    let now = 7;
+    const measured = () => told.result({ snapshot: { elements: { player: { nodeId: now } } }, featureApplicability: { swipeExit: 'APPLICABLE' }, eligibility: { swipeExit: { state: 'ELIGIBLE' } } });
+    measured();
+    measured();
+    now = 8;
+    measured();
+    assert.deepEqual(heard, ['on 7', 'off 7', 'on 8']);
 });
 
 test('rules: 12 of 100 of the height and never less than 48', () => {

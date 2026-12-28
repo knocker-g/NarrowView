@@ -98,6 +98,12 @@ class FakeElement {
         return { top, left, width, height };
     }
 
+    // A listener on a node of the page changes nothing that can be seen.
+    addEventListener(type, listener, options) { (this.listeners ??= []).push({ type, listener, options }); }
+    removeEventListener(type, listener) {
+        this.listeners = (this.listeners ?? []).filter((own) => own.type !== type || own.listener !== listener);
+    }
+
     get contentDocument() { throw new Error('iframe access'); }
     get contentWindow() { throw new Error('iframe access'); }
 }

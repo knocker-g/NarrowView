@@ -93,13 +93,21 @@ test('shipped sources contain no content change, network, polling or internal ac
 });
 
 test('one file leaves fullscreen, by the standard call and in one place, and none holds up a touch', () => {
+    const stops = [];
     const calls = sources.flatMap(({ file, code }) => (code.replace(/\/\/.*$/gm, '').match(/exitFullscreen\(/g) ?? []).map(() => file));
     assert.deepEqual(calls, ['src/swipe-exit.js']);
     for (const { file, code } of [...sources, ...diagnostics]) {
-        assert.doesNotMatch(code, /preventDefault|stopPropagation|stopImmediatePropagation|passive: false|setPointerCapture/, file);
+        assert.doesNotMatch(code, /preventDefault|stopImmediatePropagation|cancelBubble|returnValue|passive: false|setPointerCapture/, file);
+        stops.push(...(code.replace(/\/\/.*$/gm, '').match(/stopPropagation/g) ?? []).map(() => file));
         assert.doesNotMatch(code, /currentTime|playbackRate|\.muted\s*=|\.volume\s*=|fastSeek|seekTo/, file);
         if (file !== 'src/swipe-exit.js') assert.doesNotMatch(code, /exitFullscreen/, file);
     }
+    // One event is not passed on beyond the player: where the page's own swipe would begin on
+    // something else than the picture. In one place, for one type and on no other node.
+    assert.deepEqual(stops, ['src/swipe-exit.js']);
+    const { code } = sources.find(({ file }) => file === 'src/swipe-exit.js');
+    assert.equal(code.match(/keepFromPage/g).length, 2, 'written once and used once');
+    assert.match(code, /lifecycle\.listen\(player\.element, 'pointerdown', keepFromPage, \{ passive: true \}\)/);
 });
 
 test('only the adapter names YouTube elements', () => {

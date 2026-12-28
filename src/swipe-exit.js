@@ -2,6 +2,12 @@
 // standard API of the browser and nothing else. The touches are only looked at: none is
 // stopped, sent or repeated, so a tap, two taps and the seek bar do what they always do.
 //
+// The page has a swipe of its own that leaves fullscreen, and does not ask where it began: one
+// over its settings, beside them or from a button ends it too. That swipe is recognized above
+// the player, from the pointerdown that comes up from there. Just that event is not passed on
+// beyond the player when it began on such a place, in fullscreen and by a finger. What is in the
+// player has had it by then, no default is prevented, and all other events go their way.
+//
 // While the finger moves only its two coordinates are kept. What is under it is asked for once,
 // when it comes down, and the page is never measured for it. Nothing is watched beyond that
 // one touch, and it ends with the finger, whatever becomes of it.
@@ -14,6 +20,9 @@
         edge: 24, // from here on down at the upper edge: a touch there belongs to the system
         still: 10, rest: 500 // held in one place for so long it is another gesture of the page
     });
+    // Where a swipe is never meant for the picture. On what this does not know, as an
+    // advertisement or another look of the player, the page's own swipe stays what it is.
+    const NOT_THE_PICTURE = Object.freeze(['menu-open', 'seeking', 'on-control', 'on-list', 'not-of-the-page']);
     // A browser that refuses is not asked again and again: not until fullscreen begins anew.
     const MAX_REFUSALS = 2;
 
@@ -39,7 +48,9 @@
         let touch = null; // the one that may become a swipe
         let isAsked = false; // the browser has not answered yet
         let refusals = 0;
-        const counts = { left: 0, refused: 0 };
+        const counts = { left: 0, refused: 0, kept: 0 };
+        let guarded = null; // { nodeId, detach } while the player is guarded
+        let isKept = false; // the first finger that is down began beside the picture
         const tell = (result, detail = null) => {
             if (onSwipe) lifecycle.report(() => onSwipe(result, detail));
         };
@@ -48,6 +59,29 @@
             touch = null;
         };
         const readSize = () => `${window.innerWidth}x${window.innerHeight}`;
+
+        // Another finger goes with the first one: alone it would be a swipe for the page.
+        function keepFromPage(event) {
+            if (event.pointerType !== 'touch' || !event.isTrusted || !document.fullscreenElement) return;
+            if (event.isPrimary) isKept = NOT_THE_PICTURE.includes(adapter.describeSwipeStart(event).block);
+            if (!isKept) return;
+            event.stopPropagation();
+            counts.kept += 1;
+            tell('kept-from-page');
+        }
+
+        function unguard() {
+            guarded?.detach();
+            guarded = null;
+            isKept = false;
+        }
+
+        function guard({ elements }) {
+            if (isAllowed && guarded?.nodeId === elements.player.nodeId) return;
+            unguard();
+            const player = isAllowed ? adapter.resolve('player') : null;
+            if (player) guarded = { nodeId: player.nodeId, detach: lifecycle.listen(player.element, 'pointerdown', keepFromPage, { passive: true }) };
+        }
 
         function begin(event) {
             // Another finger ends it, and what is left of them begins nothing.
@@ -134,22 +168,25 @@
                 if (fullscreen === 'DOCUMENT') return;
                 isAllowed = false;
                 refusals = 0;
+                unguard();
                 drop('no-longer-in-fullscreen');
             },
-            result({ featureApplicability, eligibility }) {
+            result({ snapshot, featureApplicability, eligibility }) {
                 isAllowed = featureApplicability[FEATURE] === 'APPLICABLE' && eligibility[FEATURE].state === 'ELIGIBLE';
+                guard(snapshot);
             },
             // Another video, another page, or this feature has failed.
             release() {
                 isAllowed = false;
+                unguard();
                 drop('released');
             }
         });
 
-        return { getStatus: () => ({ ...counts, isAllowed, isAsked, isFollowing: touch !== null }) };
+        return { getStatus: () => ({ ...counts, isAllowed, isAsked, isFollowing: touch !== null, isGuarded: guarded !== null }) };
     }
 
-    const api = { FEATURE, RULE, MAX_REFUSALS, findBlock, findDoubt, createSwipeExit };
+    const api = { FEATURE, RULE, NOT_THE_PICTURE, MAX_REFUSALS, findBlock, findDoubt, createSwipeExit };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewSwipeExit = api;
 })(typeof window !== 'undefined' ? window : globalThis);
