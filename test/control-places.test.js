@@ -388,10 +388,25 @@ test('the style sheet: only under a finger, only with both marks, and never what
         assert.match(selector, /#movie_player\[data-ynv-touch-controls\]/, selector);
         assert.match(selector, /\[data-ynv-control-places="(page|fullscreen|low)"\]/, selector);
         for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
-        if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|margin|padding|transform|scale/, selector);
-        if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
+        if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body.replaceAll(/var\([^)]*\)/g, ''), /width|left|right|margin|padding|transform|scale/, selector);
+        // While its strip is open the page takes the controls away: nothing is hidden besides.
+        if (selector.includes('.ytp-fine-scrubbing-enable')) assert.match(selector, / \.ytp-chrome-controls$/);
+        else if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
     }
     assert.equal(TURNED.view[0] > TURNED.view[1], true);
+});
+
+test('the style sheet: the box that the controls stand in keeps the height of the page, in each of its three sizes', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const held = [...css.matchAll(/([^{}]+)\{([^{}]*min-height[^{}]*)\}/g)].filter(([, selector]) => selector.trim().endsWith('.ytp-chrome-bottom')).map(([, selector, body]) => [
+        /\)\.ytp-xsmall-width-mode:not/.test(selector) ? 'small' : selector.includes('.ytp-big-mode:not(.ytp-xsmall-width-mode)') ? 'big' : 'plain', body.trim()]);
+    assert.deepEqual(held, [
+        ['plain', 'min-height: var(--yt-delhi-bottom-controls-height, 72px) !important;'],
+        ['small', 'min-height: var(--yt-delhi-bottom-controls-height-xsmall-width-mode, 64px) !important;'],
+        ['big', 'min-height: var(--yt-delhi-big-mode-bottom-controls-height, 96px) !important;']
+    ]);
+    const [, kept] = /\.ytp-fine-scrubbing-enable[^{}]*\{([^}]*)\}/.exec(css);
+    assert.deepEqual(kept.split(';').map((line) => line.trim()).filter(Boolean), ['display: flex !important', 'visibility: hidden !important']);
 });
 
 test('the style sheet: the button to play gives way only to the one of the page that is seen at its place', () => {

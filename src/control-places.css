@@ -31,6 +31,27 @@
         --ynv-places-low: 166px;
     }
 
+    /* From the first touch of the seek bar to the last the page takes the height of this box
+       away, which it stands on the lower edge with: the controls in it would fall by as much. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom {
+        min-height: var(--yt-delhi-bottom-controls-height, 72px) !important;
+    }
+
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]).ytp-xsmall-width-mode:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom {
+        min-height: var(--yt-delhi-bottom-controls-height-xsmall-width-mode, 64px) !important;
+    }
+
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]).ytp-big-mode:not(.ytp-xsmall-width-mode):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom {
+        min-height: var(--yt-delhi-big-mode-bottom-controls-height, 96px) !important;
+    }
+
+    /* While its strip of pictures stays open the page takes the controls away altogether. Here
+       they keep their places, out of sight and of reach, so that nothing has to be found anew. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]).ytp-fine-scrubbing-enable:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls {
+        display: flex !important;
+        visibility: hidden !important;
+    }
+
     /* --- the row, and what goes from it to other places --- */
 
     /* As wide as the player shows. The bar is as wide as the page has last measured: after it

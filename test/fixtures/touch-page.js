@@ -43,7 +43,7 @@ function addPlaces(page, input) {
     const { root } = page;
     const isAcross = () => input.isAcrossEffective && kind() === 'fullscreen' && isActive() && ['data-ynv-seek-across', ...PAGE_STATES].every((name) => root.getAttribute(name) !== null) &&
         page.browser.document.clientWidth > page.browser.document.clientHeight;
-    move(buttons.seekBar, (current, box) => [current.bottom - (isAcross() ? 22 : HEIGHTS[kind()].seek), box[1], box[2], 5]);
+    move(buttons.seekBar, (current, box) => [current.bottom - (isAcross() ? 26 : HEIGHTS[kind()].seek), box[1], box[2], 5]);
     const shorten = (element) => {
         const { get, value } = Object.getOwnPropertyDescriptor(element, 'rect');
         const own = () => (get ? get() : value);
