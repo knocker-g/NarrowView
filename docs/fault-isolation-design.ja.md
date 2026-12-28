@@ -65,6 +65,8 @@
 | `fullscreenControls`、`fullscreenGrid` | `settled-correction`、それぞれの `-policy`、`player-room` |
 | `touchControls`、`openControls`、`buttonHints`、`theatreButton`、`expandButton` | `settled-correction`、`touch-controls-policy` |
 | `controlPlaces`、`panelButtons` | 上の行に `control-places-policy`、`player-room` を加えたもの |
+| `seekAcross` | 上の行に `seek-across-policy`、`side-panel`、`chat-state`、`video-content` を加えたもの |
+| `swipeExit` | `swipe-exit` だけ。何も書かないので、`settled-correction` も使わない |
 | `menuLook`、`menuOrder`、`menuColumns`、`menuSheet`、`menuCentre`、`menuOutside`、`menuClose`、`volumeSlider` | `settled-correction`、`settings-menu-policy`、`touch-controls-policy`、`player-room` |
 | `theatreChat`、`theatreVideo` | `settled-correction`、`theatre-chat-policy`、`chat-state`、`video-content` |
 | `watchColumn` | `settled-correction`、`watch-column-policy` |
@@ -115,6 +117,8 @@
 | `describeScope` | 指向けの大型化、再配置、設定メニュー、全画面の映像 | 利用者が別の場面（通常画面と全画面、別のパネル）へ移ったら、前の場面での失敗を忘れる。1ページで8回まで。パネルを閉じただけでは忘れない。補正のせいでページがパネルを閉じた場合と区別できないためである |
 | `resumes` | 大型化、再配置、全画面のボタン | 一度確かめた補正は、自分と関係のない中断の後、300ms 待たずに戻す。戻した後の確認は同じ |
 | `needs` | `controlPlaces` → `touchControls` | 前提の補正が付くまで待つ。待ちは失敗に数えない。理由は `waits-for-another` |
+| `needs` | `seekAcross` → `controlPlaces` | 同上 |
+| `settlesWithPart` | `seekAcross` | 別のパネルに替わった時と、落ち着く前に戻った時は、もう1回落ち着いてから確かめる。パネルの幅の補正が、同じ計測で始まるためである |
 | `isNarrowed` | `touchControls` | 広いパネルの横で、別の補正がボタンの幅を 36px まで狭めることがある。幅だけを許し、高さは 48px のまま確かめる |
 
 前の版では、パネルの切り替え中にプレーヤーが一瞬狭くなると、2つの補正が別々のタイマーで戻り、互いの途中の姿を失敗と数えた。2回重なると、動画ページを離れるまで配置が戻らず、全画面にも持ち越した（600×360 の合成で、4回に1回ほど再現）。直した後は、同じ操作を8回して0回だった。

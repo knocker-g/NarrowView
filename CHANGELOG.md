@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.0
+
+Not released yet.
+
+- Fullscreen fits the video beside any panel: chat, playlist, description, chapters or transcript. Held upright, the panel is below the picture.
+- The seek bar runs along the whole lower edge beside a panel, so every part of a video can be reached.
+- A clear swipe down on the picture leaves fullscreen.
+- Larger player buttons for touch. The settings menu is laid out for a phone and closes with × or a tap outside it. Autoplay has its own button.
+- Theatre mode and the order of the page fit narrow screens better.
+- One correction that fails no longer takes the others with it, and comes back after a normal change of the page.
+- The toolbar icon is no longer grey.
+
+- 全画面で、チャットのほか、再生リスト、概要、チャプター、文字起こしのパネルでも映像が横に収まります。縦向きではパネルが映像の下に入ります。
+- パネルを開いていても、シークバーが画面の下端を端から端まで通り、動画のどこへでも移動できます。
+- 映像の上で下へはっきりスワイプすると、全画面を終えます。
+- タッチ操作でプレーヤーのボタンが大きくなります。設定メニューはスマートフォン向けの配置になり、×か外側のタップで閉じます。自動再生を直接切り替えられます。
+- シアターモードとページの並び順が狭い画面に合います。
+- 1つの補正が失敗しても他の補正は残り、ページの通常の変化の後に復帰します。
+- ツールバーのアイコンが灰色になりません。
+
+[Limitations](README.md#limits-and-support) · [制約](README.ja.md#制約と問い合わせ)
+
 ## 1.0.0
 
 First release for smartphone browsers displaying desktop YouTube watch pages. Fits fullscreen video beside live chat, adjusts portrait layout and keyboard positioning, separates landscape cards, and shows a brief tap hint.
