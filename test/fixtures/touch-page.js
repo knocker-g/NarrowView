@@ -114,7 +114,7 @@ function addMenu(page, input) {
     const getBox = () => {
         const [top, left, width, height] = player.rect;
         if (mark('sheet') === 'page') return [top + height - px('--ynv-menu-sheet-height'), left, width, px('--ynv-menu-sheet-height')];
-        if (mark('sheet') === 'fullscreen') return [top + 24 + (height - px('--ynv-menu-sheet-height')) / 2, left + 8, width - 16, px('--ynv-menu-sheet-height')];
+        if (mark('sheet') === 'fullscreen') return [top + 28 + (height - px('--ynv-menu-sheet-height')) / 2, left + 8, width - 16, px('--ynv-menu-sheet-height')];
         const size = isTwo() ? [560, Math.min(256, px('--ynv-menu-columns-height'))] : [340, Math.min(state.names.length * 48 + 16, (height - 72) * 0.82)];
         if (mark('centre') !== null && !state.isOff) {
             const start = Math.max(px('--ynv-menu-centre-start'), Math.min(px('--ynv-menu-centre-x') - size[0] / 2, px('--ynv-menu-centre-end') - size[0]));
@@ -149,6 +149,12 @@ function addMenu(page, input) {
     };
     const fill = (names = ITEMS) => { state.names = names; list.children = []; names.forEach((name) => list.append(createItem(name))); };
     fill();
+    // The button is above the page's other parts, unless something lies on it.
+    const { elementsFromPoint } = page.browser.document;
+    page.browser.document.elementsFromPoint = (x, y) => {
+        const [top, left, width, height] = button.rect ?? [0, 0, 0, 0];
+        return state.isOpen && !state.isCovered && x >= left && x <= left + width && y >= top && y <= top + height ? [button] : elementsFromPoint(x, y);
+    };
     const tell = (isOpen) => { state.isOpen = isOpen; return page.browser.changeAttribute(button, 'aria-expanded', String(isOpen)); };
     return {
         menu: Object.assign(state, {

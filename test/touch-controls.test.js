@@ -128,7 +128,7 @@ test('into fullscreen and back, through videos and turns: the marks stay, and ar
         assert.deepEqual(session.ours().sort(), [...MARKS].sort());
     }
     // These differ between upright and on its side, or between a page and fullscreen.
-    const TURNING = ['data-ynv-control-places', 'data-ynv-panel-buttons', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', 'data-ynv-menu-centre', '--ynv-menu-centre-x', '--ynv-menu-centre-y', '--ynv-menu-centre-start', '--ynv-menu-centre-end', '--ynv-menu-columns-height', '--ynv-menu-sheet-height'];
+    const TURNING = ['data-ynv-control-places', 'data-ynv-panel-buttons', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', 'data-ynv-menu-centre', 'data-ynv-menu-outside', '--ynv-menu-centre-x', '--ynv-menu-centre-y', '--ynv-menu-centre-start', '--ynv-menu-centre-end', '--ynv-menu-columns-height', '--ynv-menu-sheet-height'];
     assert.deepEqual([...new Set(seen)].filter((name) => !TURNING.includes(name)), ['data-ynv-theatre-button'], 'what others go by never comes and goes');
     assert.deepEqual(session.told, []);
 });
@@ -162,11 +162,12 @@ test('an unknown look or a player that is too small stays as the page has it, an
 });
 
 test('without the buttons it goes by, nothing; when they come, all', () => {
-    const session = open({ before: (page) => { page.player.querySelector('.ytp-settings-button').classes = ['ytp-button']; } });
+    let play = null;
+    const session = open({ before: (page) => { play = page.player.querySelector('.ytp-play-button'); play.classes = ['ytp-button']; } });
     const { snapshot, capabilities } = session.runtime.getCurrent();
-    assert.deepEqual([snapshot.touchControls.status, [...snapshot.touchControls.missing], capabilities.touchControls.state], ['MISSING', ['settings'], 'UNSUPPORTED']);
+    assert.deepEqual([snapshot.touchControls.status, [...snapshot.touchControls.missing], capabilities.touchControls.state], ['MISSING', ['play'], 'UNSUPPORTED']);
     assert.deepEqual(session.ours(), []);
-    session.player.querySelector('.ytp-right-controls').children[1].classes.push('ytp-settings-button');
+    play.classes.push('ytp-play-button');
     session.change();
     assert.deepEqual(session.ours(), MARKS);
 });

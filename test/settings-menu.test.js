@@ -49,14 +49,14 @@ function open({ place = UPRIGHT, isFinger = true, missing, edit, before, isFulls
 
 test('upright a sheet, on its side two columns, and never both', () => {
     const session = open();
-    assert.deepEqual(session.ours(), ['menu-close', 'menu-look', 'menu-order', 'menu-outside', 'menu-sheet', 'volume-slider']);
+    assert.deepEqual(session.ours(), ['menu-close', 'menu-look', 'menu-order', 'menu-sheet', 'volume-slider']);
     assert.equal(session.mark('menu-order'), 'named');
-    assert.equal(session.value('--ynv-menu-sheet-height'), '183.4px', 'nearly four items, and the button above it');
+    assert.equal(session.value('--ynv-menu-sheet-height'), '175.4px', 'nearly four items, and the button above it');
     assert.equal(session.blockOf('menuColumns'), 'not-landscape');
     session.change({ ...UPRIGHT, player: [0, 56, 411.4, 600] });
-    assert.equal(session.value('--ynv-menu-sheet-height'), '552px', 'what is left above it closes it');
+    assert.equal(session.value('--ynv-menu-sheet-height'), '544px', 'the row of the buttons is left above it');
     session.change({ ...UPRIGHT, player: [0, 56, 411.4, 200] });
-    assert.equal(session.value('--ynv-menu-sheet-height'), '152px', 'never on the button');
+    assert.equal(session.value('--ynv-menu-sheet-height'), '144px', 'never on the button');
     session.change(TURNED);
     assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-columns')], [null, 'page']);
     session.enter({ view: [923.4, 411.4], player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4] });
@@ -71,7 +71,7 @@ test('upright a sheet, on its side two columns, and never both', () => {
 test('in fullscreen a sheet where the menu has no room beside its button', () => {
     const below = { ...UPRIGHT, player: [0, 0, 411.4, 231.4], video: [0, 0, 411.4, 231.4], chat: [0, 231.4, 411.4, 508.6] };
     const upright = open({ place: below, isFullscreen: true });
-    assert.deepEqual([upright.mark('menu-sheet'), upright.mark('menu-columns'), upright.value('--ynv-menu-sheet-height')], ['fullscreen', null, '167.4px']);
+    assert.deepEqual([upright.mark('menu-sheet'), upright.mark('menu-columns'), upright.value('--ynv-menu-sheet-height')], ['fullscreen', null, '159.4px']);
     upright.opened();
     assert.deepEqual([upright.mark('menu-sheet'), upright.failed('menuSheet')], ['fullscreen', 0]);
     upright.closed();
@@ -171,7 +171,7 @@ test('another video takes nothing back: the marks say nothing about a video', ()
     session.player.removeAttribute = (name) => { removed.push(name); removeAttribute(name); };
     for (const id of ['B', 'C', 'A']) session.visit(id);
     assert.deepEqual(removed.filter((name) => /menu|volume/.test(name)), []);
-    assert.deepEqual(session.ours(), ['menu-close', 'menu-look', 'menu-order', 'menu-outside', 'menu-sheet', 'volume-slider']);
+    assert.deepEqual(session.ours(), ['menu-close', 'menu-look', 'menu-order', 'menu-sheet', 'volume-slider']);
 });
 
 test('without the quality, or with two of one kind, the plain reverse of the order; and back', () => {
@@ -259,7 +259,7 @@ test('a level below is not judged by the first one', () => {
     session.menu.goBelow();
     session.menu.lost = 'quality';
     session.opened();
-    assert.deepEqual(session.ours(), ['menu-close', 'menu-look', 'menu-order', 'menu-outside', 'menu-sheet', 'volume-slider']);
+    assert.deepEqual(session.ours(), ['menu-close', 'menu-look', 'menu-order', 'menu-sheet', 'volume-slider']);
     assert.equal(session.runtime.getCurrent().snapshot.touchControls.menu.items, null);
 });
 
@@ -320,7 +320,7 @@ test('in fullscreen the sheet is a box with room around it, away from the button
     const session = open({ place: { view: [600, 411.4], player: [0, 0, 300, 411.4], video: [0, 0, 300, 411.4], chat: [300, 0, 300, 411.4] }, isFullscreen: true });
     session.opened();
     const { box } = session.runtime.getCurrent().snapshot.touchControls.menu;
-    assert.deepEqual([box.left, box.width, Math.round(box.top), Math.round(411.4 - box.top - box.height)], [8, 284, 56, 8]);
+    assert.deepEqual([box.left, box.width, Math.round(box.top), Math.round(411.4 - box.top - box.height)], [8, 284, 64, 8]);
     assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-centre')], ['fullscreen', null]);
 });
 
@@ -409,11 +409,54 @@ test('what closes it: only while it is open, only by a finger, and not over anyt
     // The page marks the quality at the same place: nothing of that is stretched.
     for (const name of ['background: none', 'box-shadow: none', 'animation: none', 'transform: none', 'border: 0']) assert.ok(area.includes(`${name} !important;`), name);
     const cross = rules.filter(({ selector }) => selector.includes('data-ynv-menu-close') && selector.includes('settings-button'));
-    assert.ok(cross.length === 3 && cross.every(({ selector }) => selector.includes('[aria-expanded="true"]')));
+    assert.ok(cross.length === 2 && cross.every(({ selector }) => selector.includes('[aria-expanded="true"]')));
+    // The wheel itself is drawn otherwise: never hidden, nothing put on it, and in its place.
+    for (const { selector, body } of cross) {
+        assert.match(selector, /> svg\[viewBox="0 0 24 24"\]( > path)?$/);
+        assert.doesNotMatch(body, /visibility|display|opacity|content|position|inset|top:|bottom:|width|height|margin|padding/, selector);
+    }
+    assert.match(cross[1].body, /d: path\("M[^"]+Z"\);/);
+});
+
+test('the sheet on the page leaves its button free, and a touch beside it to the page', () => {
+    const session = open();
+    assert.deepEqual([session.mark('menu-sheet'), session.mark('menu-outside'), session.blockOf('menuOutside')], ['page', null, 'sheet-on-page']);
+    session.opened();
+    const { closing, box } = session.runtime.getCurrent().snapshot.touchControls.menu;
+    const button = session.player.querySelector('.ytp-settings-button').getBoundingClientRect();
+    assert.deepEqual([closing.isShown, closing.isReached], [true, true]);
+    assert.ok(button.top + button.height <= box.top + 1, `${button.top + button.height} ${box.top}`);
+    assert.deepEqual([session.failed('menuClose'), session.failed('menuSheet')], [0, 0]);
+    session.closed();
+    // In fullscreen and on its side it is as before.
+    session.change(TURNED);
+    assert.equal(session.mark('menu-outside'), 'on');
+});
+
+test('a button that cannot be seen or touched is noticed: then the menu is not as wide as the player', () => {
+    const cases = {
+        'covered': (session) => { session.menu.isCovered = true; },
+        'hidden': (session) => { session.player.querySelector('.ytp-settings-button').visible = false; },
+        'faded with the bar': (session) => { const { getComputedStyle } = session.window; const bar = session.player.querySelector('.ytp-chrome-bottom');
+            session.window.getComputedStyle = (element) => (element === bar && session.menu.isOpen ? { ...getComputedStyle(element), opacity: '0' } : getComputedStyle(element)); }
+    };
+    for (const [name, harm] of Object.entries(cases)) {
+        const session = open();
+        harm(session);
+        session.opened();
+        assert.deepEqual([session.mark('menu-close'), session.mark('menu-sheet'), session.mark('menu-look'), session.mark('control-places')], [null, null, 'on', 'page'], name);
+        assert.deepEqual(session.told, [], name);
+    }
+    // Scrolled out of the screen it says nothing.
+    const away = open();
+    away.menu.isCovered = true;
+    away.change({ ...UPRIGHT, player: [0, -300, 411.4, 231.4] });
+    away.opened();
+    assert.deepEqual([away.mark('menu-close'), away.mark('menu-sheet')], ['on', 'page']);
 });
 
 test('a place to touch that reaches too far is taken back alone', () => {
-    const wide = open();
+    const wide = open({ place: PHONE });
     const { document } = wide.browser;
     const button = wide.player.querySelector('.ytp-settings-button');
     const { elementsFromPoint } = document;
@@ -425,13 +468,13 @@ test('a place to touch that reaches too far is taken back alone', () => {
     assert.equal(wide.mark('menu-outside'), null, 'not tried again in this player');
 
     // A button that another extension has put into the player, under it.
-    const shared = open();
+    const shared = open({ place: PHONE });
     const other = new FakeElement('button', { rect: [70, 10, 40, 40] });
     const box = shared.player.append(new FakeElement('div', { id: 'someone-else', rect: [60, 0, 411, 100], children: [other] }));
     const own = shared.player.querySelector('.ytp-settings-button');
     const at = shared.browser.document.elementsFromPoint;
     shared.browser.document.elementsFromPoint = (x, y) => (!shared.menu.isOpen ? at.call(shared.browser.document, x, y)
-        : x > 10 && x < 50 && y > 70 && y < 110 ? [own, other, box] : [shared.player]);
+        : x > 10 && x < 50 && y > 70 && y < 110 ? [own, other, box] : x > 800 ? [own] : [shared.player]);
     shared.opened();
     assert.deepEqual([shared.mark('menu-outside'), shared.mark('menu-close')], [null, 'on']);
     assert.deepEqual([wide.told, shared.told], [[], []]);

@@ -221,7 +221,7 @@
     #movie_player:is(:root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu {
         left: 8px !important;
         right: auto !important;
-        top: calc(50% + 24px) !important;
+        top: calc(50% + 28px) !important;
         bottom: auto !important;
         width: calc(100% - 16px) !important;
         border-radius: 12px !important;
@@ -280,40 +280,27 @@
         pointer-events: auto !important;
     }
 
-    /* A cross instead of the wheel, on a ground of its own: it is seen over any picture. What the
-       button is called and that it tells "expanded" stay. A browser that darkens pages by itself
-       takes a drawn white line for a light ground and makes it black; "only" keeps it from that. */
-    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] > svg {
-        visibility: hidden !important;
+    /* A cross instead of the wheel, on a ground of its own: it is seen over any picture. It is the
+       page's own picture with another outline, so it is there whenever the wheel would be, and the
+       wheel is back as soon as the page tells that the menu is closed. Nothing is hidden, nothing
+       is put on it, and the button stays where it is. What it is called and that it tells
+       "expanded" stay. A browser that cannot change an outline by style keeps the wheel, which
+       closes the menu all the same. "only": one that darkens pages by itself leaves it as it is. */
+    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] > svg[viewBox="0 0 24 24"] {
+        color-scheme: only light;
+        background: radial-gradient(circle, rgba(15, 15, 15, .85) 19px, rgba(255, 255, 255, .55) 19.5px 20px, transparent 20.5px) !important;
+        transform: none !important; /* the page turns the wheel */
+        transition: none !important;
     }
 
-    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"]::before {
-        content: "" !important;
-        display: block !important;
-        position: absolute !important;
-        inset: 50% auto auto 50% !important;
-        width: 40px !important;
-        height: 40px !important;
-        box-sizing: border-box !important;
-        border: 1px solid rgba(255, 255, 255, .55) !important;
-        border-radius: 50% !important;
-        color-scheme: only light;
-        background:
-            linear-gradient(45deg, transparent calc(50% - 1.25px), #fff calc(50% - 1.25px) calc(50% + 1.25px), transparent calc(50% + 1.25px)) center / 20px 20px no-repeat,
-            linear-gradient(-45deg, transparent calc(50% - 1.25px), #fff calc(50% - 1.25px) calc(50% + 1.25px), transparent calc(50% + 1.25px)) center / 20px 20px no-repeat,
-            rgba(15, 15, 15, .85) !important;
-        opacity: 1 !important;
-        transform: translate(-50%, -50%) !important;
-        pointer-events: none !important;
+    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] > svg[viewBox="0 0 24 24"] > path {
+        d: path("M6.2 4.8 12 10.6 17.8 4.8 19.2 6.2 13.4 12 19.2 17.8 17.8 19.2 12 13.4 6.2 19.2 4.8 17.8 10.6 12 4.8 6.2Z");
+        fill: #fff !important;
     }
 
     /* The menu is beside the button, or below it, never on it. */
     #movie_player[data-ynv-menu-close][data-ynv-control-places] .ytp-settings-menu {
         right: 60px;
-    }
-
-    #movie_player#movie_player[data-ynv-menu-close]:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"][data-ynv-control-places="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"][data-ynv-control-places]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized) .ytp-chrome-bottom .ytp-chrome-controls .ytp-settings-button[aria-expanded="true"] {
-        bottom: calc(var(--ynv-places-top) + 11px) !important;
     }
 
     /* --- the volume --- */

@@ -10,7 +10,7 @@ const { createColumnPage } = require('./fixtures/column-page.js');
 const { createChatPage } = require('./fixtures/chat-page.js');
 const { createFullscreenPage, DEVICE } = require('./fixtures/fullscreen-page.js');
 const { createOrderPage } = require('./fixtures/order-page.js');
-const { createTouchPage, UPRIGHT } = require('./fixtures/touch-page.js');
+const { createTouchPage, UPRIGHT, TURNED } = require('./fixtures/touch-page.js');
 
 const DETAILS = ['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle'];
 const TOUCH = ['touchControls', 'openControls', 'buttonHints', 'theatreButton', 'expandButton'];
@@ -114,6 +114,7 @@ const PAGES = {
         return [name, {
             create: createTouchPage,
             prepare: (page) => {
+                if (name === 'menuOutside') return page.arrange(TURNED); // not on a page held upright
                 if (!['panelButtons', 'seekAcross', 'menuColumns', 'menuCentre'].includes(name)) return page.arrange(UPRIGHT);
                 if (['menuColumns', 'menuCentre'].includes(name)) return page.enter({ player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], chat: [923.4, 0, 402, 411.4] });
                 page.player.append(page.listButton);

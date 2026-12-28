@@ -659,9 +659,18 @@
             };
         }
 
-        // Whether a touch beside the player would meet the button of the menu, whose place to touch
-        // is as large as the player meanwhile (settings-menu.css), or whether one of a control that
-        // is not the page's own does. Such a control is known by where it is only.
+        // The page hides its controls by making the box around them clear. That may not have ended yet.
+        function isFaded(element, end) {
+            for (let node = element; node?.nodeType === 1 && node !== end; node = node.parentNode) {
+                if (Number.parseFloat(window.getComputedStyle(node).opacity) < 0.1) return true;
+            }
+            return false;
+        }
+
+        // Of the open menu: whether the button that closes it can be seen and touched. Whether a
+        // touch beside the player would meet that button too, whose place to touch is as large as
+        // the player meanwhile (settings-menu.css), or whether one of a control that is not the
+        // page's own does. Such a control is known by where it is only.
         function readClosing(player, button) {
             const { left, top, width, height } = player.getBoundingClientRect();
             const listAt = (x, y) => document.elementsFromPoint(x, y).filter((candidate) => !isOwnOverlay(candidate));
@@ -678,7 +687,12 @@
                 return Boolean(topmost && next) && button.contains(topmost) && control.contains(next);
             };
             const middle = [left + width / 2, top + height / 2];
+            const own = button.getBoundingClientRect();
+            const centre = [own.left + own.width / 2, own.top + own.height / 2];
+            const isOnScreen = centre.every((value, index) => value > 0 && value < [window.innerWidth, window.innerHeight][index]);
             return {
+                isShown: isRendered(button) && isShown(button) !== false && !isFaded(button, player),
+                isReached: isOnScreen ? isButton(...centre) : null, // scrolled away it tells nothing
                 isOnOther: others.some(isUnder),
                 isOutside: isButton(middle[0], top - 4) || isButton(middle[0], top + height + 4) ||
                     isButton(left - 4, middle[1]) || isButton(left + width + 4, middle[1])
@@ -720,13 +734,14 @@
             const bar = locatePlayerBox(root, 'controlBar').element;
             const buttons = Object.fromEntries(Object.entries(TOUCH_BUTTONS)
                 .map(([name, selector]) => [name, bar?.querySelector(selector) ?? null]));
-            const missing = Object.keys(buttons).filter((name) => !buttons[name]);
+            // Without the one for the settings there is no menu; the others are as before.
+            const missing = Object.keys(buttons).filter((name) => !buttons[name] && name !== 'settings');
             if (missing.length) return { status: STATUS.MISSING, missing };
             const { width, height } = buttons.play.getBoundingClientRect();
             return {
                 status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
                 isSetAside: player.matches(SET_ASIDE), play: { width, height }, isNarrowed: (bar.querySelector(PLAYER_BOXES.controlRow)?.getAttribute('data-ynv-fullscreen-controls') ?? '').includes('narrow'), ...readUnfolded(player),
-                isFullscreenShown: isRendered(buttons.fullscreen), ...(readFullscreenKind() !== 'NONE' && { seek: readSeek(root, player, bar) }), menu: readMenu(player, buttons.settings)
+                isFullscreenShown: isRendered(buttons.fullscreen), ...(readFullscreenKind() !== 'NONE' && { seek: readSeek(root, player, bar) }), menu: buttons.settings && readMenu(player, buttons.settings)
             };
         }
 
