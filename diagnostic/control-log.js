@@ -12,7 +12,12 @@
     const MAX_EVENTS = 60;
     const MAX_MENUS = 6;
     const MAX_BUTTONS = 10;
-    const PLACE_EVENTS = /^\d+ (?:shift|swipe|fullscreen|touch-taken|fullscreenVideo|dragRest) /; // for a short copy
+    // What is in each of the short copies that hold nothing but events.
+    const EVENTS_OF = Object.freeze({
+        place: /^\d+ (?:shift|swipe|fullscreen|touch-taken|fullscreenVideo|dragRest) /,
+        gesture: /^\d+ (?:touch|swipe|fullscreen|touch-taken|menu) /,
+        seek: /^\d+ (?:touch|preview|seek|fullscreen|touch-taken|page|panels|seekAcross|controlPlaces|panelButtons|fullscreenVideo|fullscreenChat) /
+    });
 
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const lengthOf = (value) => JSON.stringify(value).length;
@@ -219,17 +224,18 @@
         return left;
     }
 
-    // purposes: some of layout, controls and transition, or menu or place alone for a short copy; none of them leaves what it has
+    // purposes: some of layout, controls and transition, or menu, place, gesture or seek alone for a short copy; none of them leaves what it has
     // cost and what has happened. exportTransition(limit) gives JSON.
     function exportLog(log, head, { purposes, right, exportTransition }) {
         const { layouts, controls, menus, buttons, events, dropped, ...rest } = log.describe();
         const wants = (name) => purposes.includes(name);
-        if (wants('menu') || wants('place')) {
-            const kept = fillEvents(events, Infinity).filter((line) => wants('menu') || PLACE_EVENTS.test(line));
+        const short = Object.keys(EVENTS_OF).find(wants);
+        if (wants('menu') || short) {
+            const kept = fillEvents(events, Infinity).filter((line) => wants('menu') || EVENTS_OF[short].test(line));
             return JSON.stringify({
                 schema: 'ynv-evidence/2', kind: purposes.join('+'), ...head, failedReads: rest.failedReads,
                 ...(wants('menu') && { menuButton: fillNewest(buttons, LIMITS.button), settingsMenus: fillNewest(menus, LIMITS.menus / 2) }),
-                events: fillNewest(kept, wants('place') ? LIMITS.events : LIMITS.few)
+                events: fillNewest(kept, short ? LIMITS.events : LIMITS.few)
             });
         }
         const statusOf = (entries) => (entries.length ? 'OBSERVED' : 'NOT_OBSERVED');

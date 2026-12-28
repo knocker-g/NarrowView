@@ -43,7 +43,7 @@
     const OWN_MARKS = Object.freeze([
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer', 'chat-still',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-panel', 'fullscreen-controls', 'fullscreen-fit',
-        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'drag-rest', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across',
+        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'drag-rest', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across', 'seek-preview',
         'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'menu-centre', 'menu-outside', 'menu-close', 'volume-slider', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));
@@ -585,6 +585,24 @@
                 `grid:${/--ytp-grid-scroll-percentage:\s*(-?[\d.]{1,5})/.exec(player?.getAttribute('style') ?? '')?.[1] ?? '-'}`, `moved:${moved.slice(0, 6).join(',') || '-'}`
             ].join(' ');
         };
+        // What the page shows for a finger on its seek bar, and what stands back for it. The bar
+        // is told by how far its middle is from the lower edge of the window. No time is read.
+        const readSeek = () => {
+            const player = adapter.resolve('player')?.element;
+            const root = adapter.resolve('watchRoot')?.element;
+            const find = (selector) => player?.querySelector(selector) ?? null;
+            const heightOf = (element) => (element ? Math.round(element.getBoundingClientRect().height) : null);
+            const barBox = find('.ytp-progress-bar-container')?.getBoundingClientRect();
+            const panel = root?.querySelector('#panels-full-bleed-container');
+            const has = (element, name) => Boolean(element && classesOf(element).includes(name));
+            return [
+                `bar:${barBox ? Math.round(page.innerHeight - barBox.top - barBox.height / 2) : null}`, `box:${heightOf(find('.ytp-chrome-bottom'))}`,
+                `lifted:${has(player, 'ytp-fullscreen-grid-peeking') ? /--ytp-grid-peek-height:\s*([\d.]{1,6})/.exec(player.getAttribute('style') ?? '')?.[1] ?? '?' : 'no'}`,
+                `drag:${has(find('.ytp-progress-bar-container'), 'ytp-drag') ? 1 : 0}`, `strip:${heightOf(find('.ytp-fine-scrubbing-container'))}`,
+                `open:${has(player, 'ytp-fine-scrubbing-enable') ? 1 : 0}`, `away:${root?.getAttribute('data-ynv-seek-preview') ? 1 : 0}`,
+                `panel:${panel ? `${Math.round(panel.getBoundingClientRect().width)}/${page.getComputedStyle(panel).opacity}` : 'none'}`, `across:${root?.getAttribute('data-ynv-seek-across') ? 1 : 0}`
+            ].join(' ');
+        };
         // By which of its ways the page has found the width of the seek bar. Of the name of
         // the browser only the two words that the page itself looks for.
         const readBarWidth = () => {
@@ -601,7 +619,7 @@
         const tools = {
             attempt, inOneReading, find, findAll, tokenOf, outwards, styleOf, rectOf, isRendered, compact, readView, readEdges, readRelation, classifyChat, round
         };
-        return { read, readSignature, readSettings, readMenuPhase, readMenuButton, nameOf, readOwnMarks, readInput, readShift, readBarWidth, tools };
+        return { read, readSignature, readSettings, readMenuPhase, readMenuButton, nameOf, readOwnMarks, readInput, readShift, readSeek, readBarWidth, tools };
     }
 
     window.YouTubeNarrowViewControlReads = { CONTROLS, RIGHT, OWN_MARKS, createControlReads };

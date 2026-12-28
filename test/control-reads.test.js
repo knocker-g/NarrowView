@@ -646,6 +646,32 @@ test('a page left moved is told after fullscreen, and that the browser took the 
     assert.ok(events.every((line) => /^\d+ (?:shift|swipe|fullscreen|touch-taken|fullscreenVideo|dragRest) /.test(line)));
 });
 
+test('a touch on the bar, the preview and a judged swipe each have a short copy, without anything of the video', () => {
+    const page = startTrial();
+    const bar = page.player.append(new FakeElement('div', { classes: ['ytp-progress-bar-container'], attributes: { class: 'ytp-progress-bar-container' }, rect: [380, 12, 500, 6] }));
+    const touch = (type, x, target = bar) => page.browser.emitDocument(type, target, {
+        touches: type === 'touchend' ? [] : [{ clientX: x, clientY: 380, identifier: 1 }], changedTouches: [{ clientX: x, clientY: 380, identifier: 1 }],
+        isTrusted: true, timeStamp: 0, pointerId: 1, composedPath: () => []
+    });
+    touch('touchstart', 200);
+    touch('touchmove', 300);
+    touch('touchend', 300);
+    page.wait();
+    touch('touchstart', 200, page.video);
+    page.exit();
+    page.wait();
+    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R2-0123456789' }, [purpose]));
+    const seek = copy('seek');
+    const tell = JSON.stringify(seek);
+    assert.ok(seek.events.some((line) => / touch FS on:seek-bar fingers:1$/.test(line)), tell);
+    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ open:0 away:[01] panel:\S+ across:[01]$/.test(line)), tell);
+    assert.ok(seek.now.seekPreview && seek.now.swipeExit, tell);
+    const gesture = copy('gesture');
+    assert.ok(gesture.events.some((line) => / fullscreen exit by:page-or-browser$/.test(line)), JSON.stringify(gesture));
+    assert.ok(gesture.events.every((line) => /^\d+ (?:touch|swipe|fullscreen|touch-taken|menu) /.test(line)));
+    for (const text of [tell, JSON.stringify(gesture)]) assert.ok(text.length < 4500 && !/SECRET|https?:|AAAAAAAAAAA/.test(text), text);
+});
+
 test('the menus are on every copy, the newest of each kind, in a room of their own', () => {
     const { LIMITS, createControlLog, exportLog } = createLog();
     const log = createControlLog();

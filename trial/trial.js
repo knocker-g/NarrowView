@@ -15,6 +15,7 @@
     const IS_MOVING = /^WAITING|unconfirmed/;
     const IS_TROUBLE = /^(?:RELEASED|STOPPED|CONFLICT|FAILED|REJECTED|BLOCKED:waits-for-another)/;
     const IDLE_WITHIN_MS = 1000;
+    const BY_SWIPE_MS = 1500; // a browser takes less to leave fullscreen
     const MENU_REST_MS = 600; // the page moves its levels for 270
     // To compare the page with and without the corrections, without another build. Off
     // means that every rule says no: what was written is taken back by the same way as
@@ -41,6 +42,8 @@
     let pageCompare = null;
     let exportAll = null;
     let note = null;
+    let notePreview = null;
+    let swipedAt = -Infinity; // the last swipe that this extension has judged to leave fullscreen
     window.YouTubeNarrowViewTrial = {
         // Observes as much as the product: more would repair what is looked for.
         adapterOptions: { ...ADAPTER_OPTIONS, watchesMore: false },
@@ -150,7 +153,9 @@
                         const told = detail ? `${result} down:${detail.y} side:${detail.x} ms:${detail.ms}` : result;
                         if (detail || told !== lastSwipe) note?.('swipe', told);
                         lastSwipe = told;
+                        if (result === 'swiped') swipedAt = page.performance.now();
                     },
+                    onPreview: (state, reason) => notePreview?.(state, reason),
                     onTap(type, event, hit, estimate) {
                         const now = page.performance.now();
                         diagnostics.recordTap(type, hit, now - event.timeStamp, {
@@ -354,7 +359,8 @@
         let shiftTimer = null;
         watch('fullscreenchange', () => {
             change = { kind: isInFullscreen() ? 'enter' : 'exit', t: page.performance.now() };
-            note('fullscreen', change.kind);
+            // Whether that was the swipe of this extension, or the page, a button or the browser.
+            note('fullscreen', change.kind === 'enter' ? 'enter' : `exit by:${change.t - swipedAt < BY_SWIPE_MS ? 'narrow-view' : 'page-or-browser'}`);
             // After fullscreen: whether everything is back in its place, once the browser has come to rest.
             leaveTimer?.();
             leaveTimer = change.kind === 'enter' ? null : lifecycle.after(lifecycle.guard(() => {
@@ -429,6 +435,35 @@
             if (isInFullscreen() && !isOwnOverlay(clicked)) note('click', reads.nameOf(clicked));
         });
 
+        // Where a finger has come down, as the name of a part, and what the bar did for it. The
+        // reasons come from the product itself (onSwipe, onPreview).
+        let lastTouch = null;
+        let seekTimer = null;
+        let isSeeking = false;
+        const noteSeek = () => note('seek', timed('seek', reads.readSeek));
+        notePreview = (state, reason) => {
+            note('preview', `${state} ${reason}`);
+            noteSeek();
+        };
+        watch('touchstart', (event) => {
+            if (isOwnOverlay(event.target)) return;
+            const isOnBar = adapter.isOnSeekBar(event);
+            const told = `${isInFullscreen() ? 'FS' : 'PAGE'} on:${isOnBar ? 'seek-bar' : reads.nameOf(event.target)} fingers:${event.touches?.length ?? 1}`;
+            if ((isInFullscreen() || isOnBar) && told !== lastTouch) note('touch', told);
+            lastTouch = told;
+            isSeeking = isOnBar;
+        });
+        watch('touchend', () => {
+            if (!isSeeking) return;
+            isSeeking = false;
+            seekTimer?.();
+            noteSeek();
+            seekTimer = lifecycle.after(lifecycle.guard(() => {
+                seekTimer = null;
+                noteSeek();
+            }), MENU_REST_MS);
+        });
+
         // A swipe in fullscreen: where everything is when the finger has gone, and once more
         // when the browser may have come to rest. Only what differs from the last time.
         const readShift = () => timed('shift', () => {
@@ -456,6 +491,9 @@
             return exportLog(log, {
                 ...envelope,
                 mode: mode(), meaning: MEANINGS[mode()],
+                ...(purposes.some((name) => ['gesture', 'seek'].includes(name)) && {
+                    now: { swipeExit: corrections.swipeExit?.getStatus() ?? null, seekPreview: corrections.seekPreview?.getStatus() ?? null, seek: timed('seek', reads.readSeek) }
+                }),
                 marksLeft: marks, input: reads.readInput(), seekBar: timed('seekBar', reads.readBarWidth)
             }, { purposes, right: RIGHT, exportTransition: (limit) => diagnostics.exportCompact('transition', {}, limit) });
         };
