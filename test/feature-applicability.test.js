@@ -68,7 +68,7 @@ test('a wide page is observed in fullscreen only, and its page features stay off
         landscapeCards: 'NOT_APPLICABLE',
         // On the page as well, wherever there is a player.
         touchControls: 'APPLICABLE', openControls: 'APPLICABLE', buttonHints: 'APPLICABLE', theatreButton: 'APPLICABLE', expandButton: 'APPLICABLE', controlPlaces: 'APPLICABLE',
-        panelButtons: 'APPLICABLE', seekAcross: 'APPLICABLE', swipeExit: 'APPLICABLE', theatreChat: 'APPLICABLE', panelBelow: 'APPLICABLE',
+        panelButtons: 'APPLICABLE', seekAcross: 'APPLICABLE', swipeExit: 'APPLICABLE', theatreChat: 'APPLICABLE', panelBelow: 'APPLICABLE', dragRest: 'APPLICABLE',
         menuLook: 'APPLICABLE', menuOrder: 'APPLICABLE', menuColumns: 'APPLICABLE', menuSheet: 'APPLICABLE', menuCentre: 'APPLICABLE', menuOutside: 'APPLICABLE', menuClose: 'APPLICABLE', volumeSlider: 'APPLICABLE'
     });
     assert.equal(current().eligibility.detailsLayout.reason, 'applicability:fullscreen-DOCUMENT');

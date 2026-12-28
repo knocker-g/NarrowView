@@ -522,8 +522,9 @@
             };
             // Capture is needed only for optional signals: media events do not bubble.
             const capture = Boolean(accepts);
-            target.addEventListener(type, listener, capture);
-            listeners.push(() => target.removeEventListener(type, listener, capture));
+            const options = { capture, passive: true }; // they only look
+            target.addEventListener(type, listener, options);
+            listeners.push(() => target.removeEventListener(type, listener, options));
         }
 
         // pagehide may lead to the back/forward cache, so listeners are kept.

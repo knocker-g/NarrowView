@@ -76,7 +76,7 @@ test('chat absence is UNSUPPORTED for chat only', () => {
         touchControls: 'UNKNOWN', openControls: 'UNKNOWN', buttonHints: 'UNKNOWN', theatreButton: 'UNKNOWN', expandButton: 'UNKNOWN', // not asked for
         menuLook: 'UNKNOWN', menuOrder: 'UNKNOWN', menuColumns: 'UNKNOWN', menuSheet: 'UNKNOWN', menuCentre: 'UNKNOWN', menuOutside: 'UNKNOWN', menuClose: 'UNKNOWN', volumeSlider: 'UNKNOWN',
         controlPlaces: 'UNKNOWN', panelButtons: 'UNSUPPORTED', seekAcross: 'UNSUPPORTED', swipeExit: 'UNSUPPORTED',
-        theatreChat: 'UNKNOWN', panelBelow: 'UNKNOWN', theatreVideo: 'UNKNOWN', pageOrder: 'UNKNOWN',
+        theatreChat: 'UNKNOWN', panelBelow: 'UNKNOWN', dragRest: 'UNKNOWN', theatreVideo: 'UNKNOWN', pageOrder: 'UNKNOWN',
         watchColumn: 'UNKNOWN', // the product does not read the column
         chatFit: 'UNSUPPORTED',
         // Neither does it read the parts of the details.

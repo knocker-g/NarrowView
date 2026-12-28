@@ -116,6 +116,9 @@
     const FULLSCREEN_PLACES = Object.freeze(['fullscreen', 'low']);
     const TOUCH_MARKERS = Object.freeze(['data-ynv-touch-controls', 'data-ynv-control-places']);
     const ACROSS_MARKER = 'data-ynv-seek-across';
+    // From the first move of the page's own drag of the player to its end, and written on the watch page.
+    const DRAGGED = '.gesture-dragging';
+    const DRAG_MARKER = 'data-ynv-drag-rest';
     // The states of the watch page that seek-across.css asks for, besides the mark.
     const BESIDE_PANEL = Object.freeze(['fullscreen', 'squeezeback', 'panel-expanded']);
     const LANDSCAPE = '(orientation: landscape)';
@@ -732,6 +735,25 @@
             const text = video.getAttribute('style') ?? '';
             const read = (name) => Number.parseFloat(new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)px`).exec(text)?.[1]);
             return { width: read('width'), height: read('height') };
+        }
+
+        // Whether the page's own drag of the player is going on, or has been left behind. Without
+        // its class nothing more is asked for.
+        function readDrag(root) {
+            if (!root) return { status: STATUS.UNAVAILABLE };
+            const reading = { status: STATUS.MEASURED, isTouch: isFinger(), isLeft: false, isShifted: false, isMoving: false };
+            if (!reading.isTouch || !root.matches(DRAGGED)) return reading;
+            const { transform } = window.getComputedStyle(root);
+            const isMoving = readFullscreenKind() === 'NONE' && (root.getAnimations?.() ?? []).some(({ playState }) => playState === 'running');
+            return { ...reading, isLeft: true, isShifted: Boolean(transform) && transform !== 'none', isMoving };
+        }
+
+        // Whether the end of a touch on the normal page can have changed something for that: a drag
+        // is left without the mark, or the mark without a drag. In fullscreen the mark just stays.
+        function isDragNews() {
+            if (!isFinger() || readFullscreenKind() !== 'NONE') return false;
+            const root = attempt(locateRoot).element;
+            return Boolean(root) && root.matches(DRAGGED) !== (root.getAttribute(DRAG_MARKER) !== null);
         }
 
         // Only what says how the page is arranged: nothing of it needs a layout.
@@ -1728,6 +1750,7 @@
                 ...(readsColumn && isPage && { column: attempt(() => readColumn(root.element)) }),
                 ...(chatStack && { chatStack }),
                 ...(readsTheatre && { theatre: attempt(() => readTheatre(root.element)) }),
+                ...(readsTheatre && { drag: attempt(() => readDrag(root.element)) }),
                 ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
                 ...(readsTheatre && isPage && { pageOrder: attempt(() => readPageOrder(root.element)) }),
                 ...(readsTouch && { touchControls: attempt(() => readTouchControls(root.element)) }),
@@ -1945,7 +1968,7 @@
             ...diagnosis?.reads,
             read, inOnePass, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
             getMutationTargets, getResizeTargets, isRelevantMutation, isMenuMutation, forgetReading,
-            affectsGeometry, readPositions, describeTap, describeSwipeStart, relateToEntry, readEntryPlace
+            affectsGeometry, isDragNews, readPositions, describeTap, describeSwipeStart, relateToEntry, readEntryPlace
         };
     }
 

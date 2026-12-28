@@ -20,8 +20,8 @@ const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre',
 // What cannot work without another one: it is taken back with it.
 const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'], seekAcross: ['touchControls', 'controlPlaces'], menuCentre: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
-const FEATURES = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, 'seekAcross', ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait', 'swipeExit'];
-const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'menuColumns', 'menuCentre', 'fullscreenControls', 'fullscreenGrid'];
+const FEATURES = ['panelBelow', 'dragRest', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, 'seekAcross', ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait', 'swipeExit'];
+const IN_FULLSCREEN = ['dragRest', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'menuColumns', 'menuCentre', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
@@ -73,6 +73,13 @@ const PAGES = {
         isCorrected: ({ chatPanel, player }) => Math.abs(chatPanel.rect[2] - 323.2) < 0.1 && chatPanel.rect[0] === player.rect[0] && chatPanel.rect[3] === player.rect[3],
         isUntouched: ({ chatPanel }) => hasNothing(chatPanel),
         wait: (page) => page.wait()
+    },
+    dragRest: {
+        create: createTouchPage,
+        prepare: (page) => page.enter({ player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], chat: [923.4, 0, 402, 411.4] }),
+        isCorrected: ({ root }) => root.getAttribute('data-ynv-drag-rest') === 'active',
+        isUntouched: ({ root }) => root.getAttribute('data-ynv-drag-rest') === null,
+        wait: (page) => { page.window.emit('resize'); page.wait(); }
     },
     panelBelow: {
         create: createTouchPage,
@@ -195,6 +202,7 @@ const NEEDED_BY = {
     'src/fullscreen-chat-policy.js': ['fullscreenChat'],
     'src/fullscreen-playlist-policy.js': ['fullscreenPlaylist'],
     'src/fullscreen-panel-policy.js': ['fullscreenPanel'],
+    'src/drag-rest-policy.js': ['dragRest'],
     'src/page-order-policy.js': ['pageOrder'],
     'src/panel-below-policy.js': ['panelBelow'],
     'src/side-panel.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross'],
@@ -624,6 +632,7 @@ test('a page that cannot be read in the middle of the work is no failure either'
 // --- judging ---
 
 const POLICY_FILES = {
+    dragRest: 'src/drag-rest-policy.js',
     panelBelow: 'src/panel-below-policy.js',
     watchColumn: 'src/watch-column-policy.js', chatFit: 'src/chat-fit-policy.js', fullscreenVideo: 'src/fullscreen-video-policy.js',
     fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenPlaylist: 'src/side-panel.js', fullscreenPanel: 'src/side-panel.js', pageOrder: 'src/page-order-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
@@ -637,6 +646,7 @@ const breakPolicy = (name) => ({
         ? insertAfter('findBlock: (snapshot) =>', "window.faults('policy', FEATURE) ? (() => { throw new Error('SECRET'); })() :")
         : name === 'fullscreenPlaylist' || name === 'fullscreenPanel' // the rules of both are written once
             ? insertAfter('function findBlock(snapshot) {', "if (window.faults('policy', feature)) throw new Error('SECRET');")
+        : name === 'dragRest' ? insertAfter('function findBlock({ fullscreen, drag }) {', "if (window.faults('policy')) throw new Error('SECRET');")
         : name === 'panelBelow' ? insertAfter('function findBlock({ clientViewport: view, theatre }) {', "if (window.faults('policy')) throw new Error('SECRET');")
         : insertAfter(name === 'panelButtons' ? 'function findPanelBlock(snapshot) {' : 'function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
 });
