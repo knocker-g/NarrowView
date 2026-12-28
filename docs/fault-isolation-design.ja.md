@@ -65,7 +65,7 @@
 | `fullscreenControls`、`fullscreenGrid` | `settled-correction`、それぞれの `-policy`、`player-room` |
 | `touchControls`、`openControls`、`buttonHints`、`theatreButton`、`expandButton` | `settled-correction`、`touch-controls-policy` |
 | `controlPlaces`、`panelButtons` | 上の行に `control-places-policy`、`player-room` を加えたもの |
-| `menuLook`、`menuOrder`、`menuColumns`、`menuSheet`、`menuOutside`、`menuClose`、`volumeSlider` | `settled-correction`、`settings-menu-policy`、`touch-controls-policy`、`player-room` |
+| `menuLook`、`menuOrder`、`menuColumns`、`menuSheet`、`menuCentre`、`menuOutside`、`menuClose`、`volumeSlider` | `settled-correction`、`settings-menu-policy`、`touch-controls-policy`、`player-room` |
 | `theatreChat`、`theatreVideo` | `settled-correction`、`theatre-chat-policy`、`chat-state`、`video-content` |
 | `watchColumn` | `settled-correction`、`watch-column-policy` |
 | `pageOrder` | `settled-correction`、`page-order-policy` |
@@ -105,6 +105,19 @@
 - 3つ目の動画で `FEATURE_RETIRED:<機能>` を出し、書いた値を戻して外す。4つ目以降は、直っていても試さない。
 - 回数は成功しても減らない。再読み込みで0に戻る。保存はしない。動画 ID はメモリ内で比べるだけで、外には出さない。
 - 長く開いたままのページでは、離れた3つの動画の失敗でも外れる。連続3回に限る案もあるが、断続的な故障を見逃すため、累計とした。
+
+#### 効果の不足による停止
+
+上の表と別に、`settled-correction` は「効かなかった」回数を機能ごとに数え、2回で止める。正常な画面の切り替わりを、この失敗と取り違えないように、次の4つを加えた。どれも、確かめる内容と回数の上限は緩めていない。
+
+| 仕組み | 使う機能 | 内容 |
+|---|---|---|
+| `describeScope` | 指向けの大型化、再配置、設定メニュー、全画面の映像 | 利用者が別の場面（通常画面と全画面、別のパネル）へ移ったら、前の場面での失敗を忘れる。1ページで8回まで。パネルを閉じただけでは忘れない。補正のせいでページがパネルを閉じた場合と区別できないためである |
+| `resumes` | 大型化、再配置、全画面のボタン | 一度確かめた補正は、自分と関係のない中断の後、300ms 待たずに戻す。戻した後の確認は同じ |
+| `needs` | `controlPlaces` → `touchControls` | 前提の補正が付くまで待つ。待ちは失敗に数えない。理由は `waits-for-another` |
+| `isNarrowed` | `touchControls` | 広いパネルの横で、別の補正がボタンの幅を 36px まで狭めることがある。幅だけを許し、高さは 48px のまま確かめる |
+
+前の版では、パネルの切り替え中にプレーヤーが一瞬狭くなると、2つの補正が別々のタイマーで戻り、互いの途中の姿を失敗と数えた。2回重なると、動画ページを離れるまで配置が戻らず、全画面にも持ち越した（600×360 の合成で、4回に1回ほど再現）。直した後は、同じ操作を8回して0回だった。
 
 ### 3.6 共有基盤の停止条件
 
