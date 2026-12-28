@@ -88,11 +88,13 @@
             if (!doubt) leave();
         }
 
-        // Turned, left, or another player since the finger came down.
+        // Turned, left, another player or something else in it since the finger came down.
         function findChange({ stage, size, player }) {
             if (document.fullscreenElement !== stage) return 'no-longer-in-fullscreen';
             if (readSize() !== size) return 'other-size';
-            return adapter.resolve('player')?.nodeId === player ? null : 'other-player';
+            const now = adapter.describeSwipeEnd();
+            if (now.player !== player) return 'other-player';
+            return now.block; // the menu has been opened, or the page moves along its bar
         }
 
         function answered(isLeft) {

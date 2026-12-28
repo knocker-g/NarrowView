@@ -159,7 +159,9 @@
     const NO_SWIPE = 'button, a, input, select, textarea, [contenteditable], [role="button"], [role="slider"], [role="menu"], [role="dialog"], ' +
         '.ytp-chrome-bottom, .ytp-popup, .ytp-fullscreen-quick-actions, .ytp-fullscreen-grid, .ytp-tooltip, .caption-window, .ytp-ce-element, .ytp-ad-module, .video-ads';
     const MENU_SHOWN = '.ytp-menu-shown, .ytp-settings-shown';
-    const SEEKING = '.ytp-unified-seek-active';
+    const SEEKING = '.ytp-unified-seek-active, .ytp-fine-scrubbing-enable';
+    // While a finger is on the bar the page tells it there.
+    const SEEK_DRAG = '.ytp-drag';
     // How the page names what it has put into its player. Anything else there is not its own.
     const PAGE_PART = /(?:^| )(?:ytp|yt|ytd|html5|iv|video|annotation|caption)-/;
     const OTHER_CONTROLS = 'button, a, input, select';
@@ -603,6 +605,20 @@
             return { ...seek, reached: [(frame.left + frame.width + end) / 2, end - 2].filter(isReached).length };
         }
 
+        // What the page does in its player that a finger on the picture could be for.
+        function findBusy(player) {
+            if (player.matches(SEEKING) || player.querySelector(SEEK_BAR)?.matches(SEEK_DRAG)) return 'seeking';
+            if (player.matches(SET_ASIDE) || player.matches(GRID_OPEN)) return 'page-shows-something-else';
+            const settings = player.querySelector(TOUCH_BUTTONS.settings);
+            return player.matches(MENU_SHOWN) || settings?.getAttribute(MENU_OPEN) === 'true' ? 'menu-open' : null;
+        }
+
+        // The same at the end of a touch: which player it is now, and what goes on in it.
+        function describeSwipeEnd() {
+            const player = resolve('player');
+            return { player: player?.nodeId ?? null, block: player && findBusy(player.element) };
+        }
+
         // Whether a finger that comes down here is on the picture itself, with nothing of the page
         // or of another extension that it could be for. Asked once for a touch, never while it moves.
         function describeSwipeStart({ target }) {
@@ -610,10 +626,8 @@
             const player = root && find(root, 'player');
             if (!player || !player.contains(target)) return { block: 'outside-player' };
             if (!player.matches(KNOWN_LOOK)) return { block: 'unknown-look' };
-            if (player.matches(SET_ASIDE) || player.matches(GRID_OPEN)) return { block: 'page-shows-something-else' };
-            const settings = player.querySelector(TOUCH_BUTTONS.settings);
-            if (player.matches(MENU_SHOWN) || settings?.getAttribute(MENU_OPEN) === 'true') return { block: 'menu-open' };
-            if (player.matches(SEEKING)) return { block: 'seeking' };
+            const busy = findBusy(player);
+            if (busy) return { block: busy };
             for (let node = target; node !== player; node = node.parentNode) {
                 if (node.matches(NO_SWIPE)) return { block: 'on-control' };
                 if (node.parentNode === player && !PAGE_PART.test(`${node.id ?? ''} ${node.getAttribute('class') ?? ''}`)) return { block: 'not-of-the-page' };
@@ -1983,7 +1997,7 @@
             ...diagnosis?.reads,
             read, inOnePass, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
             getMutationTargets, getResizeTargets, isRelevantMutation, isMenuMutation, forgetReading,
-            affectsGeometry, isDragNews, readPositions, describeTap, describeSwipeStart, relateToEntry, readEntryPlace
+            affectsGeometry, isDragNews, readPositions, describeTap, describeSwipeStart, describeSwipeEnd, relateToEntry, readEntryPlace
         };
     }
 
