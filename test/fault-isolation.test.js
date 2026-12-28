@@ -20,7 +20,7 @@ const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre',
 // What cannot work without another one: it is taken back with it.
 const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'], seekAcross: ['touchControls', 'controlPlaces'], menuCentre: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
-const FEATURES = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, 'seekAcross', ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'];
+const FEATURES = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, 'seekAcross', ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait', 'swipeExit'];
 const IN_FULLSCREEN = ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'menuColumns', 'menuCentre', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
@@ -210,13 +210,14 @@ const NEEDED_BY = {
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/seek-across-policy.js': ['seekAcross'],
+    'src/swipe-exit.js': ['swipeExit'],
     'src/chat-state.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/touch-controls-policy.js': [...TOUCH, ...PLACES, 'seekAcross', ...MENU],
     'src/settings-menu-policy.js': MENU,
     'src/control-places-policy.js': [...PLACES, 'seekAcross'],
     'src/player-room.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...PLACES, 'seekAcross', ...MENU, 'fullscreenControls', 'fullscreenGrid'],
     'src/video-content.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/settled-correction.js': FEATURES.filter((name) => name !== 'entryWait')
+    'src/settled-correction.js': FEATURES.filter((name) => !['entryWait', 'swipeExit'].includes(name))
 };
 
 test('every file is either required or known to be needed by certain features', () => {
@@ -379,7 +380,7 @@ test('a change that cannot be judged is measured, and one of the player is notic
 for (const place of ['context', 'result', 'timer', 'release']) {
     test(`a ${place} that throws takes back that feature only, and the next video is tried again`, () => {
         for (const kind of Object.keys(PAGES)) {
-            for (const broken of FEATURES.filter((name) => name !== 'entryWait')) {
+            for (const broken of FEATURES.filter((name) => !['entryWait', 'swipeExit'].includes(name))) {
                 let isBroken = false;
                 let thrown = 0;
                 const session = open(kind, {

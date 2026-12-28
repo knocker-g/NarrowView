@@ -12,7 +12,7 @@
         ELIGIBLE: 'ELIGIBLE', BLOCKED: 'BLOCKED', NOT_IMPLEMENTED: 'NOT_IMPLEMENTED'
     });
     // Features that work in fullscreen; all others belong to the normal page.
-    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'fullscreenControls', 'fullscreenGrid']);
+    const FULLSCREEN_FEATURES = Object.freeze(['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'fullscreenControls', 'fullscreenGrid', 'swipeExit']);
     const DETAILS_FEATURES = Object.freeze(['titleText', 'channelRow', 'detailsCard', 'descriptionToggle', 'chatCard', 'chatToggle', 'entryWait', 'landscapeCards']);
     // Normal-page features that do not use the shared width threshold.
     const WATCH_FEATURES = Object.freeze(['theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS_FEATURES]);
@@ -154,6 +154,9 @@
         // Which panel is open is up to its rules.
         seekAcross: (snapshot) => (snapshot.fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')
             : requireTouch(snapshot)),
+        // It changes nothing, and asks for the player under the finger itself.
+        swipeExit: ({ elements, fullscreen, touchControls }) => (fullscreen.state === 'NONE' ? result(CAPABILITY.UNSUPPORTED, 'fullscreen:NONE')
+            : firstUnmeasured({ fullscreen, touchControls, player: elements.player }) ?? supported()),
 
         // The mark is for the watch page, with any video or none that can be measured.
         theatreChat: ({ clientViewport, theatre }) => firstUnmeasured({ theatre, clientViewport }) ?? supported(),

@@ -115,6 +115,11 @@
         describeFeature('entryWait', () => {
             const policy = take('./entry-wait.js', 'EntryWait');
             return { policy, connect: (connections, report) => connectEntryWait(policy, connections, report) };
+        }),
+        // Writes nothing.
+        describeFeature('swipeExit', () => {
+            const policy = take('./swipe-exit.js', 'SwipeExit');
+            return { policy, connect: (connections, { onSwipe }) => policy.createSwipeExit({ ...connections, onSwipe }) };
         })
     ]);
     // What the lifecycle has to decide. Without a policy a feature is never eligible.
@@ -151,10 +156,11 @@
 
     // report is for diagnosis; the product passes none. probe(name, detail) and
     // beforeSettle() hear of all corrections, column and chat hold the callbacks of
-    // those two, and onTap(type, event, hit, estimate) follows what the user does.
+    // those two, onTap(type, event, hit, estimate) follows what the user does, and
+    // onSwipe(result, detail) how a touch in fullscreen was judged.
     // A feature that could not be connected is null in the result.
     function connectCorrections({ window, lifecycle, adapter, report = {} }) {
-        const { probe = null, beforeSettle = null, onTap = null, column = {}, chat = {} } = report;
+        const { probe = null, beforeSettle = null, onTap = null, onSwipe = null, column = {}, chat = {} } = report;
         const scopes = new Map();
         const readingErrors = new WeakSet();
         const readings = watchReadings(adapter, readingErrors);
@@ -170,7 +176,7 @@
             scopes.set(name, scope);
             try {
                 if (!connect) throw new Error('not-loaded');
-                connected[name] = connect({ window, lifecycle: scope, adapter: readings, controller, beforeSettle }, { probe, onTap, column, chat });
+                connected[name] = connect({ window, lifecycle: scope, adapter: readings, controller, beforeSettle }, { probe, onTap, onSwipe, column, chat });
             } catch {
                 connected[name] = null;
                 scope.abandon(); // which tells it
@@ -178,9 +184,9 @@
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenPanel: infoFit, pageOrder: orderFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
-        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, seekAcross: acrossFit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
+        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, seekAcross: acrossFit, swipeExit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
         const { menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider, panelBelow: belowFit } = connected;
-        return { controller, belowFit, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, acrossFit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
+        return { controller, belowFit, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, acrossFit, swipeExit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

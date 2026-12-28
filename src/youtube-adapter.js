@@ -151,7 +151,12 @@
         sleep: 'M12.33 1.00C12.22 1.00', boost: 'M11.48 2.14 3.91 6.68A6', cinematic: 'M12 .5C11.73 .5 11.48'
     });
     const MAX_MENU_ITEMS = 30;
+    // Where a finger that is drawn over the player does something else: whatever can be operated,
+    // has a list or belongs to an advertisement. The page can be moving along its bar without it.
+    const NO_SWIPE = 'button, a, input, select, textarea, [contenteditable], [role="button"], [role="slider"], [role="menu"], [role="dialog"], ' +
+        '.ytp-chrome-bottom, .ytp-popup, .ytp-fullscreen-quick-actions, .ytp-fullscreen-grid, .ytp-tooltip, .caption-window, .ytp-ce-element, .ytp-ad-module, .video-ads';
     const MENU_SHOWN = '.ytp-menu-shown, .ytp-settings-shown';
+    const SEEKING = '.ytp-unified-seek-active';
     // How the page names what it has put into its player. Anything else there is not its own.
     const PAGE_PART = /(?:^| )(?:ytp|yt|ytd|html5|iv|video|annotation|caption)-/;
     const OTHER_CONTROLS = 'button, a, input, select';
@@ -593,6 +598,25 @@
                 return Boolean(topmost) && seekBar.contains(topmost);
             };
             return { ...seek, reached: [(frame.left + frame.width + end) / 2, end - 2].filter(isReached).length };
+        }
+
+        // Whether a finger that comes down here is on the picture itself, with nothing of the page
+        // or of another extension that it could be for. Asked once for a touch, never while it moves.
+        function describeSwipeStart({ target }) {
+            const root = locateRoot().element;
+            const player = root && find(root, 'player');
+            if (!player || !player.contains(target)) return { block: 'outside-player' };
+            if (!player.matches(KNOWN_LOOK)) return { block: 'unknown-look' };
+            if (player.matches(SET_ASIDE) || player.matches(GRID_OPEN)) return { block: 'page-shows-something-else' };
+            const settings = player.querySelector(TOUCH_BUTTONS.settings);
+            if (player.matches(MENU_SHOWN) || settings?.getAttribute(MENU_OPEN) === 'true') return { block: 'menu-open' };
+            if (player.matches(SEEKING)) return { block: 'seeking' };
+            for (let node = target; node !== player; node = node.parentNode) {
+                if (node.matches(NO_SWIPE)) return { block: 'on-control' };
+                if (node.parentNode === player && !PAGE_PART.test(`${node.id ?? ''} ${node.getAttribute('class') ?? ''}`)) return { block: 'not-of-the-page' };
+                if (node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(window.getComputedStyle(node).overflowY)) return { block: 'on-list' };
+            }
+            return { block: null, player: idOf(player) };
         }
 
         // The buttons that open the chat and the playlist, in fullscreen only.
@@ -1921,7 +1945,7 @@
             ...diagnosis?.reads,
             read, inOnePass, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
             getMutationTargets, getResizeTargets, isRelevantMutation, isMenuMutation, forgetReading,
-            affectsGeometry, readPositions, describeTap, relateToEntry, readEntryPlace
+            affectsGeometry, readPositions, describeTap, describeSwipeStart, relateToEntry, readEntryPlace
         };
     }
 

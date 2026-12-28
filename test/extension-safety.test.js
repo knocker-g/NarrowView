@@ -82,13 +82,23 @@ test('shipped sources contain no content change, network, polling or internal ac
         /contentDocument|contentWindow|postMessage/,
         /\bfetch\b|XMLHttpRequest|WebSocket|sendBeacon|youtubei|ytcfg|ytInitial/,
         /cookie|authorization|localStorage|sessionStorage|indexedDB/i,
-        /requestFullscreen|exitFullscreen|\.lock\(|\.unlock\(/,
+        /requestFullscreen|\.lock\(|\.unlock\(/,
         /userAgent/, /setInterval/, /yt-navigate/, /\bchrome\.|\beval\(|new Function/,
         /liveflow-|LiveFlowNative/
     ];
     for (const { file, code } of [...sources, ...diagnostics]) {
         for (const pattern of forbidden) assert.doesNotMatch(code, pattern, `${file}: ${pattern}`);
         if (file !== 'src/mutation-ledger.js') assert.doesNotMatch(code, writes, file);
+    }
+});
+
+test('one file leaves fullscreen, by the standard call and in one place, and none holds up a touch', () => {
+    const calls = sources.flatMap(({ file, code }) => (code.replace(/\/\/.*$/gm, '').match(/exitFullscreen\(/g) ?? []).map(() => file));
+    assert.deepEqual(calls, ['src/swipe-exit.js']);
+    for (const { file, code } of [...sources, ...diagnostics]) {
+        assert.doesNotMatch(code, /preventDefault|stopPropagation|stopImmediatePropagation|passive: false|setPointerCapture/, file);
+        assert.doesNotMatch(code, /currentTime|playbackRate|\.muted\s*=|\.volume\s*=|fastSeek|seekTo/, file);
+        if (file !== 'src/swipe-exit.js') assert.doesNotMatch(code, /exitFullscreen/, file);
     }
 });
 
