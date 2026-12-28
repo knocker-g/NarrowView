@@ -13,6 +13,8 @@
     // Further choices that changes of the page can cause until its scope is left. A
     // page that reacts to the correction each time would go on forever otherwise.
     const MAX_RECHECKS = 8;
+    // How often failures are forgotten because the user went to another part of the scope.
+    const MAX_RENEWALS = 8;
 
     // policy:
     //   findStartBlock(snapshot)      reason not to start, or null
@@ -25,6 +27,14 @@
     //                                 nothing. It starts with the first measurement that
     //                                 allows it, and stays while the watch page gets
     //                                 another video (standing in mutation-controller.js)
+    //   describeScope(snapshot)       optional: which part of its scope the page is in (page or
+    //                                 fullscreen, beside which panel), or null when nothing can be
+    //                                 told. The user changes it, no correction can. What failed in
+    //                                 one part is no reason to stay away in another one, as when
+    //                                 the scope itself is left
+    //   resumes                       optional: once confirmed, it does not wait until the page
+    //                                 has settled when a block that is not its own ends. It is
+    //                                 checked like any other afterwards
     //   staysForNextVideo             optional: it says nothing about a video, so it stays while
     //                                 the watch page gets another one, but starts settled
     //   isMenu                        optional: once started, its check needs the menu only
@@ -82,6 +92,9 @@
         let isRechecking = false; // its result has not been told yet
         let ignored = null; // told already
         let isUndone = false; // withdrawn, and not yet measured without it
+        let part = null; // of the scope, as the policy tells it
+        let renewals = 0;
+        let hasWorked = false; // confirmed, and nothing has failed since
         let target = { key: null, isInScope: false };
         let quietChecks = []; // the times that are left for this target
         let reportFailures = 0;
@@ -147,8 +160,26 @@
             target = { key: targetKey, isInScope };
         }
 
+        // Nothing is tried anew by this. It only lets go of what was found out elsewhere.
+        function followPart(snapshot) {
+            if (!policy.describeScope) return;
+            const next = policy.describeScope(snapshot);
+            if (next === null) return;
+            const isOther = part !== null && next !== part;
+            part = next;
+            if (!isOther || (failedTrials === 0 && rejected === null) || renewals >= MAX_RENEWALS) return;
+            renewals += 1;
+            failedTrials = 0;
+            isInterrupted = false;
+            rejected = null;
+            cause = null;
+            lastFailure = null;
+            if (trial) trial.condition = policy.describeCondition?.(snapshot) ?? null;
+        }
+
         function endTrial(reason, isFailure = !trial.confirmed) {
             if (isFailure) failedTrials += 1;
+            if (isFailure) hasWorked = false;
             trial.cancel?.();
             trial = null;
             if (controller.isApplied(feature)) controller.cleanup(feature);
@@ -280,6 +311,7 @@
         // page has improved in what was the cause. before: the page without it.
         function giveUp(snapshot, condition, failure, before = null, failures = []) {
             failedTrials += 1;
+            hasWorked = false;
             rejected = condition;
             lastFailure = failure;
             const page = before ?? (policy.describeCause ? readNow(snapshot) : null);
@@ -492,6 +524,7 @@
                 if (!trial.confirmed && policy.remember) trial.memory = policy.remember(snapshot);
                 trial.confirmed = true;
                 trial.former = null;
+                hasWorked = true;
                 failedTrials = 0;
                 rejected = null;
                 cause = null;
@@ -507,6 +540,7 @@
             if (featureApplicability[feature] !== 'APPLICABLE') return;
             const { state, reason } = eligibility[feature];
             const block = state === 'ELIGIBLE' ? null : reason;
+            if (snapshot.targetBinding === 'MATCH') followPart(snapshot);
             if (choice) {
                 const startBlock = block ?? policy.findStartBlock(snapshot);
                 const isUnjudged = Boolean(choice.cancel); // the page had no layout to wait for
@@ -589,7 +623,7 @@
                     start(snapshot);
                 } else if (trigger && timer !== null) report('WAITING', 'settling');
                 else report('STOPPED', isRejected ? 'failed-here-before' : 'did-not-last');
-            } else if (settled || policy.isStanding) start(snapshot);
+            } else if (settled || policy.isStanding || (policy.resumes && hasWorked)) start(snapshot);
             else if (timer !== null) report('WAITING', 'settling');
         }
 
@@ -612,6 +646,9 @@
             isInterrupted = false;
             rejected = null;
             isUndone = false;
+            part = null;
+            renewals = 0;
+            hasWorked = false;
             report('INACTIVE', reason);
         }
 

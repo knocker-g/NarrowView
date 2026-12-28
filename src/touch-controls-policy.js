@@ -51,13 +51,15 @@
             touchControls?.isTouch ?? null, touchControls?.isFolded ?? null, box && [box.width, box.height].map(Math.round)]);
     }
 
+    const describeScope = ({ fullscreen }) => (fullscreen.state === 'NONE' ? 'page' : 'fullscreen');
+
     // findMore: a reason of its own to stay away.
     const describePolicy = (FEATURE, { findMore = () => null, plan = () => ({}), toOperations, findFailure = () => null }) => Object.freeze({
         FEATURE, QUIET_CHECKS_MS,
         findBlock: (snapshot) => findBlock(snapshot) ?? findMore(snapshot),
         findStartBlock: () => null,
         // None of what blocks it can come from it.
-        isForeign: () => true, isOrdinaryPause: () => true,
+        isForeign: () => true, isOrdinaryPause: () => true, describeScope, resumes: true,
         canChangeQuietly: (block) => ['player-too-small', 'nothing-folded'].includes(block),
         plan, toOperations, describeSituation,
         // While the page shows something else in these boxes, nothing can be told.
@@ -91,7 +93,7 @@
         describePolicy('expandButton', { findMore: findUnfolding, toOperations: () => [mark('expand-button')] })
     ]);
 
-    const api = { POLICIES, findBlock };
+    const api = { POLICIES, findBlock, describeScope };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewTouchControlsPolicy = api;
 })(typeof window !== 'undefined' ? window : globalThis);

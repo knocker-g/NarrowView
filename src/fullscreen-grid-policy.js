@@ -124,7 +124,7 @@
     }
 
     const api = {
-        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isForeign, isOrdinaryPause, canChangeQuietly, plan, toOperations,
+        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isForeign, isOrdinaryPause, canChangeQuietly, plan, toOperations, resumes: true,
         findFailure, describeSituation
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

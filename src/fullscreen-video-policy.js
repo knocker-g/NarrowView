@@ -95,6 +95,10 @@
         return block === 'candidate-not-visible' || CLOSED_CHAT.includes(classifyChatState(snapshot));
     }
 
+    // Which panel it is beside. What failed beside one says nothing about another one. That
+    // none is open tells nothing: a page could close it because of the correction.
+    const describeScope = (snapshot) => findCover(snapshot).name ?? null;
+
     const canChangeQuietly = (block) => QUIET_BLOCKS.includes(block);
 
     // Offsets in the video's own containing block, whose origin is the measured
@@ -138,7 +142,7 @@
     }
 
     const api = {
-        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isOrdinaryPause, canChangeQuietly, plan, isEffective,
+        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isOrdinaryPause, canChangeQuietly, describeScope, plan, isEffective,
         describeSituation
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

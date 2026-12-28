@@ -13,7 +13,7 @@
 //                 the row of the page, in the size of touch-controls.css.
 // panelButtons    the buttons of the chat and of the playlist, in fullscreen
 (function (global) {
-    const { findBlock: findTouchBlock } = typeof require === 'function' ? require('./touch-controls-policy.js') : global.YouTubeNarrowViewTouchControlsPolicy;
+    const { findBlock: findTouchBlock, describeScope } = typeof require === 'function' ? require('./touch-controls-policy.js') : global.YouTubeNarrowViewTouchControlsPolicy;
     const { findRoom: findPlayerRoom, findNarrow, isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const TOLERANCE_PX = 2;
@@ -112,7 +112,7 @@
     }
 
     const COMMON = {
-        QUIET_CHECKS_MS, isForeign: () => true, isOrdinaryPause: () => true
+        QUIET_CHECKS_MS, isForeign: () => true, isOrdinaryPause: () => true, describeScope, resumes: true
     };
     const places = Object.freeze({
         ...COMMON, FEATURE: 'controlPlaces', findBlock, findStartBlock: () => null, plan, toOperations, findFailure, describeCondition,
