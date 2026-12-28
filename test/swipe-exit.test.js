@@ -130,6 +130,24 @@ test('turned, left or on another player since the finger came down: nothing', ()
     assert.equal(page.swipe(DOWN), 0, 'which is not measured yet');
 });
 
+test('the same where no event has told of it: two fingers at once, or another screen or player at the end', () => {
+    const page = open();
+    const [a, b] = [[300, 100], [300, 250]];
+    page.send('touchstart', page.video, [a, [500, 100]], [a, [500, 100]], 0);
+    page.send('touchend', page.video, [], [b, [500, 250]], 90);
+    assert.equal(page.calls.length, 0, 'both came and went together');
+    page.send('touchstart', page.video, [a], [a], 100);
+    page.send('touchmove', page.video, [b, [500, 100]], [b], 140);
+    page.send('touchend', page.video, [], [b], 190);
+    assert.equal(page.calls.length, 0, 'the second one is seen in a move');
+    const { fullscreenElement } = page.document;
+    assert.equal(page.swipe(DOWN, { before: () => { page.document.fullscreenElement = null; } }), 0, 'left');
+    page.document.fullscreenElement = page.video;
+    assert.equal(page.swipe(DOWN, { before: () => { page.document.fullscreenElement = fullscreenElement; } }), 0, 'another element');
+    const { children } = page.player.parentNode;
+    assert.equal(page.swipe(DOWN, { before: () => { children.splice(children.indexOf(page.player), 1); } }), 0, 'another player');
+});
+
 test('a browser that refuses is told of, and asked twice at most until fullscreen begins anew', async () => {
     for (const answer of [() => Promise.reject(new Error('no')), () => { throw new Error('no'); }]) {
         const page = open({ answer });
