@@ -130,6 +130,7 @@ test('rules: whether it works is told by the bar, the panel and the buttons', ()
     assert.equal(failure({ chat: short, seekState: { reached: 0 }, isAutoHidden: true }), null, 'cannot be told while it is hidden');
     assert.equal(failure({ chat: short, above: [box(12, 340, 48, 48)] }), 'button-on-seek-bar');
     assert.equal(failure({ chat: short, above: [box(12, 305, 48, 48)] }), null);
+    assert.equal(failure({ chat: short, above: [box(12, 353, 48, 48)], isAutoHidden: true }), null, 'moved out of the screen by the page');
     assert.equal(failure({ chat: short, playlistButton: box(540, 347, 48, 48) }), 'button-on-seek-bar');
 });
 

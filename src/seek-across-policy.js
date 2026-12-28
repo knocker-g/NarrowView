@@ -51,9 +51,11 @@
         const area = { left: seekBar.left, width: seekBar.width, top: bottom(seekBar) - SEEK_ABOVE_PX, height: SEEK_ABOVE_PX + SEEK_BELOW_PX };
         const { rect: panel } = findCover(snapshot);
         if (bottom(panel) > area.top + TOLERANCE_PX) return 'panel-on-seek-bar';
-        // What can be touched can only be told while the controls are shown. A button of another
+        // Where the buttons are and what can be touched can only be told while the controls are
+        // shown: the page has moved them out of the screen otherwise. A button of another
         // extension can lie on one of the two places.
-        if (!playerParts?.isAutoHidden && seek.reached === 0) return 'not-reached';
+        if (playerParts?.isAutoHidden) return null;
+        if (seek.reached === 0) return 'not-reached';
         const others = [...(playerParts?.above ?? []), elements.playlistButton?.rect].filter((box) => box?.width > 0);
         return others.some((box) => meets(box, area)) ? 'button-on-seek-bar' : null;
     }
