@@ -464,6 +464,7 @@
         evidenceButtons = [
             evidence('まとめてコピー', ['layout', 'controls', 'transition']),
             evidence('画面だけコピー', ['layout']), evidence('操作UIだけコピー', ['controls']),
+            evidence('「×」と歯車だけコピー', ['menu']), evidence('位置ずれだけコピー', ['place']),
             evidence('速さだけコピー', [])
         ];
         splitButton = action('', copyPiece);

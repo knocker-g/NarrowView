@@ -67,7 +67,7 @@
             note?.('corrections', mode());
             return mode();
         },
-        // purposes: some of layout, controls and transition.
+        // purposes: some of layout, controls and transition, or menu or place.
         exportEvidence: (envelope, purposes) => exportAll(envelope, purposes),
         connect({ window: page, lifecycle, adapter, diagnostics, isOwnOverlay }) {
             // What came before a touch may matter for what becomes of it.
@@ -236,9 +236,9 @@
         // Why each of these is applied or not, and on how many videos it has failed.
         const NAMES = {
             fullscreenChat: 'fullscreenChatFit', fullscreenPlaylist: 'playlistFit', fullscreenPanel: 'infoFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
-            panelBelow: 'belowFit', theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', pageOrder: 'orderFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit', seekAcross: 'acrossFit'
+            panelBelow: 'belowFit', dragRest: 'dragRest', theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', pageOrder: 'orderFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit', seekAcross: 'acrossFit'
         };
-        const ANYWHERE = ['touchControls', 'controlPlaces'];
+        const ANYWHERE = ['dragRest', 'touchControls', 'controlPlaces'];
         const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider'];
         const IN_FULLSCREEN = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons', 'seekAcross'];
         // The copy has little room: only those that can work where the page is now.
@@ -350,9 +350,17 @@
             if (!MOVED_BY.includes(propertyName) || !isInFullscreen() || !MOVED_PARTS.includes(reads.nameOf(moved))) return;
             if (signature !== `${mode()}|${reads.readSignature()}`) sampleLater('CONTROLS_MOVED');
         });
+        let leaveTimer = null;
+        let shiftTimer = null;
         watch('fullscreenchange', () => {
             change = { kind: isInFullscreen() ? 'enter' : 'exit', t: page.performance.now() };
             note('fullscreen', change.kind);
+            // After fullscreen: whether everything is back in its place, once the browser has come to rest.
+            leaveTimer?.();
+            leaveTimer = change.kind === 'enter' ? null : lifecycle.after(lifecycle.guard(() => {
+                leaveTimer = null;
+                readShift();
+            }), MENU_REST_MS);
         });
         // How long the page could not answer, whoever was the reason.
         if (page.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
@@ -378,6 +386,45 @@
                 });
             }), MENU_REST_MS);
         });
+        // The button that opens the menu and closes it, at the moments that tell what became of it:
+        // just after each, some time later, and when the controls have come back after they were
+        // hidden. Only while a menu has been opened: nothing is read for any other touch.
+        let menuPhase = null; // { isOpen, isHidden } of the last look
+        let isAfterMenu = false;
+        const recordButton = (moment) => timed('menuButton', () => {
+            const { clientWidth, clientHeight } = page.document.documentElement;
+            log.recordButton([isInFullscreen() ? 'FS' : 'PAGE', clientWidth < clientHeight ? 'UPRIGHT' : 'SIDE', moment].join('|'), { t: now(), ...reads.readMenuButton() });
+        });
+        const followButton = (isAtRest) => {
+            const next = timed('menuPhase', reads.readMenuPhase);
+            if (!next) return;
+            const isTurned = next.isOpen !== Boolean(menuPhase?.isOpen);
+            if (isTurned) {
+                isAfterMenu = true;
+                note('menu', next.isOpen ? 'open' : 'closed');
+                recordButton(next.isOpen ? 'OPENED' : 'CLOSED');
+            } else if (isAfterMenu && !next.isOpen && menuPhase.isHidden && !next.isHidden) {
+                recordButton('SHOWN_AGAIN');
+            }
+            if (isAtRest && isAfterMenu) recordButton(next.isOpen ? 'OPEN_AT_REST' : next.isHidden ? 'CLOSED_AND_HIDDEN' : 'CLOSED_AT_REST');
+            menuPhase = next;
+        };
+        let buttonTimer = null;
+        watch('touchend', ({ target: touched }) => {
+            if (isOwnOverlay(touched) || !adapter.resolve('player')?.element?.contains(touched)) return;
+            buttonTimer?.();
+            const look = () => followButton(false);
+            if (page.requestIdleCallback) page.requestIdleCallback(look, { timeout: IDLE_WITHIN_MS });
+            else look();
+            buttonTimer = lifecycle.after(lifecycle.guard(() => {
+                buttonTimer = null;
+                followButton(true);
+            }), MENU_REST_MS);
+        });
+        // The browser has taken the finger over: what the page began with it gets no end.
+        watch('pointercancel', ({ target: touched, pointerType }) => {
+            if (pointerType === 'touch' && adapter.resolve('player')?.element?.contains(touched)) note('touch-taken', isInFullscreen() ? 'FS' : 'PAGE');
+        });
         watch('click', ({ target: clicked }) => {
             if (isInFullscreen() && !isOwnOverlay(clicked)) note('click', reads.nameOf(clicked));
         });
@@ -385,12 +432,10 @@
         // A swipe in fullscreen: where everything is when the finger has gone, and once more
         // when the browser may have come to rest. Only what differs from the last time.
         const readShift = () => timed('shift', () => {
-            if (!isInFullscreen()) return;
             const next = reads.readShift();
             if (next !== shift) note('shift', next);
             shift = next;
         });
-        let shiftTimer = null;
         watch('touchend', () => {
             if (!isInFullscreen()) return;
             shiftTimer?.();

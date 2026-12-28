@@ -43,7 +43,7 @@
     const OWN_MARKS = Object.freeze([
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer', 'chat-still',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-panel', 'fullscreen-controls', 'fullscreen-fit',
-        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across',
+        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'drag-rest', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across',
         'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'menu-centre', 'menu-outside', 'menu-close', 'volume-slider', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));
@@ -414,6 +414,53 @@
             };
         }
 
+        // The button of the settings menu, which is the cross while the menu is open: where it and
+        // its picture are, what is at its middle and near its corners, and every box from the
+        // picture outwards that could hide it, with the reason. Nothing is judged here.
+        const readMenuPhase = () => {
+            const player = adapter.resolve('player')?.element;
+            const button = player?.querySelector(CONTROLS.settings);
+            return button ? { isOpen: button.getAttribute('aria-expanded') === 'true', isHidden: player.matches('.ytp-autohide, .ytp-hide-controls') } : null;
+        };
+        const readMenuButton = () => inOneReading(readTheMenuButton);
+        function readTheMenuButton() {
+            const player = find('player');
+            const all = [...(player?.querySelectorAll(CONTROLS.settings) ?? [])];
+            const button = choose(all);
+            if (!button) return { button: 'ABSENT' };
+            const swaps = noteElement('settings', button);
+            const picture = button.querySelector('svg');
+            const path = picture?.querySelector('path');
+            const { left, top, right, bottom } = rectOf(button);
+            const topmost = (x, y) => {
+                const hit = document.elementsFromPoint(x, y).find((candidate) => !isOwnOverlay(candidate));
+                return !hit ? 'NONE' : button.contains(hit) ? 'SELF' : nameOf(hit);
+            };
+            const points = [[(left + right) / 2, (top + bottom) / 2], [left + 8, top + 8], [right - 8, top + 8], [left + 8, bottom - 8], [right - 8, bottom - 8]];
+            const reasonsOf = (box) => {
+                const style = styleOf(box);
+                const { left: from, top: over, right: to, bottom: under } = rectOf(box);
+                const isCut = [style.overflowX, style.overflowY].some((value) => value && value !== 'visible') &&
+                    (left < from - 1 || right > to + 1 || top < over - 1 || bottom > under + 1);
+                return [
+                    style.display === 'none' && 'none', style.visibility && style.visibility !== 'visible' && style.visibility,
+                    Number.parseFloat(style.opacity) < 1 && `op${round(Number.parseFloat(style.opacity))}`,
+                    style.pointerEvents === 'none' && 'no-touch', box.getAttribute('inert') !== null && 'inert', isCut && 'cut',
+                    style.clipPath && style.clipPath !== 'none' && 'clip', style.filter && style.filter !== 'none' && 'filter',
+                    style.transform && style.transform !== 'none' && 'moved', style.zIndex && style.zIndex !== 'auto' && `z${style.zIndex}`
+                ].filter(Boolean).join('+');
+            };
+            const chain = [...outwards(path ?? picture ?? button)].slice(0, MAX_CHAIN).map((box) => [tokenOf(box), reasonsOf(box)]).filter(([, reasons]) => reasons);
+            const styleText = (element, name) => (element ? String(styleOf(element)[name] ?? '?').replace(/\s+/g, ' ').slice(0, 22) : '-');
+            return {
+                open: button.getAttribute('aria-expanded'), box: compact(rectOf(button)), svg: picture ? compact(rectOf(picture)) : null, path: path ? compact(rectOf(path)) : null,
+                count: `${all.filter(isRendered).length}/${all.length}`, ...(swaps && { swaps }),
+                looks: [styleText(path, 'd'), styleText(path, 'fill'), styleText(picture, 'colorScheme'), styleText(button, 'color')],
+                hits: points.map((point) => topmost(...point)), hiding: chain.map((entry) => entry.join(':')),
+                states: classesOf(player).filter((name) => PLAYER_STATES.test(name)).map((name) => name.replace(/^ytp-/, '')).sort().join(' ')
+            };
+        }
+
         // Buttons of the player that are in none of the lists above, by class.
         function findUnknown(player) {
             const selectors = Object.values(CONTROLS).join(', ');
@@ -534,6 +581,7 @@
                 `doc:${Math.round(documentElement.scrollTop)}`, `app:${attempt(() => Math.round(page.document.querySelector('ytd-app')?.scrollTop ?? 0), '?')}`,
                 `view:${view ? [view.offsetTop, view.pageTop, view.height].map(Math.round).join('/') : 'none'}`,
                 `heights:${[page.innerHeight, documentElement.clientHeight, page.outerHeight, page.screen?.height].map((value) => value ?? '?').join('/')}`,
+                `drag:${attempt(() => { const root = adapter.resolve('watchRoot')?.element; return `${root.matches('.gesture-dragging') ? 'LEFT' : 'none'}/${root.getAttribute('data-ynv-drag-rest') === null ? 'unmarked' : 'marked'}`; }, '?')}`,
                 `grid:${/--ytp-grid-scroll-percentage:\s*(-?[\d.]{1,5})/.exec(player?.getAttribute('style') ?? '')?.[1] ?? '-'}`, `moved:${moved.slice(0, 6).join(',') || '-'}`
             ].join(' ');
         };
@@ -553,7 +601,7 @@
         const tools = {
             attempt, inOneReading, find, findAll, tokenOf, outwards, styleOf, rectOf, isRendered, compact, readView, readEdges, readRelation, classifyChat, round
         };
-        return { read, readSignature, readSettings, nameOf, readOwnMarks, readInput, readShift, readBarWidth, tools };
+        return { read, readSignature, readSettings, readMenuPhase, readMenuButton, nameOf, readOwnMarks, readInput, readShift, readBarWidth, tools };
     }
 
     window.YouTubeNarrowViewControlReads = { CONTROLS, RIGHT, OWN_MARKS, createControlReads };

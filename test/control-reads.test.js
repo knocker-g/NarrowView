@@ -415,8 +415,8 @@ test('one reading that is too long by itself is still told, and purposes can be 
 
 // --- the trial build as a whole ---
 
-function startTrial(prepare = () => {}) {
-    const page = createFullscreenPage();
+function startTrial(prepare = () => {}, options = {}) {
+    const page = createFullscreenPage(options);
     page.lifecycle.destroy();
     const { window } = page;
     prepare(window);
@@ -513,12 +513,12 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const { layout } = page.copy();
     const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
     assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
-    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelBelow', 'touchControls', 'controlPlaces', 'panelButtons', 'seekAcross', 'settingsMenu']);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelBelow', 'dragRest', 'touchControls', 'controlPlaces', 'panelButtons', 'seekAcross', 'settingsMenu']);
     page.exit();
     page.wait();
     page.controls.readBeforePanel();
     const [last] = page.copy().layout.readings.filter(({ state }) => state.includes('AFTER_FS'));
-    assert.deepEqual(Object.keys(last.corrections), ['theatreChat', 'theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', 'touchControls', 'controlPlaces', 'settingsMenu'], 'those that can work here');
+    assert.deepEqual(Object.keys(last.corrections), ['dragRest', 'theatreChat', 'theatreVideo', 'pageOrder', 'watchColumn', 'chatFit', 'touchControls', 'controlPlaces', 'settingsMenu'], 'those that can work here');
     const phases = page.copy().layout.readings.map(({ state }) => state.split('|').slice(1, 3).join(' '));
     assert.ok(phases.includes('FS FIRST'), phases.join());
     assert.ok(phases.some((phase) => /^(PORTRAIT|LANDSCAPE) AFTER_FS$/.test(phase)), phases.join());
@@ -553,7 +553,7 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7D-0123456789' }, []));
+    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
     assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());
@@ -571,7 +571,7 @@ test('after a touch in fullscreen it tells where everything is, only when it has
         page.browser.emitDocument('touchend', page.video);
         page.wait();
     };
-    const told = () => JSON.parse(page.controls.exportEvidence({ build: 'P6-7D-0123456789' }, []));
+    const told = () => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, []));
     const shifts = () => told().events.filter((line) => / shift /.test(line));
     touch();
     touch();
@@ -600,6 +600,50 @@ test('the settings menu is told by kinds and numbers, never by its words', () =>
     panel.append(new FakeElement('div', { classes: ['ytp-panel-header'] }));
     const below = page.reads.readSettings();
     assert.deepEqual([below.level, below.items], ['BELOW', 3], 'of a level below only how many');
+});
+
+test('the button of the menu is told at each moment, with what lies on it and what hides it, in a short copy', () => {
+    const page = startTrial(undefined, { connect: false, controls: {} });
+    const button = page.player.querySelector('.ytp-settings-button');
+    assert.ok(button);
+    const touch = () => { page.browser.emitDocument('touchend', page.player); page.wait(); };
+    const copy = (purposes) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, purposes));
+    touch();
+    assert.deepEqual(copy(['menu']).menuButton, [], 'no menu, no reading');
+    button.attributes['aria-expanded'] = 'true';
+    touch();
+    touch();
+    button.attributes['aria-expanded'] = 'false';
+    button.parentNode.computed = { ...button.parentNode.computed, opacity: '0' };
+    touch();
+    page.player.classes.push('ytp-autohide');
+    touch();
+    page.player.classes.pop();
+    touch();
+    const { menuButton, settingsMenus, layout, events } = copy(['menu']);
+    const moments = menuButton.map(({ state }) => state.split('|').at(-1));
+    assert.deepEqual([...moments].sort(), ['CLOSED', 'CLOSED_AND_HIDDEN', 'CLOSED_AT_REST', 'OPENED', 'OPEN_AT_REST', 'SHOWN_AGAIN']);
+    const [last] = menuButton.filter(({ state }) => state.endsWith('SHOWN_AGAIN'));
+    assert.ok(last.box.length === 4 && last.hits.length === 5, JSON.stringify(last));
+    assert.ok(last.hiding.some((line) => line.includes('op0')), JSON.stringify(last));
+    assert.deepEqual([layout, Array.isArray(settingsMenus)], [undefined, true]);
+    assert.ok(events.some((line) => / menu open$/.test(line)) && events.some((line) => / menu closed$/.test(line)));
+    assert.ok(JSON.stringify(copy(['menu'])).length < 9000 && JSON.stringify(copy(['place'])).length < 4000);
+    assert.doesNotMatch(JSON.stringify(copy(['menu'])), /SECRET|https?:/);
+});
+
+test('a page left moved is told after fullscreen, and that the browser took the finger over', () => {
+    const page = startTrial();
+    page.browser.emitDocument('pointercancel', page.player, { pointerType: 'touch' });
+    page.browser.emitDocument('pointercancel', page.player, { pointerType: 'mouse' });
+    page.root.classes.push('gesture-dragging');
+    page.exit();
+    page.wait();
+    const { events, menuButton } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, ['place']));
+    assert.equal(events.filter((line) => /touch-taken FS$/.test(line)).length, 1);
+    assert.ok(events.some((line) => / shift fs:0 .*drag:LEFT\/(?:un)?marked/.test(line)), events.join('\n'));
+    assert.equal(menuButton, undefined);
+    assert.ok(events.every((line) => /^\d+ (?:shift|swipe|fullscreen|touch-taken|fullscreenVideo|dragRest) /.test(line)));
 });
 
 test('the menus are on every copy, the newest of each kind, in a room of their own', () => {
