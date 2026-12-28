@@ -553,7 +553,7 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7A-0123456789' }, []));
+    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7D-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
     assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());
@@ -571,7 +571,7 @@ test('after a touch in fullscreen it tells where everything is, only when it has
         page.browser.emitDocument('touchend', page.video);
         page.wait();
     };
-    const told = () => JSON.parse(page.controls.exportEvidence({ build: 'P6-7A-0123456789' }, []));
+    const told = () => JSON.parse(page.controls.exportEvidence({ build: 'P6-7D-0123456789' }, []));
     const shifts = () => told().events.filter((line) => / shift /.test(line));
     touch();
     touch();
