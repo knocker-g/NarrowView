@@ -82,12 +82,6 @@
         transform: none !important;
     }
 
-    /* Its preview is above the bar as far as the page has raised that: here the bar can be higher,
-       by no more than the row. */
-    :root:fullscreen #movie_player[data-ynv-touch-controls]:is([data-ynv-control-places="fullscreen"], [data-ynv-control-places="low"]).ytp-progress-bar-hover:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview {
-        translate: 0 calc(-1 * var(--yt-delhi-bottom-controls-height, 72px)) !important;
-    }
-
     /* The page shows as much of its strip as it is drawn out, cut off below that. Here all of it is
        seen from the start, smaller and in its shape, and in the size of the page once it is out.
        The box around it is as high as it is drawn. */
@@ -110,6 +104,99 @@
             transform-origin: 50% 0;
             scale: min(1, tan(atan2(100cqh, var(--ynv-strip))));
         }
+    }
+
+    /* The page counts the place of its previews by the whole screen, and by its own bar. Here the
+       player can be smaller than the screen, and what is below the picture higher. */
+    @supports (scale: tan(atan2(1cqh, 1px))) {
+        /* The large one, behind the controls: in the player, in its shape, and smaller only where
+           the player is. The page writes size and picture on the element, so what is drawn smaller
+           is a copy inside of it. The width of the places is without the margins, 12 on each side. */
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-storyboard-framepreview {
+            right: 0;
+            bottom: 0;
+        }
+
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-storyboard-framepreview > .ytp-storyboard-framepreview-img {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            margin: 0 !important;
+            translate: -50% -50%;
+            container-type: size;
+            visibility: hidden;
+        }
+
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-storyboard-framepreview > .ytp-storyboard-framepreview-img::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: inherit;
+            visibility: visible;
+            scale: min(1, tan(atan2(var(--ynv-places-width) + 24px, 100cqw)), tan(atan2(var(--ynv-places-height), 100cqh)));
+        }
+
+        /* The small one: above the place that the strip takes when it is drawn out, so it stays
+           where it is meanwhile. From below: the bar, the strip, the time (33), the picture, the hint
+           (18), with 6 between. Only the picture is smaller where that is too high. In fullscreen
+           the page can lift all of it by the bit of its recommendations that it shows, which the
+           height of the places is without. */
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) {
+            --ynv-preview-peek: 0px;
+            --ynv-preview-bar: calc(var(--ynv-preview-peek) + 18px);
+            --ynv-preview-strip: 90px;
+            --ynv-preview-picture: 145px;
+            --ynv-preview-below: calc(var(--ynv-preview-bar) + var(--ynv-preview-strip) + 45px);
+            --ynv-preview-scale: min(1, tan(atan2(var(--ynv-places-height) + var(--ynv-preview-peek) - var(--ynv-preview-below) - 20px, var(--ynv-preview-picture))));
+            top: auto !important;
+            bottom: var(--ynv-preview-below) !important;
+            transform-origin: 50% 100%;
+            scale: var(--ynv-preview-scale);
+        }
+
+        :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) {
+            --ynv-preview-peek: var(--ytp-grid-peek-height, 12px);
+            --ynv-preview-bar: calc(var(--yt-delhi-bottom-controls-height, 72px) + var(--ynv-preview-peek) + 6px);
+        }
+
+        :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="low"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) {
+            --ynv-preview-peek: var(--ytp-grid-peek-height, 12px);
+        }
+
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]).ytp-big-mode:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) {
+            --ynv-preview-strip: 135px;
+            --ynv-preview-picture: 214px;
+        }
+
+        :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"].ytp-big-mode:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) {
+            --ynv-preview-bar: calc(var(--yt-delhi-big-mode-bottom-controls-height, 96px) + var(--ynv-preview-peek) + 8px);
+        }
+
+        /* Time and hint keep the size that they can be read in. */
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) > .ytp-tooltip-progress-bar-pill {
+            position: absolute !important;
+            top: calc(100% + 6px / var(--ynv-preview-scale)) !important;
+            bottom: auto !important;
+            left: 50% !important;
+            margin: 0 !important;
+            transform: none !important;
+            transform-origin: 50% 0;
+            translate: -50% 0;
+            scale: calc(1 / var(--ynv-preview-scale));
+        }
+
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) > .ytp-tooltip-edu {
+            bottom: 100% !important;
+            transform-origin: 50% 100%;
+            scale: calc(1 / var(--ynv-preview-scale));
+        }
+    }
+
+    /* Neither is there for a finger. While the strip is open the page takes a tap on the large one
+       for going back, so there it is left as it is. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail),
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ytp-fine-scrubbing-enable):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-storyboard-framepreview {
+        pointer-events: none !important;
     }
 
     /* --- the row, and what goes from it to other places --- */

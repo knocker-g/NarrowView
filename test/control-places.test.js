@@ -388,10 +388,10 @@ test('the style sheet: only under a finger, only with both marks, and never what
         assert.match(selector, /#movie_player\[data-ynv-touch-controls\]/, selector);
         assert.match(selector, /\[data-ynv-control-places="(page|fullscreen|low)"\]/, selector);
         for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
-        if (/progress-bar|chrome-bottom$/.test(selector) && !/ytp-heat-map-container/.test(selector) && !selector.endsWith('.ytp-tooltip.ytp-preview')) assert.doesNotMatch(body.replaceAll(/var\([^)]*\)/g, ''), /width|left|right|margin|padding|transform|scale/, selector);
+        if (/progress-bar|chrome-bottom$/.test(selector) && !/ytp-heat-map-container/.test(selector) && !/\.ytp-tooltip\.ytp-preview/.test(selector)) assert.doesNotMatch(body.replaceAll(/var\([^)]*\)/g, ''), /width|left|right|margin|padding|transform|scale/, selector);
         // Hidden are the controls alone, and only by what the page itself says of its strip.
         if (/visibility: hidden|opacity: 0/.test(body) && /fine-scrubbing-enable|ytp-drag/.test(selector)) assert.match(selector, / (?:\.ytp-chrome-controls|:is\([^()]*\.ytp-playlist-menu-button\))$/);
-        else if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
+        else if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay') && !selector.endsWith('.ytp-storyboard-framepreview-img')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
     }
     assert.equal(TURNED.view[0] > TURNED.view[1], true);
 });
@@ -415,7 +415,7 @@ test('the style sheet: bar and strip stand on each other, whatever way the page 
     assert.ok(linesOf('.ytp-chrome-bottom > .ytp-progress-bar-container').some((lines) => lines.join() === 'display: flex !important,flex-direction: column,justify-content: flex-end'));
     // Neither goes where the page has written it to: the one up, the other down below the screen.
     assert.deepEqual(linesOf('> :is(.ytp-heat-map-container, .ytp-progress-bar, .ytp-fine-scrubbing-container)'), [['position: relative !important', 'bottom: auto !important', 'flex: none', 'transform: none !important']]);
-    assert.deepEqual(linesOf('> .ytp-tooltip.ytp-preview'), [['translate: 0 calc(-1 * var(--yt-delhi-bottom-controls-height, 72px)) !important']]);
+    assert.doesNotMatch(css, /translate: 0 calc\(-1 \* var\(--yt-delhi/, 'the preview has a place of its own');
 });
 
 test('the style sheet: a strip that is drawn up is seen whole, by its own height alone, and is left to the page once it is open', () => {
@@ -433,6 +433,67 @@ test('the style sheet: a strip that is drawn up is seen whole, by its own height
     // A tap is over before the buttons go.
     const [, gone] = /\.ytp-progress-bar-container\.ytp-drag ~ \.ytp-chrome-controls,[^{}]*\.ytp-progress-bar-hover:not[^{}]*\{([^}]*)\}/.exec(css);
     assert.deepEqual(gone.split(';').map((line) => line.trim()).filter(Boolean), ['opacity: 0 !important', 'transition: opacity .1s linear .2s !important']);
+});
+
+// The rules for the page's previews of a place in the video, as the page's own names have them.
+const readPreviews = () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replaceAll('\r\n', '\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const lines = (body) => body.split(';').map((line) => line.trim().replace(/\s+/g, ' ')).filter(Boolean);
+    const rulesOf = (text) => [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), lines: lines(body) }));
+    const inside = [...css.matchAll(/@supports \(scale: tan\(atan2\(1cqh, 1px\)\)\) \{\n([\s\S]*?)\n {4}\}/g)].map(([, text]) => rulesOf(text));
+    const all = rulesOf(css.replaceAll(/@supports[^{]*\{/g, '')).filter(({ selector }) => /framepreview|ytp-preview/.test(selector));
+    return { all, inside, endingWith: (end) => all.filter(({ selector }) => selector.endsWith(end)) };
+};
+const TOOLTIP = '> .ytp-tooltip.ytp-preview:not(.ytp-text-detail)';
+
+test('the style sheet: the large preview is in the player as it is, in its own shape, and never larger than the page has it', () => {
+    const { inside, endingWith } = readPreviews();
+    assert.deepEqual(endingWith('> .ytp-storyboard-framepreview')[0].lines, ['right: 0', 'bottom: 0']);
+    assert.deepEqual(endingWith('-img').map(({ lines }) => lines), [
+        ['position: absolute', 'top: 50%', 'left: 50%', 'margin: 0 !important', 'translate: -50% -50%', 'container-type: size', 'visibility: hidden']]);
+    // One number for both directions, so nothing is drawn out of its shape. 24: both margins.
+    assert.deepEqual(endingWith('-img::before').map(({ lines }) => lines), [['content: ""', 'position: absolute', 'inset: 0', 'background: inherit', 'visibility: visible',
+        'scale: min(1, tan(atan2(var(--ynv-places-width) + 24px, 100cqw)), tan(atan2(var(--ynv-places-height), 100cqh)))']]);
+    // Hidden is the one of the page only where the copy can be drawn.
+    assert.ok(inside[1].some(({ selector }) => selector.endsWith('-img')));
+    // The page shows and hides it by itself, and it goes nowhere out of the player.
+    for (const { selector, lines } of readPreviews().all.filter(({ selector: name }) => name.includes('framepreview'))) assert.doesNotMatch(lines.join(';'), /display|opacity|fixed|z-index|overflow/, selector);
+});
+
+test('the style sheet: the small preview keeps clear of the bar and of the strip, by numbers that belong together', () => {
+    const { endingWith, all } = readPreviews();
+    const rules = endingWith(TOOLTIP).filter(({ lines }) => !lines.join().startsWith('pointer-events'));
+    const value = (index, name) => rules[index].lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
+    assert.equal(rules.length, 5);
+    assert.deepEqual(rules.map(({ selector }) => [selector.startsWith(':root:fullscreen') && /places="(\w+)"/.exec(selector)[1], selector.includes('.ytp-big-mode')]),
+        [[false, false], ['fullscreen', false], ['low', false], [false, true], ['fullscreen', true]]);
+    // The page's strip is as high as control-places.css has it for its own rule, in both sizes.
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8');
+    assert.deepEqual([value(0, '--ynv-preview-strip'), value(3, '--ynv-preview-strip')], [...css.matchAll(/--ynv-strip: (\d+px)/g)].map(([, height]) => height));
+    assert.deepEqual([value(0, '--ynv-preview-picture'), value(3, '--ynv-preview-picture')], ['145px', '214px']);
+    assert.equal(value(0, '--ynv-preview-below'), 'calc(var(--ynv-preview-bar) + var(--ynv-preview-strip) + 45px)');
+    assert.equal(value(0, '--ynv-preview-scale'), 'min(1, tan(atan2(var(--ynv-places-height) + var(--ynv-preview-peek) - var(--ynv-preview-below) - 20px, var(--ynv-preview-picture))))');
+    assert.deepEqual(rules[0].lines.slice(-4), ['top: auto !important', 'bottom: var(--ynv-preview-below) !important', 'transform-origin: 50% 100%', 'scale: var(--ynv-preview-scale)']);
+    // The upper edge of the bar: 12 and 6 where it is placed here, and by the page's own heights elsewhere.
+    assert.deepEqual([value(0, '--ynv-preview-peek'), value(0, '--ynv-preview-bar')], ['0px', 'calc(var(--ynv-preview-peek) + 18px)']);
+    assert.deepEqual(rules[1].lines, ['--ynv-preview-peek: var(--ytp-grid-peek-height, 12px)', '--ynv-preview-bar: calc(var(--yt-delhi-bottom-controls-height, 72px) + var(--ynv-preview-peek) + 6px)']);
+    assert.deepEqual(rules[2].lines, ['--ynv-preview-peek: var(--ytp-grid-peek-height, 12px)']);
+    assert.deepEqual(rules[4].lines, ['--ynv-preview-bar: calc(var(--yt-delhi-big-mode-bottom-controls-height, 96px) + var(--ynv-preview-peek) + 8px)']);
+    // From left to right it is where the page has written it.
+    for (const { selector, lines } of all.filter(({ selector: name }) => name.endsWith(TOOLTIP))) assert.doesNotMatch(lines.join(';'), /(?:^|;)(?:left|right|width|margin|translate|display|opacity)/, selector);
+    // Time and hint are as large as before, whatever the picture is.
+    const [time, hint] = ['.ytp-tooltip-progress-bar-pill', '.ytp-tooltip-edu'].map((name) => endingWith(`${TOOLTIP} > ${name}`)[0].lines);
+    for (const lines of [time, hint]) assert.ok(lines.includes('scale: calc(1 / var(--ynv-preview-scale))'));
+    assert.ok(time.includes('top: calc(100% + 6px / var(--ynv-preview-scale)) !important') && time.includes('position: absolute !important') && time.includes('transform-origin: 50% 0'));
+    assert.ok(hint.includes('bottom: 100% !important') && hint.includes('transform-origin: 50% 100%'));
+});
+
+test('the style sheet: neither preview takes a touch, but for the page\'s own way back while its strip is open', () => {
+    const [rule, ...others] = readPreviews().all.filter(({ lines }) => lines.some((line) => line.startsWith('pointer-events')));
+    assert.deepEqual([others.length, rule.lines], [0, ['pointer-events: none !important']]);
+    const [small, large] = rule.selector.split(',\n').map((selector) => selector.trim());
+    assert.ok(small.endsWith(TOOLTIP) && !small.includes('fine-scrubbing'));
+    assert.ok(large.endsWith(' > .ytp-storyboard-framepreview') && large.includes(':not(.ytp-fine-scrubbing-enable)'));
 });
 
 test('the style sheet: the button to play gives way only to the one of the page that is seen at its place', () => {
@@ -463,6 +524,6 @@ test('the style sheet: a pressed button shows one circle, and what the page tell
     for (const selector of lights[0][0].split(/,\s*(?=#movie_player)/)) assert.match(selector, /:hover:not\(:active\)::(before|after)$/);
     for (const [selector, body] of rules) {
         if (!selector.includes('.ytp-drag')) assert.doesNotMatch(body, /animation|transition|box-shadow|outline/, selector);
-        if (/::(before|after)$/.test(selector)) assert.doesNotMatch(body, /pointer-events|content/, selector);
+        if (/::(before|after)$/.test(selector) && !selector.endsWith('-img::before')) assert.doesNotMatch(body, /pointer-events|content/, selector);
     }
 });

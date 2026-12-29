@@ -172,7 +172,9 @@ test('the style sheet asks for the state of the page, for a finger and a landsca
     // beyond it, over the panel: the bar, which holds the strip, and the preview, which takes no touch.
     assert.doesNotMatch(css, /overflow/);
     const placed = rules.filter(([, , body]) => /position: fixed/.test(body)).map(([, selector]) => selector.split(':not(.ytp-fullscreen-grid-active)').at(-1));
-    assert.deepEqual(placed, [' .ytp-chrome-bottom .ytp-progress-bar-container', ' > .ytp-tooltip.ytp-preview']);
+    assert.deepEqual(placed, [' .ytp-chrome-bottom .ytp-progress-bar-container', ' > .ytp-tooltip.ytp-preview:not(.ytp-text-detail)']);
+    // It keeps clear of the bar where that is here: 21, and its own 6.
+    assert.match(css, /text-detail\) \{\s*--ynv-preview-bar: 27px;\s*position: fixed/);
     // The bar of a live stream: only where the page says by itself that it cannot be moved.
     assert.ok(live.startsWith(`:root:fullscreen ytd-watch-flexy[${LIVE_MARK}][fullscreen][squeezeback][panel-expanded] `));
     assert.ok(live.endsWith(' .ytp-progress-bar-container[aria-disabled="true"]'));

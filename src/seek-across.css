@@ -39,9 +39,9 @@
         bottom: 21px !important;
     }
 
-    /* It takes no touches. Its place is written by the page, from the corner of the player, which
-       is that of the screen. */
-    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview {
+    /* Above that bar, and as wide of the edges of the screen as the page has written it. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview:not(.ytp-text-detail) {
+        --ynv-preview-bar: 27px;
         position: fixed !important;
     }
 
