@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Narrow View Trial P6-7E-R4",
+  "name": "Narrow View Trial P6-7E-R5",
   "version": "0.1.0.43",
-  "version_name": "0.1.0 P6-7E-R4",
+  "version_name": "0.1.0 P6-7E-R5",
   "description": "Local trial build. Corrects like the product, and records the page layout, the player controls and fullscreen transitions. Not for distribution.",
   "content_scripts": [
     {

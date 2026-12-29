@@ -1,4 +1,4 @@
-// Builds dist/narrow-view-1.1.0-rc5-diagnostic.zip from trial/manifest.json. The
+// Builds dist/narrow-view-1.1.0-rc6-diagnostic.zip from trial/manifest.json. The
 // D3 definition remains for the tests. The other ZIPs in dist/ are older, kept versions.
 // The product is built by build-product.js.
 const fs = require('node:fs');
@@ -8,9 +8,9 @@ const { createZip } = require('./zip.js');
 
 const BUILDS = Object.freeze({
     'D3': { manifest: 'diagnostic/manifest.json', name: 'youtube-narrow-view-diagnostic-D3' },
-    'P6-7E-R4': { manifest: 'trial/manifest.json', name: 'narrow-view-1.1.0-rc5-diagnostic' }
+    'P6-7E-R5': { manifest: 'trial/manifest.json', name: 'narrow-view-1.1.0-rc6-diagnostic' }
 });
-const TARGET = 'P6-7E-R4';
+const TARGET = 'P6-7E-R5';
 const BUILD_INFO = 'diagnostic/build-info.js';
 const repository = path.join(__dirname, '..');
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');

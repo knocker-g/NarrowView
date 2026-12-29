@@ -594,6 +594,27 @@
         // What the page shows for a finger on its seek bar. The bar is told by how far its middle
         // is from the lower edge of the window, the strip by its height, that of a picture in it
         // as it is seen, and how much of that is below the window. No time is read.
+        // The two previews: how large each is drawn, how far it goes beyond what cuts it off, and for
+        // the small one how much is between its time and the bar. Neither its picture nor its time.
+        const readPreviews = (player, find) => {
+            const boxOf = (element) => { const box = element?.getBoundingClientRect(); return box?.width > 0 && box.height > 0 ? box : null; };
+            const beyond = (box, edge) => Math.round(Math.max(0, edge.left - box.left, edge.top - box.top, box.left + box.width - edge.left - edge.width, box.top + box.height - edge.top - edge.height));
+            const tell = (box, edge) => `${Math.round(box.width)}x${Math.round(box.height)}/${beyond(box, edge)}`;
+            const outer = boxOf(player);
+            const [largeOne, smallOne] = [find('.ytp-storyboard-framepreview-img'), find('.ytp-tooltip-bg')];
+            const [large, small, time, line] = [largeOne, smallOne, find('.ytp-tooltip-progress-bar-pill'), find('.ytp-progress-bar')].map(boxOf);
+            const drawn = () => {
+                const scale = Number.parseFloat(page.getComputedStyle(largeOne, '::before').scale) || 1;
+                const [width, height] = [large.width * scale, large.height * scale];
+                return { left: large.left + (large.width - width) / 2, top: large.top + (large.height - height) / 2, width, height };
+            };
+            const view = { left: 0, top: 0, width: page.innerWidth, height: page.innerHeight };
+            const edge = small && page.getComputedStyle(smallOne.parentNode).position === 'fixed' ? view : outer;
+            return [
+                `large:${large && outer ? tell(drawn(), outer) : 'none'}`, `small:${small && edge ? tell(small, edge) : 'none'}`,
+                `gap:${time && line ? Math.round(line.top - time.top - time.height) : '-'}`
+            ];
+        };
         const readSeek = () => {
             const player = adapter.resolve('player')?.element;
             const root = adapter.resolve('watchRoot')?.element;
@@ -615,7 +636,8 @@
                 `line:${lineBox ? Math.round(page.innerHeight - lineBox.top - lineBox.height / 2) : null}`, `up:${wished('.ytp-progress-bar')}`, `down:${wished('.ytp-fine-scrubbing-container')}`,
                 `live:${has(time, 'ytp-live') ? 1 : 0}`, `fixed:${find('.ytp-progress-bar-container')?.getAttribute('aria-disabled') === 'true' ? 1 : 0}`,
                 `open:${has(player, 'ytp-fine-scrubbing-enable') ? 1 : 0}`, `big:${has(player, 'ytp-big-mode') ? 1 : 0}`,
-                `panel:${panel ? `${Math.round(panel.getBoundingClientRect().width)}/${page.getComputedStyle(panel).opacity}` : 'none'}`, `across:${root?.getAttribute('data-ynv-seek-across') ? 1 : 0}`
+                `panel:${panel ? `${Math.round(panel.getBoundingClientRect().width)}/${page.getComputedStyle(panel).opacity}` : 'none'}`, `across:${root?.getAttribute('data-ynv-seek-across') ? 1 : 0}`,
+                ...readPreviews(player, find)
             ].join(' ');
         };
         // Whether the panel beside the player is seen, not only whether it has a box: what hides or

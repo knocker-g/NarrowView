@@ -56,7 +56,7 @@ function createPlayer() {
         x >= left && x < left + width && y >= top && y < top + height);
     load(READS, window);
     load(LAYOUT, window);
-    const adapter = { resolve: (name) => (name === 'watchRoot' ? { element: root } : null), readFullscreenKind: () => page.kind };
+    const adapter = { resolve: (name) => ({ watchRoot: { element: root }, player: { element: player } }[name] ?? null), readFullscreenKind: () => page.kind };
     const reads = window.YouTubeNarrowViewControlReads.createControlReads({
         window, selectors: SELECTORS, isOwnOverlay: ({ id }) => id === 'ynv-diagnostic-host',
         adapter
@@ -662,11 +662,11 @@ test('a touch on the bar, the preview and a judged swipe each have a short copy,
     touch('touchstart', 200, page.video);
     page.exit();
     page.wait();
-    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R4-0123456789' }, [purpose]));
+    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R5-0123456789' }, [purpose]));
     const seek = copy('seek');
     const tell = JSON.stringify(seek);
     assert.ok(seek.events.some((line) => / touch FS on:seek-bar fingers:1$/.test(line)), tell);
-    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ picture:\S+ line:\S+ up:\S+ down:\S+ live:0 fixed:0 open:0 big:0 panel:\S+ across:[01]$/.test(line)), tell);
+    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ picture:\S+ line:\S+ up:\S+ down:\S+ live:0 fixed:0 open:0 big:0 panel:\S+ across:[01] large:none small:none gap:-$/.test(line)), tell);
     assert.ok(seek.now.swipeExit, tell);
     const gesture = copy('gesture');
     assert.ok(gesture.events.some((line) => / fullscreen exit by:page-or-browser$/.test(line)), JSON.stringify(gesture));
@@ -735,6 +735,29 @@ test('whose the panel is for a finger is asked at nine places, with what has tak
     assert.match(told(), / own:9\/9 moves:none /);
 });
 
+test('how large the previews are drawn, and how far they are cut off, is told by the player or by the screen', () => {
+    const page = createPlayer();
+    const told = () => /large:\S+ small:\S+ gap:\S+$/.exec(page.reads.readSeek())[0];
+    const { player } = page;
+    player.place([0, 0, 600, 411]);
+    const large = element('div', ['ytp-storyboard-framepreview-img'], [0, 97, 728, 411]);
+    const small = element('div', ['ytp-tooltip-bg'], [112, 669, 241, 136]);
+    const time = element('div', ['ytp-tooltip-progress-bar-pill'], [255, 750, 79, 32]);
+    const tip = element('div', ['ytp-tooltip', 'ytp-preview'], [112, 668, 243, 138], [small, time], { computed: { position: 'absolute' } });
+    player.append(large);
+    player.append(tip);
+    const line = player.querySelector('.ytp-progress-bar') ?? player.append(element('div', ['ytp-progress-bar'], [0, 0, 0, 0]));
+    line.place([384, 12, 899, 6]);
+    assert.equal(told(), 'large:728x411/225 small:241x136/310 gap:97', 'both are cut off by the player');
+    tip.computed.position = 'fixed';
+    page.window.innerWidth = 923;
+    page.window.innerHeight = 411;
+    assert.match(told(), / small:241x136\/0 /, 'by the screen, where that places it');
+    large.computed = { scale: '0.5' };
+    large.place([0, -64, 728, 411]);
+    assert.match(told(), /^large:364x206\/0 /, 'as it is drawn, and not its box');
+});
+
 test('what the bar of a live stream was judged is in the copy for the bar', () => {
     const { EVENTS_OF } = createLog();
     for (const name of ['liveBar', 'seekAcross']) for (const kind of ['seek', 'panel']) assert.match(`12 ${name} APPLIED`, EVENTS_OF[kind]);
@@ -743,7 +766,7 @@ test('what the bar of a live stream was judged is in the copy for the bar', () =
 test('the copy for the panel alone holds what is seen of it now, how it was judged, and nothing of the video', () => {
     const page = startTrial();
     page.wait();
-    const text = page.controls.exportEvidence({ build: 'P6-7E-R4-0123456789' }, ['panel']);
+    const text = page.controls.exportEvidence({ build: 'P6-7E-R5-0123456789' }, ['panel']);
     const { now, events } = JSON.parse(text);
     assert.match(now.panel, /^panel:/);
     assert.match(now.judged, /^cover:chat chat:OPEN /);
