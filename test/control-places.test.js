@@ -389,8 +389,8 @@ test('the style sheet: only under a finger, only with both marks, and never what
         assert.match(selector, /\[data-ynv-control-places="(page|fullscreen|low)"\]/, selector);
         for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
         if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body.replaceAll(/var\([^)]*\)/g, ''), /width|left|right|margin|padding|transform|scale/, selector);
-        // While its strip is open the page takes the controls away: nothing is hidden besides.
-        if (selector.includes('.ytp-fine-scrubbing-enable')) assert.match(selector, / \.ytp-chrome-controls$/);
+        // Hidden are the controls alone, and only by what the page itself says of its strip.
+        if (/visibility: hidden|opacity: 0/.test(body) && /fine-scrubbing-enable|ytp-drag/.test(selector)) assert.match(selector, / (?:\.ytp-chrome-controls|:is\([^()]*\.ytp-playlist-menu-button\))$/);
         else if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
     }
     assert.equal(TURNED.view[0] > TURNED.view[1], true);
@@ -405,8 +405,23 @@ test('the style sheet: the box that the controls stand in keeps the height of th
         ['small', 'min-height: var(--yt-delhi-bottom-controls-height-xsmall-width-mode, 64px) !important;'],
         ['big', 'min-height: var(--yt-delhi-big-mode-bottom-controls-height, 96px) !important;']
     ]);
-    const [, kept] = /\.ytp-fine-scrubbing-enable[^{}]*\{([^}]*)\}/.exec(css);
+    const [, kept] = /\.ytp-fine-scrubbing-enable[^{}]* \.ytp-chrome-controls \{([^}]*)\}/.exec(css);
     assert.deepEqual(kept.split(';').map((line) => line.trim()).filter(Boolean), ['display: flex !important', 'visibility: hidden !important']);
+});
+
+test('the style sheet: a strip that is drawn up is seen whole, by its own height alone, and is left to the page once it is open', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replaceAll('\r\n', '\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const [, inside] = /@supports \(scale: tan\(atan2\(1cqh, 1px\)\)\) \{\n([\s\S]*?)\n {4}\}/.exec(css);
+    const rules = [...inside.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+    assert.equal(rules.length, 3);
+    for (const [selector] of rules) assert.match(selector, /:not\(\.ytp-fine-scrubbing-enable\).* \.ytp-fine-scrubbing(?:-container)?$/);
+    // The page's own heights of a picture, in its two sizes.
+    assert.deepEqual(rules.map(([, body]) => /--ynv-strip: (\d+)px/.exec(body)?.[1]), ['90', '135', undefined]);
+    assert.ok(rules[1][0].includes('.ytp-big-mode'));
+    assert.match(rules[2][1], /height: var\(--ynv-strip\);[\s\S]*scale: min\(1, tan\(atan2\(100cqh, var\(--ynv-strip\)\)\)\);/);
+    // A tap is over before the buttons go.
+    const [, gone] = /:has\(> \.ytp-chrome-bottom > \.ytp-progress-bar-container\.ytp-drag\)[^{}]*\{([^}]*)\}/.exec(css);
+    assert.deepEqual(gone.split(';').map((line) => line.trim()).filter(Boolean), ['opacity: 0 !important', 'transition: opacity .1s linear .2s !important']);
 });
 
 test('the style sheet: the button to play gives way only to the one of the page that is seen at its place', () => {
@@ -436,7 +451,7 @@ test('the style sheet: a pressed button shows one circle, and what the page tell
     assert.equal(lights.length, 1);
     for (const selector of lights[0][0].split(/,\s*(?=#movie_player)/)) assert.match(selector, /:hover:not\(:active\)::(before|after)$/);
     for (const [selector, body] of rules) {
-        assert.doesNotMatch(body, /animation|transition|box-shadow|outline/, selector);
+        if (!selector.includes('.ytp-drag')) assert.doesNotMatch(body, /animation|transition|box-shadow|outline/, selector);
         if (/::(before|after)$/.test(selector)) assert.doesNotMatch(body, /pointer-events|content/, selector);
     }
 });

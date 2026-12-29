@@ -158,7 +158,7 @@ test('the style sheet asks for the state of the page, for a finger and a landsca
     assert.equal((css.match(/@media/g) ?? []).length, 1);
     assert.match(css, /@media \(pointer: coarse\) and \(orientation: landscape\)/);
     const rules = [...css.matchAll(/^ {4}(\S[^{}]*) \{([^}]*)\}/gm)];
-    assert.equal(rules.length, 13);
+    assert.equal(rules.length, 14);
     for (const [, selector, body] of rules) {
         assert.ok(selector.startsWith(`:root:fullscreen ytd-watch-flexy[${MARK}][fullscreen][squeezeback][panel-expanded] `), selector);
         assert.doesNotMatch(selector, /:has\(/);

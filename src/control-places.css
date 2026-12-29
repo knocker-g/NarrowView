@@ -52,6 +52,41 @@
         visibility: hidden !important;
     }
 
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]).ytp-fine-scrubbing-enable:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) :is(.ytp-fullscreen-quick-actions, .ytp-playlist-menu-button) {
+        visibility: hidden !important;
+    }
+
+    /* While a finger is on the bar the strip comes up from under it, over the buttons. They go
+       out of sight, later than a tap takes, and are back with the end of the page's own state. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):has(> .ytp-chrome-bottom > .ytp-progress-bar-container.ytp-drag) :is(.ytp-chrome-bottom .ytp-chrome-controls, .ytp-fullscreen-quick-actions, .ytp-playlist-menu-button) {
+        opacity: 0 !important;
+        transition: opacity .1s linear .2s !important;
+    }
+
+    /* The page shows as much of its strip as the finger has drawn it up, cut off below that. So
+       near to the lower edge that is little: here all of it is seen from the start, smaller, and
+       in the size of the page once it is drawn up. The box around it is as high as it is drawn. */
+    @supports (scale: tan(atan2(1cqh, 1px))) {
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ytp-fine-scrubbing-enable):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-fine-scrubbing-container {
+            --ynv-strip: 90px;
+            container-type: size;
+        }
+
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]).ytp-big-mode:not(.ytp-fine-scrubbing-enable):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-fine-scrubbing-container {
+            --ynv-strip: 135px;
+        }
+
+        #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ytp-fine-scrubbing-enable):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-fine-scrubbing {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: var(--ynv-strip);
+            transform-origin: 50% 0;
+            scale: min(1, tan(atan2(100cqh, var(--ynv-strip))));
+        }
+    }
+
     /* --- the row, and what goes from it to other places --- */
 
     /* As wide as the player shows. The bar is as wide as the page has last measured: after it

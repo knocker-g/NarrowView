@@ -89,11 +89,6 @@
             reportNothing, 'DOCUMENT'),
         // Below all of them, from one end of the screen to the other.
         describeCorrection('seekAcross', () => take('./seek-across-policy.js', 'SeekAcrossPolicy'), reportNothing, 'DOCUMENT'),
-        // While the page shows what is at the place of a finger on the bar.
-        describeFeature('seekPreview', () => {
-            const policy = take('./seek-preview.js', 'SeekPreview');
-            return { policy, connect: (connections, { onPreview }) => policy.createSeekPreview({ ...connections, onPreview }) };
-        }),
         // Marks for a menu that is not open yet. The slider of the volume goes by the places.
         ...MENU.map((name) => describeCorrection(name,
             () => take('./settings-menu-policy.js', 'SettingsMenuPolicy').POLICIES.find(({ FEATURE }) => FEATURE === name),
@@ -164,11 +159,10 @@
     // report is for diagnosis; the product passes none. probe(name, detail) and
     // beforeSettle() hear of all corrections, column and chat hold the callbacks of
     // those two, onTap(type, event, hit, estimate) follows what the user does, and
-    // onSwipe(result, detail) how a touch in fullscreen was judged, onPreview(state, reason)
-    // when the panel stands back for the page's preview.
+    // onSwipe(result, detail) how a touch in fullscreen was judged.
     // A feature that could not be connected is null in the result.
     function connectCorrections({ window, lifecycle, adapter, report = {} }) {
-        const { probe = null, beforeSettle = null, onTap = null, onSwipe = null, onPreview = null, column = {}, chat = {} } = report;
+        const { probe = null, beforeSettle = null, onTap = null, onSwipe = null, column = {}, chat = {} } = report;
         const scopes = new Map();
         const readingErrors = new WeakSet();
         const readings = watchReadings(adapter, readingErrors);
@@ -184,7 +178,7 @@
             scopes.set(name, scope);
             try {
                 if (!connect) throw new Error('not-loaded');
-                connected[name] = connect({ window, lifecycle: scope, adapter: readings, controller, beforeSettle }, { probe, onTap, onSwipe, onPreview, column, chat });
+                connected[name] = connect({ window, lifecycle: scope, adapter: readings, controller, beforeSettle }, { probe, onTap, onSwipe, column, chat });
             } catch {
                 connected[name] = null;
                 scope.abandon(); // which tells it
@@ -192,9 +186,9 @@
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenPanel: infoFit, pageOrder: orderFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
-        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, seekAcross: acrossFit, seekPreview, swipeExit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
+        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, seekAcross: acrossFit, swipeExit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
         const { menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider, panelBelow: belowFit, dragRest } = connected;
-        return { controller, belowFit, dragRest, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, acrossFit, seekPreview, swipeExit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
+        return { controller, belowFit, dragRest, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, acrossFit, swipeExit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };

@@ -79,4 +79,13 @@
     :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player:is(.ytp-menu-shown, .ytp-settings-shown) .ytp-chrome-bottom .ytp-progress-bar-container {
         pointer-events: none !important;
     }
+
+    /* The strip of pictures that the page leaves open lies on the panel too, with its time and
+       its buttons above it. They get a ground of their own, which takes the touches beside them. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"].ytp-fine-scrubbing-enable:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-fine-scrubbing::before {
+        content: "";
+        position: absolute;
+        inset: -48px -12px -21px;
+        background: rgba(0, 0, 0, .85);
+    }
 }
