@@ -18,8 +18,15 @@
         height: calc(100% - 40px) !important;
     }
 
-    /* Only the bar and its preview reach over the end of the player. They come before the panel. */
+    /* Only the bar and its preview reach over the end of the player. They come before the panel,
+       and nothing else does: the page keeps a blurred picture as wide as the screen beside the
+       player, in the same box, which has to stay behind the panel. So it is the player that is
+       raised, not that box, and the box must not hold it back. A name for a transition would. */
     :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] > #full-bleed-container > #player-full-bleed-container {
+        view-transition-name: none !important;
+    }
+
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] > #full-bleed-container > #player-full-bleed-container > #player-container {
         z-index: 1 !important;
     }
 

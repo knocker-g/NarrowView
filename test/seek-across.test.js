@@ -158,12 +158,21 @@ test('the style sheet asks for the state of the page, for a finger and a landsca
     assert.equal((css.match(/@media/g) ?? []).length, 1);
     assert.match(css, /@media \(pointer: coarse\) and \(orientation: landscape\)/);
     const rules = [...css.matchAll(/^ {4}(\S[^{}]*) \{([^}]*)\}/gm)];
-    assert.equal(rules.length, 12);
+    assert.equal(rules.length, 13);
     for (const [, selector, body] of rules) {
         assert.ok(selector.startsWith(`:root:fullscreen ytd-watch-flexy[${MARK}][fullscreen][squeezeback][panel-expanded] `), selector);
         assert.doesNotMatch(selector, /:has\(/);
         if (/ytp-progress-bar|ytp-chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|scale|transform/);
     }
+    // Raised is the player alone. The box around it holds a picture of the page as wide as the
+    // screen too, which would lie on the panel then, and must not keep the player to itself.
+    const raised = rules.filter(([, , body]) => /z-index|view-transition/.test(body)).map(([, selector, body]) => [selector.split(' > ').slice(1).join(' > '), body.trim()]);
+    assert.deepEqual(raised, [
+        ['#full-bleed-container > #player-full-bleed-container', 'view-transition-name: none !important;'],
+        ['#full-bleed-container > #player-full-bleed-container > #player-container', 'z-index: 1 !important;']
+    ]);
+    // Nothing here can hide the panel.
+    for (const [, selector, body] of rules.filter(([, selector]) => /#panels-full-bleed-container$/.test(selector))) assert.doesNotMatch(body, /opacity|visibility|display|pointer-events/, selector);
     // The page puts the preview, the bar and its buttons back while it shows something else.
     for (const [, selector] of rules.filter(([, , body]) => /overflow-x: visible|bottom: |translate/.test(body))) {
         for (const name of ['ad-showing', 'ad-interrupting', 'ended-mode', 'ytp-player-minimized', 'ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(.${name})`), `${name} ${selector}`);
