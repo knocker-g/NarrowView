@@ -20,14 +20,20 @@ const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre',
 // What cannot work without another one: it is taken back with it.
 const BUILDS_ON = { controlPlaces: ['touchControls'], panelButtons: ['touchControls', 'controlPlaces'], seekAcross: ['touchControls', 'controlPlaces'], menuCentre: ['touchControls', 'controlPlaces'] };
 const isLostWith = (kind, broken) => broken === kind || Boolean(BUILDS_ON[kind]?.includes(broken));
-const FEATURES = ['panelBelow', 'dragRest', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, 'seekAcross', ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait', 'swipeExit'];
-const IN_FULLSCREEN = ['dragRest', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'menuColumns', 'menuCentre', 'fullscreenControls', 'fullscreenGrid'];
+const FEATURES = ['panelBelow', 'dragRest', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...TOUCH, ...PLACES, 'seekAcross', 'liveBar', ...MENU, 'fullscreenControls', 'fullscreenGrid', ...THEATRE, 'pageOrder', 'watchColumn', 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait', 'swipeExit'];
+const IN_FULLSCREEN = ['dragRest', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'panelButtons', 'seekAcross', 'liveBar', 'menuColumns', 'menuCentre', 'fullscreenControls', 'fullscreenGrid'];
 const HOME = 'https://www.youtube.com/';
 const urlOf = (id) => `https://www.youtube.com/watch?v=${id.repeat(11)}`;
 
 const createFullscreen = () => createFullscreenPage({ connect: false, panel: {}, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
 const createWithPlaylist = () => createFullscreenPage({ connect: false, panel: { playlist: true }, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
 const createWithInfo = () => createFullscreenPage({ connect: false, panel: { info: true }, controls: { left: ['previous', 'play', 'next', 'mute', 'time'] } });
+// A live stream that cannot be moved, as the page tells it. The style sheet hides its bar.
+const showLive = ({ root, buttons: { seekBar, timeDisplay } }) => {
+    timeDisplay.classes.push('ytp-live');
+    seekBar.attributes['aria-disabled'] = 'true';
+    Object.defineProperty(seekBar, 'computed', { configurable: true, get: () => ({ visibility: root.getAttribute('data-ynv-live-bar') === null ? 'visible' : 'hidden' }) });
+};
 const hasNothing = (element) => Object.keys(element.attributes).length === 0;
 const PAGES = {
     watchColumn: {
@@ -108,14 +114,15 @@ const PAGES = {
         isUntouched: ({ gridButtons }) => hasNothing(gridButtons),
         wait: (page) => page.wait()
     },
-    ...Object.fromEntries([...TOUCH, ...PLACES, 'seekAcross', ...MENU].map((name) => {
+    ...Object.fromEntries([...TOUCH, ...PLACES, 'seekAcross', 'liveBar', ...MENU].map((name) => {
         const mark = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-        const isMarked = (page) => (name === 'seekAcross' ? page.root.getAttribute(`data-ynv-${mark}`) !== null : page.marks().includes(mark));
+        const isMarked = (page) => (['seekAcross', 'liveBar'].includes(name) ? page.root.getAttribute(`data-ynv-${mark}`) !== null : page.marks().includes(mark));
         return [name, {
             create: createTouchPage,
             prepare: (page) => {
                 if (name === 'menuOutside') return page.arrange(TURNED); // not on a page held upright
-                if (!['panelButtons', 'seekAcross', 'menuColumns', 'menuCentre'].includes(name)) return page.arrange(UPRIGHT);
+                if (name === 'liveBar') showLive(page);
+                if (!['panelButtons', 'seekAcross', 'liveBar', 'menuColumns', 'menuCentre'].includes(name)) return page.arrange(UPRIGHT);
                 if (['menuColumns', 'menuCentre'].includes(name)) return page.enter({ player: [0, 0, 923.4, 411.4], video: [0, 0, 923.4, 411.4], chat: [923.4, 0, 402, 411.4] });
                 page.player.append(page.listButton);
                 return page.enter({ player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] });
@@ -206,7 +213,7 @@ const NEEDED_BY = {
     'src/drag-rest-policy.js': ['dragRest'],
     'src/page-order-policy.js': ['pageOrder'],
     'src/panel-below-policy.js': ['panelBelow'],
-    'src/side-panel.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross'],
+    'src/side-panel.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross', 'liveBar'],
     'src/fullscreen-controls-policy.js': ['fullscreenControls'],
     'src/fullscreen-grid-policy.js': ['fullscreenGrid'],
     'src/theatre-chat-policy.js': THEATRE,
@@ -218,14 +225,14 @@ const NEEDED_BY = {
     'src/watch-details-policy.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/surface-color.js': [...DETAILS, 'landscapeCards', 'entryWait'],
     'src/native-chat-layout-core.js': ['chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/seek-across-policy.js': ['seekAcross'],
+    'src/seek-across-policy.js': ['seekAcross', 'liveBar'],
     'src/swipe-exit.js': ['swipeExit'],
-    'src/chat-state.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
-    'src/touch-controls-policy.js': [...TOUCH, ...PLACES, 'seekAcross', ...MENU],
+    'src/chat-state.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross', 'liveBar', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/touch-controls-policy.js': [...TOUCH, ...PLACES, 'seekAcross', 'liveBar', ...MENU],
     'src/settings-menu-policy.js': MENU,
-    'src/control-places-policy.js': [...PLACES, 'seekAcross'],
-    'src/player-room.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...PLACES, 'seekAcross', ...MENU, 'fullscreenControls', 'fullscreenGrid'],
-    'src/video-content.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
+    'src/control-places-policy.js': [...PLACES, 'seekAcross', 'liveBar'],
+    'src/player-room.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', ...PLACES, 'seekAcross', 'liveBar', ...MENU, 'fullscreenControls', 'fullscreenGrid'],
+    'src/video-content.js': ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'seekAcross', 'liveBar', ...THEATRE, 'chatFit', ...DETAILS, 'landscapeCards', 'entryWait'],
     'src/settled-correction.js': FEATURES.filter((name) => !['entryWait', 'swipeExit'].includes(name))
 };
 
@@ -297,10 +304,10 @@ test('what one feature needs observed cannot be found: only that one waits, and 
         ['function locatePart(root, name) {', throwFor('title'), ['titleText'], 'title'],
         ['function locatePart(root, name) {', throwFor('chatEntry'), ['entryWait', 'landscapeCards'], 'chatEntry'],
         ['const locatePlayerBox = (root, name) => {', "if (window.faults('watch')) throw new Error('injected');",
-            ['fullscreenControls', 'fullscreenGrid', 'panelButtons', 'seekAcross'], 'playerControls', IN_FULLSCREEN],
+            ['fullscreenControls', 'fullscreenGrid', 'panelButtons', 'seekAcross', 'liveBar'], 'playerControls', IN_FULLSCREEN],
         ['function locateChatPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenChat'], 'chatPanel', IN_FULLSCREEN],
         ['function locatePlaylistPanel(root) {', "if (window.faults('watch')) throw new Error('injected');", ['fullscreenPlaylist'], 'playlistPanel', IN_FULLSCREEN],
-        ["const locateInfoPanel = (root) => once(root, 'infoPanel', () => {", "if (window.faults('watch')) throw new Error('injected');", ['fullscreenPanel', 'seekAcross'], 'infoPanel', IN_FULLSCREEN]
+        ["const locateInfoPanel = (root) => once(root, 'infoPanel', () => {", "if (window.faults('watch')) throw new Error('injected');", ['fullscreenPanel', 'seekAcross', 'liveBar'], 'infoPanel', IN_FULLSCREEN]
     ];
     for (const [place, code, blind, part, kinds = Object.keys(PAGES)] of cases) {
         for (const kind of kinds) {
@@ -639,7 +646,7 @@ const POLICY_FILES = {
     fullscreenChat: 'src/fullscreen-chat-policy.js', fullscreenPlaylist: 'src/side-panel.js', fullscreenPanel: 'src/side-panel.js', pageOrder: 'src/page-order-policy.js', fullscreenControls: 'src/fullscreen-controls-policy.js', fullscreenGrid: 'src/fullscreen-grid-policy.js',
     ...Object.fromEntries(TOUCH.map((name) => [name, 'src/touch-controls-policy.js'])),
     ...Object.fromEntries(PLACES.map((name) => [name, 'src/control-places-policy.js'])),
-    seekAcross: 'src/seek-across-policy.js',
+    seekAcross: 'src/seek-across-policy.js', liveBar: 'src/seek-across-policy.js',
     ...Object.fromEntries(MENU.map((name) => [name, 'src/settings-menu-policy.js']))
 };
 const breakPolicy = (name) => ({
@@ -649,6 +656,7 @@ const breakPolicy = (name) => ({
             ? insertAfter('function findBlock(snapshot) {', "if (window.faults('policy', feature)) throw new Error('SECRET');")
         : name === 'dragRest' ? insertAfter('function findBlock({ fullscreen, drag }) {', "if (window.faults('policy')) throw new Error('SECRET');")
         : name === 'panelBelow' ? insertAfter('function findBlock({ clientViewport: view, theatre }) {', "if (window.faults('policy')) throw new Error('SECRET');")
+        : name === 'liveBar' ? insertAfter('        findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
         : insertAfter(name === 'panelButtons' ? 'function findPanelBlock(snapshot) {' : 'function findBlock(snapshot) {', "if (window.faults('policy')) throw new Error('SECRET');")
 });
 

@@ -11,6 +11,7 @@ const { UPRIGHT, createTouchPage } = require('./fixtures/touch-page.js');
 const policy = require('../src/seek-across-policy.js');
 
 const MARK = 'data-ynv-seek-across';
+const LIVE_MARK = 'data-ynv-live-bar';
 const box = (left, top, width, height) => ({ left, top, width, height });
 const BESIDE = { player: [0, 0, 600, 411.4], video: [0, 0, 600, 411.4], chat: [600, 0, 323.4, 411.4] };
 
@@ -157,13 +158,28 @@ test('the style sheet asks for the state of the page, for a finger and a landsca
     const css = fs.readFileSync(path.join(__dirname, '../src/seek-across.css'), 'utf8').replaceAll('\r\n', '\n').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.equal((css.match(/@media/g) ?? []).length, 1);
     assert.match(css, /@media \(pointer: coarse\) and \(orientation: landscape\)/);
-    const rules = [...css.matchAll(/^ {4}(\S[^{}]*) \{([^}]*)\}/gm)];
-    assert.equal(rules.length, 14);
+    const all = [...css.matchAll(/^ {4}(\S[^{}]*) \{([^}]*)\}/gm)];
+    const [[, live, unseen], ...more] = all.filter(([, selector]) => selector.includes(LIVE_MARK));
+    const rules = all.filter(([, selector]) => !selector.includes(LIVE_MARK));
+    assert.deepEqual([rules.length, more.length], [10, 0]);
     for (const [, selector, body] of rules) {
         assert.ok(selector.startsWith(`:root:fullscreen ytd-watch-flexy[${MARK}][fullscreen][squeezeback][panel-expanded] `), selector);
         assert.doesNotMatch(selector, /:has\(/);
-        if (/ytp-progress-bar|ytp-chrome-bottom$/.test(selector)) assert.doesNotMatch(body, /width|left|right|scale|transform/);
+        // Its width is that which the page has written, and nothing of its own.
+        if (/ytp-progress-bar|ytp-chrome-bottom$/.test(selector)) assert.doesNotMatch(body.replace('width: inherit !important;', ''), /width|left|right|scale|transform/);
     }
+    // The player ends at its own edge, as the page has it. What is placed by the screen instead goes
+    // beyond it, over the panel: the bar, which holds the strip, and the preview, which takes no touch.
+    assert.doesNotMatch(css, /overflow/);
+    const placed = rules.filter(([, , body]) => /position: fixed/.test(body)).map(([, selector]) => selector.split(':not(.ytp-fullscreen-grid-active)').at(-1));
+    assert.deepEqual(placed, [' .ytp-chrome-bottom .ytp-progress-bar-container', ' > .ytp-tooltip.ytp-preview']);
+    // The bar of a live stream: only where the page says by itself that it cannot be moved.
+    assert.ok(live.startsWith(`:root:fullscreen ytd-watch-flexy[${LIVE_MARK}][fullscreen][squeezeback][panel-expanded] `));
+    assert.ok(live.endsWith(' .ytp-progress-bar-container[aria-disabled="true"]'));
+    for (const name of ['unstarted-mode', 'cued-mode', 'ad-showing', 'ad-interrupting', 'ended-mode', 'ytp-player-minimized', 'ytp-fullscreen-grid-active']) assert.ok(live.includes(`:not(.${name})`), name);
+    assert.equal(unseen.trim(), 'visibility: hidden !important;');
+    // While a menu is open a touch on what goes beyond the player does nothing either.
+    assert.equal(rules.find(([, selector]) => selector.includes('ytp-menu-shown'))[2].trim(), 'pointer-events: none !important;');
     // Raised is the player alone. The box around it holds a picture of the page as wide as the
     // screen too, which would lie on the panel then, and must not keep the player to itself.
     const raised = rules.filter(([, , body]) => /z-index|view-transition/.test(body)).map(([, selector, body]) => [selector.split(' > ').slice(1).join(' > '), body.trim()]);
@@ -180,16 +196,91 @@ test('the style sheet asks for the state of the page, for a finger and a landsca
     // Nothing here can hide the panel.
     for (const [, selector, body] of rules.filter(([, selector]) => /#panels-full-bleed-container$/.test(selector))) assert.doesNotMatch(body, /opacity|visibility|display|pointer-events/, selector);
     // The page puts the preview, the bar and its buttons back while it shows something else.
-    for (const [, selector] of rules.filter(([, , body]) => /overflow-x: visible|bottom: |translate/.test(body))) {
+    for (const [, selector] of rules.filter(([, , body]) => /position: fixed|bottom: |translate/.test(body))) {
         for (const name of ['ad-showing', 'ad-interrupting', 'ended-mode', 'ytp-player-minimized', 'ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(.${name})`), `${name} ${selector}`);
     }
     // What can be touched stays 40, down to the edge of the screen. The bar is counted from that
     // edge, whether the page has lifted the box around it or not.
     const { ACROSS_ABOVE_PX, ACROSS_BELOW_PX } = require('../src/control-places-policy.js');
     assert.deepEqual([ACROSS_ABOVE_PX + ACROSS_BELOW_PX, ACROSS_BELOW_PX + 6 / 2], [40, 24]);
-    const places = rules.filter(([, selector]) => selector.endsWith('.ytp-progress-bar-container') && !selector.includes('ytp-menu-shown'))
-        .map(([, selector, body]) => [selector.includes('.ytp-fullscreen-grid-peeking'), body.trim()]);
-    assert.deepEqual(places, [[false, `bottom: ${ACROSS_BELOW_PX}px !important;`], [true, `bottom: calc(${ACROSS_BELOW_PX}px - var(--ytp-grid-peek-height, 0px)) !important;`]]);
+    const [bar] = rules.filter(([, selector]) => selector.endsWith('.ytp-progress-bar-container') && !selector.includes('ytp-menu-shown'));
+    assert.deepEqual(bar[2].split(';').map((line) => line.trim()).filter(Boolean), ['position: fixed !important', 'width: inherit !important', `bottom: ${ACROSS_BELOW_PX}px !important`]);
+    assert.doesNotMatch(css, /grid-peek/);
     assert.match(css, new RegExp(`ytp-progress-bar-padding \\{\\s*bottom: -${ACROSS_BELOW_PX}px !important;\\s*height: 40px`));
-    assert.match(css, /aria-expanded="true"\]::after \{\s*right:/, 'the place that closes the menu ends with the player');
+});
+
+// --- a live stream that cannot be moved ---
+
+const [, liveBar] = policy.POLICIES;
+const STREAM = { isSeekable: false, isLive: true, isStarted: true, isUnseen: null };
+
+test('live bar: not seen only where the page says both, and never while it shows or loads something else', () => {
+    const block = (seekState = {}, rest = {}) => liveBar.findBlock(snapshotOf({ ...rest, seekState: { ...STREAM, ...seekState } }));
+    assert.equal(block(), null);
+    assert.equal(block({ isLive: false }), 'not-live', 'a video whose bar is not ready');
+    assert.equal(block({ isSeekable: true }), 'can-be-moved');
+    assert.equal(block({ isStarted: false }), 'not-started');
+    assert.equal(block({}, { touch: { isSetAside: true } }), 'page-shows-something-else');
+    assert.equal(block({}, { touch: { isTouch: false } }), 'no-touch-input');
+    assert.equal(block({}, { view: [411, 923] }), 'not-landscape');
+    assert.equal(block({}, { visible: false }), 'no-panel');
+    const without = snapshotOf();
+    without.touchControls.seek = null;
+    assert.equal(liveBar.findBlock(without), 'no-bar');
+    assert.equal(liveBar.findBlock(snapshotOf()), 'not-live');
+});
+
+test('live bar: it writes one mark, and is taken back where that has no effect', () => {
+    assert.deepEqual(liveBar.toOperations(liveBar.plan()), [{ target: 'watchRoot', kind: 'attribute', name: LIVE_MARK, value: 'none' }]);
+    const failure = (isUnseen) => liveBar.findFailure(snapshotOf({ seekState: { ...STREAM, isUnseen } }));
+    assert.deepEqual([failure(true), failure(null), failure(false)], [null, null, 'not-effective']);
+    assert.deepEqual(['not-started', 'page-shows-something-else', 'can-be-moved', 'not-live'].map(liveBar.canChangeQuietly), [true, true, false, false]);
+    assert.notEqual(liveBar.describeSituation(snapshotOf({ seekState: STREAM })), liveBar.describeSituation(snapshotOf({ seekState: { ...STREAM, isSeekable: true } })));
+});
+
+test('live bar: the page tells later that the stream can be moved, or no longer', () => {
+    const page = open();
+    const bar = seekBar(page);
+    const time = page.player.querySelector('.ytp-time-display');
+    const marks = () => [page.root.getAttribute(LIVE_MARK), page.root.getAttribute(MARK)];
+    Object.defineProperty(bar, 'computed', { configurable: true, get: () => ({ visibility: page.root.getAttribute(LIVE_MARK) === null ? 'visible' : 'hidden' }) });
+    assert.deepEqual(marks(), [null, 'active'], 'a video');
+    page.browser.changeAttribute(bar, 'aria-disabled', 'true');
+    page.wait();
+    assert.deepEqual(marks(), [null, null], 'not known to be live');
+    time.classes.push('ytp-live');
+    page.browser.changeAttribute(time, 'class', time.classes.join(' '));
+    page.wait();
+    assert.deepEqual(marks(), ['none', null]);
+    page.player.classes.push('ad-showing');
+    again(page);
+    assert.equal(marks()[0], null, 'an advertisement');
+    page.player.classes = page.player.classes.filter((name) => name !== 'ad-showing');
+    again(page);
+    assert.deepEqual(marks(), ['none', null]);
+    for (const name of ['unstarted-mode', 'cued-mode']) {
+        page.player.classes.push(name);
+        again(page);
+        assert.equal(marks()[0], null, name);
+        page.player.classes = page.player.classes.filter((each) => each !== name);
+        again(page);
+        assert.equal(marks()[0], 'none');
+    }
+    page.browser.changeAttribute(bar, 'aria-disabled', 'false');
+    page.wait();
+    again(page);
+    assert.deepEqual(marks(), [null, 'active'], 'it can be moved now');
+    page.leave();
+    page.wait();
+    assert.deepEqual([marks(), page.told], [[null, null], []]);
+});
+
+test('live bar: where the bar is still seen it is given up, and the others stay', () => {
+    const page = open();
+    page.player.querySelector('.ytp-time-display').classes.push('ytp-live');
+    page.browser.changeAttribute(seekBar(page), 'aria-disabled', 'true');
+    for (let count = 0; count < 4; count += 1) again(page);
+    assert.equal(page.root.getAttribute(LIVE_MARK), null);
+    assert.ok(page.marks().includes('control-places'));
+    assert.deepEqual(page.told, []);
 });

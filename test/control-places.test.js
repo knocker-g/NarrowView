@@ -388,7 +388,7 @@ test('the style sheet: only under a finger, only with both marks, and never what
         assert.match(selector, /#movie_player\[data-ynv-touch-controls\]/, selector);
         assert.match(selector, /\[data-ynv-control-places="(page|fullscreen|low)"\]/, selector);
         for (const aside of ['.ad-showing', '.ad-interrupting', '.ended-mode', '.ytp-player-minimized', '.ytp-fullscreen-grid-active']) assert.ok(selector.includes(`:not(${aside})`), selector);
-        if (/progress-bar|chrome-bottom$/.test(selector)) assert.doesNotMatch(body.replaceAll(/var\([^)]*\)/g, ''), /width|left|right|margin|padding|transform|scale/, selector);
+        if (/progress-bar|chrome-bottom$/.test(selector) && !/ytp-heat-map-container/.test(selector) && !selector.endsWith('.ytp-tooltip.ytp-preview')) assert.doesNotMatch(body.replaceAll(/var\([^)]*\)/g, ''), /width|left|right|margin|padding|transform|scale/, selector);
         // Hidden are the controls alone, and only by what the page itself says of its strip.
         if (/visibility: hidden|opacity: 0/.test(body) && /fine-scrubbing-enable|ytp-drag/.test(selector)) assert.match(selector, / (?:\.ytp-chrome-controls|:is\([^()]*\.ytp-playlist-menu-button\))$/);
         else if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
@@ -407,6 +407,15 @@ test('the style sheet: the box that the controls stand in keeps the height of th
     ]);
     const [, kept] = /\.ytp-fine-scrubbing-enable[^{}]* \.ytp-chrome-controls \{([^}]*)\}/.exec(css);
     assert.deepEqual(kept.split(';').map((line) => line.trim()).filter(Boolean), ['display: flex !important', 'visibility: hidden !important']);
+});
+
+test('the style sheet: bar and strip stand on each other, whatever way the page draws the strip out', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const linesOf = (end) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector.trim().endsWith(end)).map(([, , body]) => body.split(';').map((line) => line.trim()).filter(Boolean));
+    assert.ok(linesOf('.ytp-chrome-bottom > .ytp-progress-bar-container').some((lines) => lines.join() === 'display: flex !important,flex-direction: column,justify-content: flex-end'));
+    // Neither goes where the page has written it to: the one up, the other down below the screen.
+    assert.deepEqual(linesOf('> :is(.ytp-heat-map-container, .ytp-progress-bar, .ytp-fine-scrubbing-container)'), [['position: relative !important', 'bottom: auto !important', 'flex: none', 'transform: none !important']]);
+    assert.deepEqual(linesOf('> .ytp-tooltip.ytp-preview'), [['translate: 0 calc(-1 * var(--yt-delhi-bottom-controls-height, 72px)) !important']]);
 });
 
 test('the style sheet: a strip that is drawn up is seen whole, by its own height alone, and is left to the page once it is open', () => {

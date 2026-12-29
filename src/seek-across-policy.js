@@ -10,6 +10,11 @@
 //
 // The panel ends there for as long as it is open, not only while the controls are shown:
 // what is written in it would go up and down each time otherwise.
+//
+// Of a live stream that cannot be moved the bar has no use, and would end under the panel. It is
+// not seen there (liveBar), but only if the page says both: that this is a live stream, and that
+// its bar cannot be moved. The latter alone is also said while something is loading, and of an
+// advertisement. The panel keeps its whole height then.
 (function (global) {
     const isNode = typeof require === 'function';
     const { isUpright } = isNode ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
@@ -61,7 +66,8 @@
     }
 
     const box = (rect) => rect && [rect.left, rect.top, rect.width, rect.height].map(Math.round);
-    const api = Object.freeze({
+    const describeCondition = ({ clientViewport: view }) => `${Math.round(view.width)}|${Math.round(view.height)}`;
+    const api = {
         FEATURE, QUIET_CHECKS_MS,
         needs: 'controlPlaces', // its buttons make room for the bar
         resumes: true,
@@ -72,7 +78,7 @@
         // What failed beside one panel says nothing about another one.
         describeScope: (snapshot) => findCover(snapshot).name ?? null,
         settlesWithPart: true, // another panel is only fitted into the box after it has come
-        describeCondition: ({ clientViewport: view }) => `${Math.round(view.width)}|${Math.round(view.height)}`,
+        describeCondition,
         plan: () => ({}),
         toOperations: () => [{ target: 'watchRoot', kind: 'attribute', name: 'data-ynv-seek-across', value: 'active' }],
         describeSituation(snapshot) {
@@ -81,7 +87,36 @@
             return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, name, box(rect),
                 box(elements.player.rect), box(elements.controlBar?.rect), touchControls?.places ?? null, touchControls?.isSetAside ?? null, touchControls?.seek?.isSeekable ?? null]);
         }
+    };
+    const LIVE_BAR = Object.freeze({
+        FEATURE: 'liveBar', QUIET_CHECKS_MS,
+        resumes: true,
+        findBlock(snapshot) {
+            const { touchControls: { isTouch, isSetAside, seek } } = snapshot;
+            if (!isTouch) return 'no-touch-input';
+            if (isUpright(snapshot)) return 'not-landscape';
+            if (!findCover(snapshot).name) return 'no-panel';
+            if (!seek) return 'no-bar';
+            if (isSetAside) return 'page-shows-something-else';
+            if (!seek.isLive) return 'not-live';
+            if (seek.isSeekable) return 'can-be-moved';
+            return seek.isStarted ? null : 'not-started';
+        },
+        findStartBlock: () => null,
+        findFailure: ({ touchControls: { seek } }) => (seek?.isUnseen === false ? 'not-effective' : null),
+        isForeign: () => true, isOrdinaryPause: () => true,
+        // A class of the player tells these two, and nothing that is observed.
+        canChangeQuietly: (block) => ['not-started', 'page-shows-something-else'].includes(block),
+        describeCondition,
+        plan: () => ({}),
+        toOperations: () => [{ target: 'watchRoot', kind: 'attribute', name: 'data-ynv-live-bar', value: 'none' }],
+        describeSituation(snapshot) {
+            const { identity, clientViewport, touchControls: { isSetAside, seek } } = snapshot;
+            return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, findCover(snapshot).name ?? null,
+                isSetAside ?? null, seek?.isLive ?? null, seek?.isSeekable ?? null, seek?.isStarted ?? null]);
+        }
     });
+    api.POLICIES = Object.freeze([api, LIVE_BAR]);
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewSeekAcrossPolicy = api;
 })(typeof window !== 'undefined' ? window : globalThis);

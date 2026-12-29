@@ -122,6 +122,9 @@
     // The states of the watch page that seek-across.css asks for, besides the mark.
     const BESIDE_PANEL = Object.freeze(['fullscreen', 'squeezeback', 'panel-expanded']);
     const LANDSCAPE = '(orientation: landscape)';
+    const LIVE = '.ytp-live';
+    const NOT_STARTED = '.unstarted-mode, .cued-mode';
+    const LIVE_BAR_MARKER = 'data-ynv-live-bar';
     const TOUCH_BUTTONS = Object.freeze({
         play: '.ytp-play-button', settings: '.ytp-settings-button', fullscreen: '.ytp-fullscreen-button'
     });
@@ -586,14 +589,19 @@
 
         // Whether the page lets a finger move along its bar, whether that goes across the screen
         // now (seek-across.css), and at how many of two places it is there for a touch: in the
-        // middle of the part beside the player, and at its end.
+        // middle of the part beside the player, and at its end. Besides that, what the page says of
+        // a live stream: its time has a class for one, and not while it shows something else.
         function readSeek(root, player, bar) {
             const seekBar = bar.querySelector(SEEK_BAR);
             if (!seekBar) return null;
             const isAcross = root.getAttribute(ACROSS_MARKER) !== null && BESIDE_PANEL.every((name) => root.getAttribute(name) !== null) &&
                 isSized(player) && player.getAttribute('data-ynv-control-places') === 'fullscreen' && !player.matches(SET_ASIDE) &&
                 window.matchMedia(LANDSCAPE).matches;
-            const seek = { isSeekable: seekBar.getAttribute('aria-disabled') !== 'true', isAcross };
+            const seek = {
+                isSeekable: seekBar.getAttribute('aria-disabled') !== 'true', isAcross,
+                isLive: Boolean(bar.querySelector(TIME_DISPLAY)?.matches(LIVE)), isStarted: !player.matches(NOT_STARTED),
+                isUnseen: root.getAttribute(LIVE_BAR_MARKER) === null ? null : window.getComputedStyle(seekBar).visibility === 'hidden'
+            };
             if (!isAcross || player.matches(AUTO_HIDDEN) || player.matches(MENU_SHOWN)) return { ...seek, reached: null };
             const { left, top, width, height } = boxOf(seekBar);
             const frame = boxOf(player);

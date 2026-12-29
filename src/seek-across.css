@@ -5,9 +5,11 @@
  * touch of it, down to the edge of the screen. The bar's middle is 24 above that edge, as far
  * from round corners of a screen as it can be with the page's shape of 32 around it.
  *
- * All of it is counted from the edge of the screen. The box around the bar is not always
- * there: the page lifts it while the first of its recommendations look in from below
- * (.ytp-fullscreen-grid-peeking), and by an amount of its own.
+ * From the back to the front: the blurred picture around the video, the panel, the player, and
+ * in the player its picture, its controls, the bar with its strip, the preview, the menu. The
+ * player ends at its own edge, for the eye and for a finger, as the page has it: much in it is
+ * laid out for the whole screen. Only the bar and the preview are placed by the screen and not by
+ * the player, so they alone go beyond that edge.
  *
  * The page's own state is asked for again, so closing the panel and leaving fullscreen take
  * effect at once, before the mark is taken off. So does turning the screen.
@@ -18,10 +20,9 @@
         height: calc(100% - 40px) !important;
     }
 
-    /* Only the bar and its preview reach over the end of the player. They come before the panel,
-       and nothing else does: the page keeps a blurred picture as wide as the screen beside the
-       player, in the same box, which has to stay behind the panel. So it is the player that is
-       raised, not that box, and the box must not hold it back. A name for a transition would. */
+    /* The player comes before the panel for its bar. Not the box around it: the page keeps a blurred
+       picture as wide as the screen in there, which has to stay behind the panel. That box must not
+       hold the player back either, as a name for a transition would. */
     :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] > #full-bleed-container > #player-full-bleed-container {
         view-transition-name: none !important;
     }
@@ -30,27 +31,18 @@
         z-index: 1 !important;
     }
 
-    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) {
-        overflow-x: visible !important;
-        overflow-y: clip !important;
-    }
-
-    /* The picture ends where the player ends, also while it still has the size of before. */
-    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"] > .html5-video-container {
-        overflow-x: clip !important;
-        overflow-y: visible !important;
-    }
-
-    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"] > .ytp-fullscreen-grid {
-        width: 100% !important;
-    }
-
+    /* As wide as the box that it was in, to which the page has given the width that it counts with.
+       The bar's middle is 24 above the edge of the screen, also while the page lifts that box. */
     :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-progress-bar-container {
+        position: fixed !important;
+        width: inherit !important;
         bottom: 21px !important;
     }
 
-    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active).ytp-fullscreen-grid-peeking .ytp-chrome-bottom .ytp-progress-bar-container {
-        bottom: calc(21px - var(--ytp-grid-peek-height, 0px)) !important;
+    /* It takes no touches. Its place is written by the page, from the corner of the player, which
+       is that of the screen. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) > .ytp-tooltip.ytp-preview {
+        position: fixed !important;
     }
 
     /* The page has it from 11 below the bar to 29 above. */
@@ -68,14 +60,8 @@
         translate: var(--ynv-playlist-x) calc(var(--ynv-playlist-y) - 42px) !important;
     }
 
-    /* While the menu is open the place to touch that closes it is as large as the player
-       (settings-menu.css), and was cut off by the player's box. It ends there by itself now: its
-       button is at the right end, 12 from the edge less what it reaches over the margin. The part
-       of the bar beside the player is out of reach meanwhile, as the part on it is. */
-    :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player[data-ynv-menu-outside][data-ynv-control-places="fullscreen"]:not(.ytp-probably-keyboard-focus) .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"]::after {
-        right: calc(var(--ynv-places-edge, 0px) - 12px) !important;
-    }
-
+    /* What closes the menu ends with the player. The rest of the bar is out of reach meanwhile, as
+       the part on the player is. */
     :root:fullscreen ytd-watch-flexy[data-ynv-seek-across][fullscreen][squeezeback][panel-expanded] #movie_player#movie_player:is(.ytp-menu-shown, .ytp-settings-shown) .ytp-chrome-bottom .ytp-progress-bar-container {
         pointer-events: none !important;
     }
@@ -87,5 +73,10 @@
         position: absolute;
         inset: -48px -12px -21px;
         background: rgba(0, 0, 0, .85);
+    }
+
+    /* Of a live stream that cannot be moved the bar tells nothing, and would end under the panel. */
+    :root:fullscreen ytd-watch-flexy[data-ynv-live-bar][fullscreen][squeezeback][panel-expanded] #movie_player:not(.unstarted-mode):not(.cued-mode):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom > .ytp-progress-bar-container[aria-disabled="true"] {
+        visibility: hidden !important;
     }
 }

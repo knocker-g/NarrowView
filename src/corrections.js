@@ -89,6 +89,8 @@
             reportNothing, 'DOCUMENT'),
         // Below all of them, from one end of the screen to the other.
         describeCorrection('seekAcross', () => take('./seek-across-policy.js', 'SeekAcrossPolicy'), reportNothing, 'DOCUMENT'),
+        // It has none where it could not be moved.
+        describeCorrection('liveBar', () => take('./seek-across-policy.js', 'SeekAcrossPolicy').POLICIES[1], reportNothing, 'DOCUMENT'),
         // Marks for a menu that is not open yet. The slider of the volume goes by the places.
         ...MENU.map((name) => describeCorrection(name,
             () => take('./settings-menu-policy.js', 'SettingsMenuPolicy').POLICIES.find(({ FEATURE }) => FEATURE === name),
@@ -186,9 +188,9 @@
         }
         const { fullscreenVideo: videoFit, watchColumn: columnFit, chatFit, entryWait } = connected;
         const { fullscreenChat: fullscreenChatFit, fullscreenPlaylist: playlistFit, fullscreenPanel: infoFit, pageOrder: orderFit, fullscreenControls: controlsFit, fullscreenGrid: gridFit } = connected;
-        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, seekAcross: acrossFit, swipeExit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
+        const { touchControls: touchFit, controlPlaces: placesFit, panelButtons: panelFit, seekAcross: acrossFit, liveBar, swipeExit, theatreChat: theatreFit, theatreVideo: theatreVideoFit } = connected;
         const { menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider, panelBelow: belowFit, dragRest } = connected;
-        return { controller, belowFit, dragRest, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, acrossFit, swipeExit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
+        return { controller, belowFit, dragRest, fullscreenChatFit, playlistFit, infoFit, orderFit, videoFit, touchFit, placesFit, panelFit, acrossFit, liveBar, swipeExit, controlsFit, gridFit, theatreFit, theatreVideoFit, columnFit, chatFit, entryWait, menuLook, menuOrder, menuColumns, menuSheet, menuCentre, menuOutside, menuClose, volumeSlider };
     }
 
     const api = { ADAPTER_OPTIONS, POLICIES, connectCorrections };
