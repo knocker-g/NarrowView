@@ -66,7 +66,7 @@
 | `fullscreenControls`、`fullscreenGrid` | `settled-correction`、それぞれの `-policy`、`player-room` |
 | `touchControls`、`openControls`、`buttonHints`、`theatreButton`、`expandButton` | `settled-correction`、`touch-controls-policy` |
 | `controlPlaces`、`panelButtons` | 上の行に `control-places-policy`、`player-room` を加えたもの |
-| `seekAcross` | 上の行に `seek-across-policy`、`side-panel`、`chat-state`、`video-content` を加えたもの |
+| `seekAcross`、`liveBar` | 上の行に `seek-across-policy`、`side-panel`、`chat-state`、`video-content` を加えたもの |
 | `swipeExit` | `swipe-exit` だけ。何も書かないので、`settled-correction` も使わない |
 | `menuLook`、`menuOrder`、`menuColumns`、`menuSheet`、`menuCentre`、`menuOutside`、`menuClose`、`volumeSlider` | `settled-correction`、`settings-menu-policy`、`touch-controls-policy`、`player-room` |
 | `theatreChat`、`theatreVideo` | `settled-correction`、`theatre-chat-policy`、`chat-state`、`video-content` |
