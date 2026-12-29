@@ -699,6 +699,9 @@ test('a panel under a layer that lets touches through is told as covered, and wh
     const told = () => Object.fromEntries(page.reads.readPanel().split(' ').map((part) => [part.split(':')[0], part.slice(part.indexOf(':') + 1)]));
 
     assert.deepEqual([told().panel, told().box, told().over, told().under], ['CHAT', '600,0,323,371', '-', 'div#cinematics'], 'the page by itself');
+    order.reverse();
+    assert.equal(told().over, 'div#cinematics', 'on the same level the later one is in front');
+    order.reverse();
     beside.computed.zIndex = '1';
     assert.deepEqual([told().over, told().under, told().opacity, told().hidden], ['div#cinematics', '-', '1', '-'], 'covered, and nothing else tells it');
     beside.computed.zIndex = 'auto';

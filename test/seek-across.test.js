@@ -171,6 +171,12 @@ test('the style sheet asks for the state of the page, for a finger and a landsca
         ['#full-bleed-container > #player-full-bleed-container', 'view-transition-name: none !important;'],
         ['#full-bleed-container > #player-full-bleed-container > #player-container', 'z-index: 1 !important;']
     ]);
+    // The strip that is left open has a ground of its own, down to the edge and out to both ends.
+    const [[, ground, body], ...others] = rules.filter(([, selector]) => selector.endsWith('::before'));
+    assert.equal(others.length, 0);
+    assert.ok(ground.includes('.ytp-fine-scrubbing-enable') && ground.endsWith(' .ytp-fine-scrubbing::before'));
+    assert.match(body, /inset: -48px -12px -21px;/);
+    assert.doesNotMatch(body, /pointer-events/, 'a touch beside its buttons is not for the panel under it');
     // Nothing here can hide the panel.
     for (const [, selector, body] of rules.filter(([, selector]) => /#panels-full-bleed-container$/.test(selector))) assert.doesNotMatch(body, /opacity|visibility|display|pointer-events/, selector);
     // The page puts the preview, the bar and its buttons back while it shows something else.
