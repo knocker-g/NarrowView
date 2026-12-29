@@ -553,10 +553,11 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, []));
+    const { costMs, events, slow } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
-    assert.ok(lines.includes('longtask 180') && lines.includes('fullscreen enter'), lines.join());
+    assert.ok(lines.includes('fullscreen enter') && !lines.some((line) => /longtask/.test(line)), lines.join());
+    assert.match(slow.join(), /^\d+ 180$/, 'beside the events, which they would push out');
     assert.ok(lines.some((line) => /^fullscreenVideo CONFLICT:/.test(line)), lines.join());
 });
 
@@ -660,12 +661,12 @@ test('a touch on the bar, the preview and a judged swipe each have a short copy,
     touch('touchstart', 200, page.video);
     page.exit();
     page.wait();
-    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R2-0123456789' }, [purpose]));
+    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R3-0123456789' }, [purpose]));
     const seek = copy('seek');
     const tell = JSON.stringify(seek);
     assert.ok(seek.events.some((line) => / touch FS on:seek-bar fingers:1$/.test(line)), tell);
-    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ open:0 away:[01] panel:\S+ across:[01]$/.test(line)), tell);
-    assert.ok(seek.now.seekPreview && seek.now.swipeExit, tell);
+    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ picture:\S+ open:0 big:0 panel:\S+ across:[01]$/.test(line)), tell);
+    assert.ok(seek.now.swipeExit, tell);
     const gesture = copy('gesture');
     assert.ok(gesture.events.some((line) => / fullscreen exit by:page-or-browser$/.test(line)), JSON.stringify(gesture));
     assert.ok(gesture.events.every((line) => /^\d+ (?:touch|swipe|fullscreen|touch-taken|menu) /.test(line)));
@@ -680,4 +681,45 @@ test('the menus are on every copy, the newest of each kind, in a room of their o
     const { settingsMenus } = JSON.parse(copyOf(log, exportLog, []));
     assert.deepEqual([settingsMenus.at(-1).index, settingsMenus.at(-1).state], [8, 'KIND_0']);
     assert.ok(settingsMenus.length <= 6 && JSON.stringify(settingsMenus).length <= LIMITS.menus);
+});
+
+test('a panel under a layer that lets touches through is told as covered, and what hides or cuts it by name', () => {
+    const page = createPlayer();
+    const raised = (z) => element('div', [], [0, 0, 600, 411], [], { id: 'player-container', computed: { position: 'absolute', zIndex: z } });
+    const ambient = element('div', [], [0, 0, 923, 411], [], { id: 'cinematics', computed: { position: 'absolute', pointerEvents: 'none' } });
+    const beside = element('div', [], [0, 0, 600, 411], [element('div', [], [0, 0, 600, 411], [ambient], { id: 'cinematics-full-bleed-container' }), raised('auto')],
+        { id: 'player-full-bleed-container', computed: { position: 'relative' } });
+    const frame = element('iframe', [], [0, 600, 323, 371], [], { id: 'chatframe' });
+    const box = element('div', [], [0, 600, 323, 371], [frame], { id: 'panels-full-bleed-container', computed: { transform: 'matrix(1, 0, 0, 1, 0, 0)' } });
+    assert.equal(page.reads.readPanel(), 'panel:NO_BOX');
+    page.root.append(element('div', [], [0, 0, 923, 411], [beside, box], { id: 'full-bleed-container', computed: { position: 'relative' } }));
+    const order = [...page.root.querySelectorAll('*')];
+    FakeElement.prototype.compareDocumentPosition = function compare(other) { return order.indexOf(this) < order.indexOf(other) ? 4 : 2; };
+    const told = () => Object.fromEntries(page.reads.readPanel().split(' ').map((part) => [part.split(':')[0], part.slice(part.indexOf(':') + 1)]));
+
+    assert.deepEqual([told().panel, told().box, told().over, told().under], ['CHAT', '600,0,323,371', '-', 'div#cinematics'], 'the page by itself');
+    beside.computed.zIndex = '1';
+    assert.deepEqual([told().over, told().under, told().opacity, told().hidden], ['div#cinematics', '-', '1', '-'], 'covered, and nothing else tells it');
+    beside.computed.zIndex = 'auto';
+    beside.children[1].computed.zIndex = '1';
+    assert.deepEqual([told().over, told().z], ['-', 'auto/1/auto'], 'the player alone is raised');
+    box.computed.opacity = '0';
+    assert.deepEqual([told().opacity, told().hidden], ['0', 'opacity@div#panels-full-bleed-container']);
+    delete box.computed.opacity;
+    Object.assign(box, { computed: { ...box.computed, overflowX: 'hidden', position: 'relative' } });
+    box.place([0, 600, 323, 200]);
+    assert.match(told().cut, /^div#panels-full-bleed-container=0\/0\/171\/0$/);
+    delete FakeElement.prototype.compareDocumentPosition;
+});
+
+test('the copy for the panel alone holds what is seen of it now, how it was judged, and nothing of the video', () => {
+    const page = startTrial();
+    page.wait();
+    const text = page.controls.exportEvidence({ build: 'P6-7E-R3-0123456789' }, ['panel']);
+    const { now, events } = JSON.parse(text);
+    assert.match(now.panel, /^panel:/);
+    assert.match(now.judged, /^cover:chat chat:OPEN /);
+    assert.match(now.corrections.fullscreenChat, / \| /);
+    assert.ok(events.some((line) => / panel panel:/.test(line)), text);
+    assert.ok(text.length < 4500 && !/SECRET|https?:|AAAAAAAAAAA/.test(text), text);
 });

@@ -10,13 +10,15 @@
     const CORE_SHARE = 0.75; // the rest is kept for the details of the first ones
     const MAX_READINGS = 18; // per purpose
     const MAX_EVENTS = 60;
+    const MAX_SLOW = 12;
     const MAX_MENUS = 6;
     const MAX_BUTTONS = 10;
     // What is in each of the short copies that hold nothing but events.
     const EVENTS_OF = Object.freeze({
         place: /^\d+ (?:shift|swipe|fullscreen|touch-taken|fullscreenVideo|dragRest) /,
         gesture: /^\d+ (?:touch|swipe|fullscreen|touch-taken|menu) /,
-        seek: /^\d+ (?:touch|preview|seek|fullscreen|touch-taken|page|panels|seekAcross|controlPlaces|panelButtons|fullscreenVideo|fullscreenChat) /
+        panel: /^\d+ (?:panel|panels|seek|fullscreen|page|seekAcross|fullscreenChat|fullscreenPlaylist|fullscreenPanel|fullscreenVideo) /,
+        seek: /^\d+ (?:touch|seek|fullscreen|touch-taken|page|panels|seekAcross|controlPlaces|panelButtons|fullscreenVideo|fullscreenChat) /
     });
 
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -73,6 +75,7 @@
         const events = [];
         const menus = new Map(); // the latest of each arrangement and level
         const buttons = new Map(); // the button of that menu: the latest of each arrangement and moment
+        const slow = []; // the last times that the page could not answer, beside the events: they are many
         const costs = {}; // what was read -> [times, sum, longest] in ms
         let droppedEvents = 0;
         let failedReads = 0;
@@ -110,10 +113,14 @@
                 const [times, sum, longest] = costs[kind] ?? [0, 0, 0];
                 costs[kind] = [times + 1, sum + duration, Math.max(longest, duration)];
             },
+            slow(t, duration) {
+                slow.push(`${t} ${duration}`);
+                if (slow.length > MAX_SLOW) slow.shift();
+            },
             failed() { failedReads += 1; },
             note: (t, kind, detail) => push(t, kind, detail),
             describe: () => ({
-                layouts: layouts.list(), controls: controls.list(), menus: [...menus.values()], buttons: [...buttons.values()], events: events.map((event) => [...event]),
+                layouts: layouts.list(), controls: controls.list(), menus: [...menus.values()], buttons: [...buttons.values()], events: events.map((event) => [...event]), slow: [...slow],
                 dropped: { layout: layouts.dropped, controls: controls.dropped, events: droppedEvents }, failedReads,
                 costMs: Object.fromEntries(Object.entries(costs).map(([kind, values]) => [kind, values.map((value) => Math.round(value * 10) / 10)]))
             })
@@ -224,7 +231,7 @@
         return left;
     }
 
-    // purposes: some of layout, controls and transition, or menu, place, gesture or seek alone for a short copy; none of them leaves what it has
+    // purposes: some of layout, controls and transition, or menu, place, gesture, seek or panel alone for a short copy; none of them leaves what it has
     // cost and what has happened. exportTransition(limit) gives JSON.
     function exportLog(log, head, { purposes, right, exportTransition }) {
         const { layouts, controls, menus, buttons, events, dropped, ...rest } = log.describe();

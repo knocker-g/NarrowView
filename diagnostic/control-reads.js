@@ -37,13 +37,13 @@
         'full-bleed-container', 'player-full-bleed-container', 'panels-full-bleed-container', 'single-column-container',
         'columns', 'primary', 'primary-inner', 'secondary', 'secondary-inner', 'below', 'related', 'comments', 'panels',
         'chat', 'chat-container', 'chatframe', 'playlist', 'content', 'page-manager', 'ytd-player', 'container',
-        'donation-shelf', 'ticket-shelf', 'offer-module', 'teaser-carousel', 'show-hide-button', 'header', 'cinematics-container'
+        'donation-shelf', 'ticket-shelf', 'offer-module', 'teaser-carousel', 'show-hide-button', 'header', 'cinematics-container', 'cinematics-full-bleed-container', 'cinematics'
     ]);
     // Everything that src/ puts on an element; a test compares both.
     const OWN_MARKS = Object.freeze([
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer', 'chat-still',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-panel', 'fullscreen-controls', 'fullscreen-fit',
-        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'drag-rest', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across', 'seek-preview',
+        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'drag-rest', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across',
         'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'menu-centre', 'menu-outside', 'menu-close', 'volume-slider', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));
@@ -585,8 +585,15 @@
                 `grid:${/--ytp-grid-scroll-percentage:\s*(-?[\d.]{1,5})/.exec(player?.getAttribute('style') ?? '')?.[1] ?? '-'}`, `moved:${moved.slice(0, 6).join(',') || '-'}`
             ].join(' ');
         };
-        // What the page shows for a finger on its seek bar, and what stands back for it. The bar
-        // is told by how far its middle is from the lower edge of the window. No time is read.
+        // Whether a finger comes down on the seek bar. The strip that is open there is not the bar.
+        const isOnSeekBar = (target) => {
+            const bar = adapter.resolve('player')?.element?.querySelector('.ytp-progress-bar-container');
+            if (!bar?.contains(target) || bar.getAttribute('aria-disabled') === 'true') return false;
+            return !bar.querySelector('.ytp-fine-scrubbing')?.contains(target);
+        };
+        // What the page shows for a finger on its seek bar. The bar is told by how far its middle
+        // is from the lower edge of the window, the strip by its height, that of a picture in it
+        // as it is seen, and how much of that is below the window. No time is read.
         const readSeek = () => {
             const player = adapter.resolve('player')?.element;
             const root = adapter.resolve('watchRoot')?.element;
@@ -595,14 +602,65 @@
             const barBox = find('.ytp-progress-bar-container')?.getBoundingClientRect();
             const panel = root?.querySelector('#panels-full-bleed-container');
             const has = (element, name) => Boolean(element && classesOf(element).includes(name));
+            const picture = find('.ytp-fine-scrubbing-thumbnail')?.getBoundingClientRect();
             return [
                 `bar:${barBox ? Math.round(page.innerHeight - barBox.top - barBox.height / 2) : null}`, `box:${heightOf(find('.ytp-chrome-bottom'))}`,
                 `lifted:${has(player, 'ytp-fullscreen-grid-peeking') ? /--ytp-grid-peek-height:\s*([\d.]{1,6})/.exec(player.getAttribute('style') ?? '')?.[1] ?? '?' : 'no'}`,
                 `drag:${has(find('.ytp-progress-bar-container'), 'ytp-drag') ? 1 : 0}`, `strip:${heightOf(find('.ytp-fine-scrubbing-container'))}`,
-                `open:${has(player, 'ytp-fine-scrubbing-enable') ? 1 : 0}`, `away:${root?.getAttribute('data-ynv-seek-preview') ? 1 : 0}`,
+                `picture:${picture ? `${Math.round(picture.height)}/${Math.max(0, Math.round(picture.top + picture.height - page.innerHeight))}` : 'none'}`,
+                `open:${has(player, 'ytp-fine-scrubbing-enable') ? 1 : 0}`, `big:${has(player, 'ytp-big-mode') ? 1 : 0}`,
                 `panel:${panel ? `${Math.round(panel.getBoundingClientRect().width)}/${page.getComputedStyle(panel).opacity}` : 'none'}`, `across:${root?.getAttribute('data-ynv-seek-across') ? 1 : 0}`
             ].join(' ');
         };
+        // Whether the panel beside the player is seen, not only whether it has a box: what hides or
+        // cuts it, what a touch meets, and what is painted on it. A layer that lets touches through
+        // is found by no question for a point, so the boxes around the player are gone through.
+        const isLayer = ({ position = 'static', zIndex = 'auto', transform = 'none', translate = 'none', opacity = '1', isolation = 'auto', viewTransitionName = 'none' }) => ({
+            isPlaced: position !== 'static', isContext: (zIndex !== 'auto' && position !== 'static') || position === 'fixed' || [transform, translate, viewTransitionName].some((value) => value !== 'none') || Number(opacity) < 1 || isolation === 'isolate'
+        });
+        // The level of a box among the others in an outer one: that of the outermost box on the way
+        // that keeps its content together.
+        function levelIn(outer, element) {
+            let level = -0.5;
+            for (const box of outwards(element)) {
+                if (box === outer) break;
+                const { isPlaced, isContext } = isLayer(styleOf(box));
+                if (isContext) level = Number.parseInt(styleOf(box).zIndex, 10) || 0;
+                else if (isPlaced && level < 0) level = 0;
+            }
+            return level;
+        }
+        function isPaintedOver(other, element) {
+            const outer = [...outwards(element)].find((box) => box.contains(other));
+            const [above, below] = [levelIn(outer, other), levelIn(outer, element)];
+            return above === below ? Boolean(element.compareDocumentPosition(other) & 4) : above > below;
+        }
+        const readPanel = () => inOneReading(() => {
+            const root = adapter.resolve('watchRoot')?.element;
+            const box = root?.querySelector('#panels-full-bleed-container');
+            if (!box) return 'panel:NO_BOX';
+            const shown = [['CHAT', '#chatframe'], ['INFO', 'ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]'], ['LIST', '#playlist']]
+                .map(([name, selector]) => [name, [...box.querySelectorAll(selector)].find(isRendered)]).find(([, element]) => element);
+            const [name, element] = shown ?? ['EMPTY', box];
+            const rect = rectOf(element);
+            const [x, y] = middleOf(rect);
+            const opacity = [...outwards(element)].reduce((value, part) => value * Number(styleOf(part).opacity ?? 1), 1);
+            const beside = root.querySelector('#player-full-bleed-container');
+            const parts = beside ? [beside, ...beside.children] : [];
+            const around = [...new Set([...parts, ...parts.flatMap((part) => [...part.children])])]
+                .filter((other) => isRendered(other) && holds(rectOf(other), [x, y]) && Number(styleOf(other).opacity ?? 1) > SEE_THROUGH);
+            const listed = (isOver) => around.filter((other) => attempt(() => isPaintedOver(other, element), false) === isOver).map(tokenOf).join(',') || '-';
+            const zOf = (selector) => { const part = root.querySelector(selector); return part ? styleOf(part).zIndex ?? 'auto' : 'none'; };
+            const player = adapter.resolve('player')?.element;
+            const { cuts } = findClipping(element, rect);
+            return [
+                `panel:${name}`, `box:${compact(rect).map(Math.round).join(',')}`, `opacity:${round(opacity)}`, `hidden:${findHiding(element).join(',') || '-'}`,
+                `touch:${styleOf(element).pointerEvents ?? '?'}`, `cut:${cuts.map(({ by, excess }) => `${by}=${excess.join('/')}`).join(',') || '-'}`,
+                `hit:${tokenOf(topmost(x, y))}`, `over:${listed(true)}`, `under:${listed(false)}`, `z:${zOf('#player-full-bleed-container')}/${zOf('#player-container')}/${zOf('#panels-full-bleed-container')}`,
+                `strip:${player?.matches('.ytp-fine-scrubbing-enable') ? 1 : 0}`, `drag:${player?.querySelector('.ytp-drag') ? 1 : 0}`, `dark:${root.getAttribute('is-dark-theme') === null ? 0 : 1}`,
+                `marks:${OWN_MARKS.filter((mark) => root.getAttribute(mark) !== null).map((mark) => mark.replace('data-ynv-', '')).join(',') || '-'}`
+            ].join(' ');
+        });
         // By which of its ways the page has found the width of the seek bar. Of the name of
         // the browser only the two words that the page itself looks for.
         const readBarWidth = () => {
@@ -619,7 +677,7 @@
         const tools = {
             attempt, inOneReading, find, findAll, tokenOf, outwards, styleOf, rectOf, isRendered, compact, readView, readEdges, readRelation, classifyChat, round
         };
-        return { read, readSignature, readSettings, readMenuPhase, readMenuButton, nameOf, readOwnMarks, readInput, readShift, readSeek, readBarWidth, tools };
+        return { read, readSignature, readSettings, readMenuPhase, readMenuButton, nameOf, readOwnMarks, readInput, readShift, readSeek, readPanel, isOnSeekBar, readBarWidth, tools };
     }
 
     window.YouTubeNarrowViewControlReads = { CONTROLS, RIGHT, OWN_MARKS, createControlReads };

@@ -42,7 +42,6 @@
     let pageCompare = null;
     let exportAll = null;
     let note = null;
-    let notePreview = null;
     let swipedAt = -Infinity; // the last swipe that this extension has judged to leave fullscreen
     window.YouTubeNarrowViewTrial = {
         // Observes as much as the product: more would repair what is looked for.
@@ -155,7 +154,6 @@
                         lastSwipe = told;
                         if (result === 'swiped') swipedAt = page.performance.now();
                     },
-                    onPreview: (state, reason) => notePreview?.(state, reason),
                     onTap(type, event, hit, estimate) {
                         const now = page.performance.now();
                         diagnostics.recordTap(type, hit, now - event.timeStamp, {
@@ -223,6 +221,7 @@
         const failures = {}; // correction -> videos that it has failed on
         let shift = null;
         let panels = null;
+        let seenTimer = null;
         let change = null; // { kind, t } of fullscreen, until the corrections are at rest
         note = (kind, detail) => log.note(now(), kind, detail);
 
@@ -321,7 +320,14 @@
                 `cover:${findCover(snapshot).name ?? 'none'}`, `chat:${classifyChatState(snapshot)}`, `list:${classifyPlaylistState(snapshot)}`,
                 `info:${classifyInfoState(snapshot)}`, `video:${snapshot.targetBinding}`
             ].join(' '));
-            if (next && next !== panels) note('panels', next);
+            if (next && next !== panels) {
+                note('panels', next);
+                seenTimer?.();
+                seenTimer = lifecycle.after(lifecycle.guard(() => {
+                    seenTimer = null;
+                    readSeen();
+                }), MENU_REST_MS);
+            }
             panels = next;
         }
         const watch = (type, listener) => page.document.addEventListener(type, (event) => {
@@ -372,7 +378,7 @@
         if (page.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
             new page.PerformanceObserver((list) => list.getEntries().forEach(({ duration }) => {
                 log.cost('longtask', duration);
-                note('longtask', Math.round(duration));
+                log.slow(now(), Math.round(duration));
             })).observe({ entryTypes: ['longtask'] });
         }
         // The menu closes with the touch on this panel, so it is read by itself: once, when a touch
@@ -435,19 +441,23 @@
             if (isInFullscreen() && !isOwnOverlay(clicked)) note('click', reads.nameOf(clicked));
         });
 
-        // Where a finger has come down, as the name of a part, and what the bar did for it. The
-        // reasons come from the product itself (onSwipe, onPreview).
+        // Whether the panel is really seen. Read at rest after what can change that, noted only
+        // when it has: a long time of playing leaves nothing here.
+        let seen = null;
+        const readSeen = () => {
+            const next = isInFullscreen() ? timed('panel', reads.readPanel) : null;
+            if (next && next !== seen) note('panel', next);
+            seen = next;
+        };
+
+        // Where a finger has come down, as the name of a part, and what the bar did for it.
         let lastTouch = null;
         let seekTimer = null;
         let isSeeking = false;
         const noteSeek = () => note('seek', timed('seek', reads.readSeek));
-        notePreview = (state, reason) => {
-            note('preview', `${state} ${reason}`);
-            noteSeek();
-        };
         watch('touchstart', (event) => {
             if (isOwnOverlay(event.target)) return;
-            const isOnBar = adapter.isOnSeekBar(event);
+            const isOnBar = reads.isOnSeekBar(event.target);
             const told = `${isInFullscreen() ? 'FS' : 'PAGE'} on:${isOnBar ? 'seek-bar' : reads.nameOf(event.target)} fingers:${event.touches?.length ?? 1}`;
             if ((isInFullscreen() || isOnBar) && told !== lastTouch) note('touch', told);
             lastTouch = told;
@@ -461,6 +471,7 @@
             seekTimer = lifecycle.after(lifecycle.guard(() => {
                 seekTimer = null;
                 noteSeek();
+                readSeen();
             }), MENU_REST_MS);
         });
 
@@ -492,8 +503,9 @@
                 ...envelope,
                 mode: mode(), meaning: MEANINGS[mode()],
                 ...(purposes.some((name) => ['gesture', 'seek'].includes(name)) && {
-                    now: { swipeExit: corrections.swipeExit?.getStatus() ?? null, seekPreview: corrections.seekPreview?.getStatus() ?? null, seek: timed('seek', reads.readSeek) }
+                    now: { swipeExit: corrections.swipeExit?.getStatus() ?? null, seek: timed('seek', reads.readSeek) }
                 }),
+                ...(purposes.includes('panel') && { now: { panel: timed('panel', reads.readPanel), judged: panels, corrections: describeCorrections() } }),
                 marksLeft: marks, input: reads.readInput(), seekBar: timed('seekBar', reads.readBarWidth)
             }, { purposes, right: RIGHT, exportTransition: (limit) => diagnostics.exportCompact('transition', {}, limit) });
         };
