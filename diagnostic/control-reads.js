@@ -43,7 +43,7 @@
     const OWN_MARKS = Object.freeze([
         'channel-row', 'chat-card', 'chat-fit', 'chat-follow', 'chat-hold', 'chat-lift', 'chat-ring', 'chat-shrink', 'chat-spacer', 'chat-still',
         'column-fit', 'details-card', 'details-split', 'entry-card', 'flat', 'fullscreen-chat', 'fullscreen-playlist', 'fullscreen-panel', 'fullscreen-controls', 'fullscreen-fit',
-        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'drag-rest', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across',
+        'fullscreen-grid', 'touch-controls', 'open-controls', 'button-hints', 'theatre-button', 'expand-button', 'theatre-chat', 'page-order', 'theatre-fit', 'panel-below', 'drag-rest', 'control-places', 'places-narrow', 'panel-buttons', 'seek-across', 'live-bar',
         'menu-look', 'menu-order', 'menu-columns', 'menu-sheet', 'menu-centre', 'menu-outside', 'menu-close', 'volume-slider', 'info-lines', 'landscape-card',
         'landscape-round', 'more', 'title', 'chat-hit', 'chat-hit-base', 'split-base', 'wait-base', 'wait-line', 'wait-text', 'early'
     ].map((name) => `data-ynv-${name}`));
@@ -603,11 +603,17 @@
             const panel = root?.querySelector('#panels-full-bleed-container');
             const has = (element, name) => Boolean(element && classesOf(element).includes(name));
             const picture = find('.ytp-fine-scrubbing-thumbnail')?.getBoundingClientRect();
+            // How far the page itself wants the bar up and its strip down, whatever becomes of it.
+            const wished = (selector) => /translateY\((-?[\d.]{1,6})/.exec(find(selector)?.getAttribute('style') ?? '')?.[1] ?? '-';
+            const lineBox = find('.ytp-progress-bar')?.getBoundingClientRect();
+            const time = find('.ytp-time-display');
             return [
                 `bar:${barBox ? Math.round(page.innerHeight - barBox.top - barBox.height / 2) : null}`, `box:${heightOf(find('.ytp-chrome-bottom'))}`,
                 `lifted:${has(player, 'ytp-fullscreen-grid-peeking') ? /--ytp-grid-peek-height:\s*([\d.]{1,6})/.exec(player.getAttribute('style') ?? '')?.[1] ?? '?' : 'no'}`,
                 `drag:${has(find('.ytp-progress-bar-container'), 'ytp-drag') ? 1 : 0}`, `strip:${heightOf(find('.ytp-fine-scrubbing-container'))}`,
                 `picture:${picture ? `${Math.round(picture.height)}/${Math.max(0, Math.round(picture.top + picture.height - page.innerHeight))}` : 'none'}`,
+                `line:${lineBox ? Math.round(page.innerHeight - lineBox.top - lineBox.height / 2) : null}`, `up:${wished('.ytp-progress-bar')}`, `down:${wished('.ytp-fine-scrubbing-container')}`,
+                `live:${has(time, 'ytp-live') ? 1 : 0}`, `fixed:${find('.ytp-progress-bar-container')?.getAttribute('aria-disabled') === 'true' ? 1 : 0}`,
                 `open:${has(player, 'ytp-fine-scrubbing-enable') ? 1 : 0}`, `big:${has(player, 'ytp-big-mode') ? 1 : 0}`,
                 `panel:${panel ? `${Math.round(panel.getBoundingClientRect().width)}/${page.getComputedStyle(panel).opacity}` : 'none'}`, `across:${root?.getAttribute('data-ynv-seek-across') ? 1 : 0}`
             ].join(' ');
@@ -635,6 +641,20 @@
             const [above, below] = [levelIn(outer, other), levelIn(outer, element)];
             return above === below ? Boolean(element.compareDocumentPosition(other) & 4) : above > below;
         }
+        // Whose the places of the panel are for a finger, at a few of them: the middle alone says
+        // nothing of what lies on one side. And what of a finger's moves the page has taken for itself.
+        const PLACES = Object.freeze([0.12, 0.5, 0.88]);
+        function readReach(box, { left, top, right, bottom }) {
+            const hits = PLACES.flatMap((y) => PLACES.map((x) => topmost(left + (right - left) * x, top + (bottom - top) * y)));
+            const strange = hits.filter((hit) => !hit || !box.contains(hit));
+            return `own:${hits.length - strange.length}/${hits.length}${strange.length ? `=${[...new Set(strange.map(tokenOf))].slice(0, 3).join(',')}` : ''}`;
+        }
+        function readScrolling(element) {
+            const taken = [...outwards(element)].map((part) => styleOf(part).touchAction ?? 'auto').filter((value) => value !== 'auto');
+            const list = element.querySelector('#content, #items');
+            const room = list ? `${Math.round(list.scrollTop)}/${Math.round(list.scrollHeight - list.clientHeight)}` : '-';
+            return [`moves:${[...new Set(taken)].join(',') || 'auto'}`, `scroll:${room}`];
+        }
         const readPanel = () => inOneReading(() => {
             const root = adapter.resolve('watchRoot')?.element;
             const box = root?.querySelector('#panels-full-bleed-container');
@@ -656,7 +676,7 @@
             return [
                 `panel:${name}`, `box:${compact(rect).map(Math.round).join(',')}`, `opacity:${round(opacity)}`, `hidden:${findHiding(element).join(',') || '-'}`,
                 `touch:${styleOf(element).pointerEvents ?? '?'}`, `cut:${cuts.map(({ by, excess }) => `${by}=${excess.join('/')}`).join(',') || '-'}`,
-                `hit:${tokenOf(topmost(x, y))}`, `over:${listed(true)}`, `under:${listed(false)}`, `z:${zOf('#player-full-bleed-container')}/${zOf('#player-container')}/${zOf('#panels-full-bleed-container')}`,
+                `hit:${tokenOf(topmost(x, y))}`, readReach(box, rect), ...readScrolling(element), `over:${listed(true)}`, `under:${listed(false)}`, `z:${zOf('#player-full-bleed-container')}/${zOf('#player-container')}/${zOf('#panels-full-bleed-container')}`,
                 `strip:${player?.matches('.ytp-fine-scrubbing-enable') ? 1 : 0}`, `drag:${player?.querySelector('.ytp-drag') ? 1 : 0}`, `dark:${root.getAttribute('is-dark-theme') === null ? 0 : 1}`,
                 `marks:${OWN_MARKS.filter((mark) => root.getAttribute(mark) !== null).map((mark) => mark.replace('data-ynv-', '')).join(',') || '-'}`
             ].join(' ');

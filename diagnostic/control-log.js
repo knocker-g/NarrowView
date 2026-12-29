@@ -17,8 +17,8 @@
     const EVENTS_OF = Object.freeze({
         place: /^\d+ (?:shift|swipe|fullscreen|touch-taken|fullscreenVideo|dragRest) /,
         gesture: /^\d+ (?:touch|swipe|fullscreen|touch-taken|menu) /,
-        panel: /^\d+ (?:panel|panels|seek|fullscreen|page|seekAcross|fullscreenChat|fullscreenPlaylist|fullscreenPanel|fullscreenVideo) /,
-        seek: /^\d+ (?:touch|seek|fullscreen|touch-taken|page|panels|seekAcross|controlPlaces|panelButtons|fullscreenVideo|fullscreenChat) /
+        panel: /^\d+ (?:panel|panels|seek|fullscreen|page|seekAcross|liveBar|fullscreenChat|fullscreenPlaylist|fullscreenPanel|fullscreenVideo) /,
+        seek: /^\d+ (?:touch|seek|fullscreen|touch-taken|page|panels|seekAcross|liveBar|controlPlaces|panelButtons|fullscreenVideo|fullscreenChat) /
     });
 
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -259,5 +259,5 @@
         });
     }
 
-    window.YouTubeNarrowViewControlLog = { LIMITS, MAX_READINGS, createControlLog, exportLog };
+    window.YouTubeNarrowViewControlLog = { LIMITS, MAX_READINGS, EVENTS_OF, createControlLog, exportLog };
 })(window);

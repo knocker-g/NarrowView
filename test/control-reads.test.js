@@ -513,7 +513,7 @@ test('it tells which phase of the page a reading is from, and on how many videos
     const { layout } = page.copy();
     const { corrections } = layout.readings.find(({ cause }) => cause === 'BEFORE_PANEL');
     assert.match(corrections.fullscreenVideo, /^APPLIED:\w+ \| ELIGIBLE:policy-agreed$/);
-    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelBelow', 'dragRest', 'touchControls', 'controlPlaces', 'panelButtons', 'seekAcross', 'settingsMenu']);
+    assert.deepEqual(Object.keys(corrections), ['fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelBelow', 'dragRest', 'touchControls', 'controlPlaces', 'panelButtons', 'seekAcross', 'liveBar', 'settingsMenu']);
     page.exit();
     page.wait();
     page.controls.readBeforePanel();
@@ -662,11 +662,11 @@ test('a touch on the bar, the preview and a judged swipe each have a short copy,
     touch('touchstart', 200, page.video);
     page.exit();
     page.wait();
-    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R3-0123456789' }, [purpose]));
+    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R4-0123456789' }, [purpose]));
     const seek = copy('seek');
     const tell = JSON.stringify(seek);
     assert.ok(seek.events.some((line) => / touch FS on:seek-bar fingers:1$/.test(line)), tell);
-    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ picture:\S+ open:0 big:0 panel:\S+ across:[01]$/.test(line)), tell);
+    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ picture:\S+ line:\S+ up:\S+ down:\S+ live:0 fixed:0 open:0 big:0 panel:\S+ across:[01]$/.test(line)), tell);
     assert.ok(seek.now.swipeExit, tell);
     const gesture = copy('gesture');
     assert.ok(gesture.events.some((line) => / fullscreen exit by:page-or-browser$/.test(line)), JSON.stringify(gesture));
@@ -716,10 +716,34 @@ test('a panel under a layer that lets touches through is told as covered, and wh
     delete FakeElement.prototype.compareDocumentPosition;
 });
 
+test('whose the panel is for a finger is asked at nine places, with what has taken its moves and how far it is scrolled', () => {
+    const page = createPlayer();
+    const list = element('div', [], [0, 600, 323, 340], [], { id: 'content' });
+    const panel = element('ytd-engagement-panel-section-list-renderer', [], [0, 600, 323, 371], [list], { attributes: { visibility: 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED', 'target-id': 'engagement-panel-structured-description' } });
+    const box = element('div', [], [0, 600, 323, 371], [panel], { id: 'panels-full-bleed-container' });
+    const picture = element('div', ['ytp-storyboard-framepreview-img'], [0, 96, 731, 411]);
+    page.root.append(element('div', [], [0, 0, 923, 411], [picture, box], { id: 'full-bleed-container' }));
+    Object.assign(list, { scrollTop: 120, scrollHeight: 2340, clientHeight: 340 });
+    // The picture ends within the panel: the middle belongs to it, the right side does not.
+    page.document.elementsFromPoint = (x) => (x < 827 ? [picture, box] : [list, box]);
+    const told = () => page.reads.readPanel();
+    assert.match(told(), / hit:ytp-storyboard-framepreview-img own:3\/9=ytp-storyboard-framepreview-img moves:auto scroll:120\/2000 /);
+    page.document.elementsFromPoint = (x) => (x > 827 ? [picture, box] : [list, box]);
+    assert.match(told(), / own:6\/9=ytp-storyboard-framepreview-img /, 'the middle alone would not tell it');
+    page.document.elementsFromPoint = () => [list, box];
+    box.computed = { ...box.computed, touchAction: 'none' };
+    assert.match(told(), / own:9\/9 moves:none /);
+});
+
+test('what the bar of a live stream was judged is in the copy for the bar', () => {
+    const { EVENTS_OF } = createLog();
+    for (const name of ['liveBar', 'seekAcross']) for (const kind of ['seek', 'panel']) assert.match(`12 ${name} APPLIED`, EVENTS_OF[kind]);
+});
+
 test('the copy for the panel alone holds what is seen of it now, how it was judged, and nothing of the video', () => {
     const page = startTrial();
     page.wait();
-    const text = page.controls.exportEvidence({ build: 'P6-7E-R3-0123456789' }, ['panel']);
+    const text = page.controls.exportEvidence({ build: 'P6-7E-R4-0123456789' }, ['panel']);
     const { now, events } = JSON.parse(text);
     assert.match(now.panel, /^panel:/);
     assert.match(now.judged, /^cover:chat chat:OPEN /);

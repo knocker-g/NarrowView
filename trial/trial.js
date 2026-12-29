@@ -243,11 +243,11 @@
         // Why each of these is applied or not, and on how many videos it has failed.
         const NAMES = {
             fullscreenChat: 'fullscreenChatFit', fullscreenPlaylist: 'playlistFit', fullscreenPanel: 'infoFit', fullscreenVideo: 'videoFit', fullscreenControls: 'controlsFit', fullscreenGrid: 'gridFit',
-            panelBelow: 'belowFit', dragRest: 'dragRest', theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', pageOrder: 'orderFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit', seekAcross: 'acrossFit'
+            panelBelow: 'belowFit', dragRest: 'dragRest', theatreChat: 'theatreFit', theatreVideo: 'theatreVideoFit', pageOrder: 'orderFit', watchColumn: 'columnFit', chatFit: 'chatFit', touchControls: 'touchFit', controlPlaces: 'placesFit', panelButtons: 'panelFit', seekAcross: 'acrossFit', liveBar: 'liveBar'
         };
         const ANYWHERE = ['dragRest', 'touchControls', 'controlPlaces'];
         const MENU = ['menuLook', 'menuOrder', 'menuColumns', 'menuSheet', 'menuCentre', 'menuOutside', 'menuClose', 'volumeSlider'];
-        const IN_FULLSCREEN = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons', 'seekAcross'];
+        const IN_FULLSCREEN = ['panelBelow', 'fullscreenChat', 'fullscreenPlaylist', 'fullscreenPanel', 'fullscreenVideo', 'fullscreenControls', 'fullscreenGrid', 'panelButtons', 'seekAcross', 'liveBar'];
         // The copy has little room: only those that can work where the page is now.
         const isOfInterest = (name) => ANYWHERE.includes(name) || IN_FULLSCREEN.includes(name) === isInFullscreen();
         function describeCorrections() {
