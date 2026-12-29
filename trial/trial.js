@@ -42,6 +42,7 @@
     let pageCompare = null;
     let exportAll = null;
     let note = null;
+    let noteCause = null;
     let swipedAt = -Infinity; // the last swipe that this extension has judged to leave fullscreen
     window.YouTubeNarrowViewTrial = {
         // Observes as much as the product: more would repair what is looked for.
@@ -57,6 +58,7 @@
         timeProbe(probe) {
             let start = 0;
             return (name, detail) => {
+                if (name === 'event') noteCause?.(detail);
                 if (name === 'measure-start') start = window.performance.now();
                 if (name === 'measured') noteCost?.('runtimeRead', window.performance.now() - start);
                 return probe(name, detail);
@@ -224,6 +226,7 @@
         let seenTimer = null;
         let change = null; // { kind, t } of fullscreen, until the corrections are at rest
         note = (kind, detail) => log.note(now(), kind, detail);
+        noteCause = log.cause;
 
         // A reading that fails is counted, and holds up nothing.
         function timed(kind, take) {

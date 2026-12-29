@@ -76,6 +76,7 @@
         const menus = new Map(); // the latest of each arrangement and level
         const buttons = new Map(); // the button of that menu: the latest of each arrangement and moment
         const slow = []; // the last times that the page could not answer, beside the events: they are many
+        const causes = {}; // what has asked for a measurement -> how often; several can share one
         const costs = {}; // what was read -> [times, sum, longest] in ms
         let droppedEvents = 0;
         let failedReads = 0;
@@ -117,10 +118,11 @@
                 slow.push(`${t} ${duration}`);
                 if (slow.length > MAX_SLOW) slow.shift();
             },
+            cause(name) { causes[name] = (causes[name] ?? 0) + 1; },
             failed() { failedReads += 1; },
             note: (t, kind, detail) => push(t, kind, detail),
             describe: () => ({
-                layouts: layouts.list(), controls: controls.list(), menus: [...menus.values()], buttons: [...buttons.values()], events: events.map((event) => [...event]), slow: [...slow],
+                layouts: layouts.list(), controls: controls.list(), menus: [...menus.values()], buttons: [...buttons.values()], events: events.map((event) => [...event]), slow: [...slow], causes: { ...causes },
                 dropped: { layout: layouts.dropped, controls: controls.dropped, events: droppedEvents }, failedReads,
                 costMs: Object.fromEntries(Object.entries(costs).map(([kind, values]) => [kind, values.map((value) => Math.round(value * 10) / 10)]))
             })

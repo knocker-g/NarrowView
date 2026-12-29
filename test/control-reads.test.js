@@ -553,8 +553,9 @@ test('what went wrong on the way, and how long the page takes, are told without 
     page.video.attributes.style = 'width: 732px;';
     page.window.emit('resize');
     page.wait();
-    const { costMs, events, slow } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, []));
+    const { costMs, events, slow, causes } = JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-0123456789' }, []));
     assert.deepEqual([costMs.longtask, costMs.enterToRest[0], costMs.runtimeRead[0] > 0], [[1, 180.4, 180.4], 1, true]);
+    assert.ok(causes.resize === 1 && causes.fullscreenchange === 1, JSON.stringify(causes));
     const lines = events.map((line) => line.split(' ').slice(1).join(' '));
     assert.ok(lines.includes('fullscreen enter') && !lines.some((line) => /longtask/.test(line)), lines.join());
     assert.match(slow.join(), /^\d+ 180$/, 'beside the events, which they would push out');
