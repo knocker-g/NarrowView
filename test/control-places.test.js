@@ -419,8 +419,10 @@ test('the style sheet: a strip that is drawn up is seen whole, by its own height
     assert.deepEqual(rules.map(([, body]) => /--ynv-strip: (\d+)px/.exec(body)?.[1]), ['90', '135', undefined]);
     assert.ok(rules[1][0].includes('.ytp-big-mode'));
     assert.match(rules[2][1], /height: var\(--ynv-strip\);[\s\S]*scale: min\(1, tan\(atan2\(100cqh, var\(--ynv-strip\)\)\)\);/);
+    // It asks for nothing that is judged anew with every message over the picture.
+    assert.equal((css.match(/:has\(/g) ?? []).length, 2, 'those of the large button only');
     // A tap is over before the buttons go.
-    const [, gone] = /:has\(> \.ytp-chrome-bottom > \.ytp-progress-bar-container\.ytp-drag\)[^{}]*\{([^}]*)\}/.exec(css);
+    const [, gone] = /\.ytp-progress-bar-container\.ytp-drag ~ \.ytp-chrome-controls,[^{}]*\.ytp-progress-bar-hover:not[^{}]*\{([^}]*)\}/.exec(css);
     assert.deepEqual(gone.split(';').map((line) => line.trim()).filter(Boolean), ['opacity: 0 !important', 'transition: opacity .1s linear .2s !important']);
 });
 

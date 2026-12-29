@@ -57,8 +57,10 @@
     }
 
     /* While a finger is on the bar the strip comes up from under it, over the buttons. They go
-       out of sight, later than a tap takes, and are back with the end of the page's own state. */
-    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active):has(> .ytp-chrome-bottom > .ytp-progress-bar-container.ytp-drag) :is(.ytp-chrome-bottom .ytp-chrome-controls, .ytp-fullscreen-quick-actions, .ytp-playlist-menu-button) {
+       out of sight, later than a tap takes, and are back with the end of the page's own states: that
+       of the bar, and for those outside of its box that of the player. */
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom > .ytp-progress-bar-container.ytp-drag ~ .ytp-chrome-controls,
+    #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]).ytp-progress-bar-hover:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) :is(.ytp-fullscreen-quick-actions, .ytp-playlist-menu-button) {
         opacity: 0 !important;
         transition: opacity .1s linear .2s !important;
     }
