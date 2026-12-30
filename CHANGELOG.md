@@ -8,6 +8,7 @@ Not released yet.
 - The seek bar runs along the whole lower edge beside a panel, so every part of a video can be reached.
 - YouTube’s own preview for the seek bar lies over the panel beside the video. Its previews and its strip of pictures are seen whole, also while you draw the strip up.
 - Beside a panel, a live stream that cannot be moved shows no seek bar.
+- When the next video starts, the player keeps its arrangement. YouTube’s own row of buttons no longer appears for a moment.
 - A clear swipe down on the picture leaves fullscreen. Scrolling the settings menu or moving a control no longer does.
 - A page that YouTube's own drag of the player has left moved down is put back in its place.
 - Larger player buttons for touch. The settings menu is laid out for a phone and closes with ×, and in fullscreen also with a tap outside it. Autoplay has its own button.
@@ -19,6 +20,7 @@ Not released yet.
 - パネルを開いていても、シークバーが画面の下端を端から端まで通り、動画のどこへでも移動できます。
 - シーク中の YouTube のプレビューは横のパネルの前に出ます。プレビューも、上へ引いた時の画像の帯も、全体が見えます。
 - パネルを開いた全画面では、追いかけ再生のできないライブのシークバーを出しません。
+- 次の動画に変わる時も、プレーヤーの配置を保ちます。元のボタンの並びが一瞬見えることがなくなります。
 - 映像の上で下へはっきりスワイプすると、全画面を終えます。設定メニューのスクロールやボタンの操作では終わらなくなりました。
 - YouTube 自身の引っ張る操作の後に、ページ全体が下がったまま残るずれを戻します。
 - タッチ操作でプレーヤーのボタンが大きくなります。設定メニューはスマートフォン向けの配置になり、×で閉じます。全画面では外側のタップでも閉じます。自動再生を直接切り替えられます。
