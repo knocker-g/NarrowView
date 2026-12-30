@@ -71,6 +71,9 @@
         FEATURE, QUIET_CHECKS_MS,
         needs: 'controlPlaces', // its buttons make room for the bar
         resumes: true,
+        // Whether the next one can be moved is asked as soon as the page tells of it. The mark
+        // that hides a bar (liveBar) does not stay: that one does go by the video.
+        staysForNextVideo: true,
         findBlock, findFailure,
         findStartBlock: ({ touchControls: { places } }) => (places && places !== 'fullscreen' ? 'other-places' : null),
         isForeign: () => true, isOrdinaryPause: () => true, // it changes nothing that it asks for

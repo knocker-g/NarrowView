@@ -117,7 +117,8 @@
     }
 
     const COMMON = {
-        QUIET_CHECKS_MS, isForeign: () => true, isOrdinaryPause: () => true, describeScope, resumes: true
+        QUIET_CHECKS_MS, isForeign: () => true, isOrdinaryPause: () => true, describeScope, resumes: true,
+        staysForNextVideo: true // by the size of the player and by the buttons that are there
     };
     const places = Object.freeze({
         ...COMMON, FEATURE: 'controlPlaces', needs: 'touchControls', findBlock, findStartBlock: () => null, plan, toOperations, findFailure, describeCondition,

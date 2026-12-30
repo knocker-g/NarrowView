@@ -136,6 +136,7 @@
 
     const api = {
         FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isForeign, isOrdinaryPause, canChangeQuietly, plan, toOperations, resumes: true,
+        staysForNextVideo: true, // by the boxes of the player only
         findFailure, describeSituation
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

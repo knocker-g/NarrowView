@@ -286,3 +286,40 @@ test('live bar: where the bar is still seen it is given up, and the others stay'
     assert.ok(page.marks().includes('control-places'));
     assert.deepEqual(page.told, []);
 });
+
+// What says nothing about a video. With each one of a playlist the page's own controls were seen
+// until it had come to rest otherwise.
+test('the next video: all of the controls stay where they are from its first moment, and are judged anew', () => {
+    const MARKS = ['data-ynv-touch-controls', 'data-ynv-open-controls', 'data-ynv-button-hints', 'data-ynv-control-places', 'data-ynv-panel-buttons'];
+    const session = open();
+    const read = () => [...MARKS.map((name) => session.player.getAttribute(name)), session.controlRow.getAttribute('data-ynv-fullscreen-controls'), session.gridButtons.getAttribute('data-ynv-fullscreen-grid'), session.root.getAttribute('data-ynv-seek-across')];
+    const before = read();
+    assert.ok(before.every((value) => value !== null), before.join());
+    const visit = (id, name) => {
+        session.browser.navigate(`https://www.youtube.com/watch?v=${id.repeat(11)}`);
+        assert.deepEqual(read(), before, `${name}: the page has only got another address`);
+        session.wait();
+        assert.deepEqual(read(), before, `${name}: it still names the video before`);
+        session.root.attributes['video-id'] = id.repeat(11);
+        session.window.emit('resize');
+        session.browser.runFrame();
+    };
+    visit('B', 'the next one');
+    assert.deepEqual(read(), before, 'and with the first measurement of it');
+    session.wait();
+    assert.deepEqual(read(), before);
+    // One that cannot be moved: told by the first measurement, not after the page has come to rest.
+    seekBar(session).attributes['aria-disabled'] = 'true';
+    visit('C', 'a live stream');
+    assert.equal(session.root.getAttribute('data-ynv-seek-across'), null);
+    assert.deepEqual([session.player.getAttribute('data-ynv-control-places'), session.told], ['fullscreen', []]);
+    session.browser.navigate('https://www.youtube.com/');
+    assert.ok(read().every((value) => value === null), 'nothing stays when the watch page is left');
+});
+
+test('of the next video nothing is taken over that goes by the video itself', () => {
+    const { FEATURE, POLICIES: [across, bar] } = require('../src/seek-across-policy.js');
+    const video = require('../src/fullscreen-video-policy.js');
+    assert.deepEqual([across.FEATURE, across.staysForNextVideo], [FEATURE, true]);
+    assert.ok(![bar, video].some(({ staysForNextVideo, isStanding }) => staysForNextVideo || isStanding), 'a hidden seek bar, the shape of the picture');
+});

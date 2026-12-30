@@ -61,6 +61,9 @@
         findStartBlock: () => null,
         // None of what blocks it can come from it.
         isForeign: () => true, isOrdinaryPause: () => true, describeScope, resumes: true,
+        // It goes by the player and the finger. Taken off and put back with every video, the
+        // page's own row was seen for a third of a second each time.
+        staysForNextVideo: true,
         canChangeQuietly: (block) => ['player-too-small', 'nothing-folded'].includes(block),
         plan, toOperations, describeSituation,
         // While the page shows something else in these boxes, nothing can be told.
