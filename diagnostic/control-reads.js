@@ -615,6 +615,30 @@
                 `gap:${time && line ? Math.round(line.top - time.top - time.height) : '-'}`
             ];
         };
+        // What the page can leave behind when the finger has gone, and what becomes of it: which of
+        // its own states are still there, whether the main controls are seen and are what a finger
+        // meets at their place, and why a swipe from the picture would be none now.
+        const LEFT_BEHIND = Object.freeze({
+            hover: 'ytp-progress-bar-hover', strip: 'ytp-fine-scrubbing-enable', slide: 'ytp-unified-seek-active', noControls: 'ytp-unified-seek-hide-controls', autohide: 'ytp-autohide'
+        });
+        const MAIN = Object.freeze({
+            settings: '.ytp-settings-button', subtitles: '.ytp-subtitles-button', play: '.ytp-play-button', mute: '.ytp-mute-button', exit: '.ytp-fullscreen-button'
+        });
+        const isStripOpen = () => Boolean(adapter.resolve('player')?.element?.matches(`.${LEFT_BEHIND.strip}`));
+        const readAfterSeek = (player, find) => {
+            const seen = Object.entries(MAIN).map(([name, selector]) => [name, find(selector)]).filter(([, element]) => element && isRendered(element)).map(([name, element]) => {
+                const opacity = [...outwards(element)].reduce((value, part) => value * Number(styleOf(part).opacity ?? 1), 1);
+                const hit = topmost(...middleOf(rectOf(element)));
+                return `${name}=${round(opacity)}/${styleOf(element).visibility === 'hidden' ? 'hidden' : 'shown'}/${hit && element.contains(hit) ? 'own' : 'other'}`;
+            });
+            const left = [find('.ytp-progress-bar-container')?.matches('.ytp-drag') && 'drag',
+                ...Object.entries(LEFT_BEHIND).map(([name, className]) => player?.matches(`.${className}`) && name)].filter(Boolean);
+            const picture = find('video');
+            return [
+                `left:${left.join(',') || '-'}`, `seen:${seen.join(',') || '-'}`,
+                `swipe:${attempt(() => (picture ? adapter.describeSwipeStart({ target: picture }).block ?? 'free' : 'no-picture'), '?')}`
+            ];
+        };
         const readSeek = () => {
             const player = adapter.resolve('player')?.element;
             const root = adapter.resolve('watchRoot')?.element;
@@ -637,7 +661,7 @@
                 `live:${has(time, 'ytp-live') ? 1 : 0}`, `fixed:${find('.ytp-progress-bar-container')?.getAttribute('aria-disabled') === 'true' ? 1 : 0}`,
                 `open:${has(player, 'ytp-fine-scrubbing-enable') ? 1 : 0}`, `big:${has(player, 'ytp-big-mode') ? 1 : 0}`,
                 `panel:${panel ? `${Math.round(panel.getBoundingClientRect().width)}/${page.getComputedStyle(panel).opacity}` : 'none'}`, `across:${root?.getAttribute('data-ynv-seek-across') ? 1 : 0}`,
-                ...readPreviews(player, find)
+                ...readPreviews(player, find), ...readAfterSeek(player, find)
             ].join(' ');
         };
         // Whether the panel beside the player is seen, not only whether it has a box: what hides or
@@ -719,7 +743,7 @@
         const tools = {
             attempt, inOneReading, find, findAll, tokenOf, outwards, styleOf, rectOf, isRendered, compact, readView, readEdges, readRelation, classifyChat, round
         };
-        return { read, readSignature, readSettings, readMenuPhase, readMenuButton, nameOf, readOwnMarks, readInput, readShift, readSeek, readPanel, isOnSeekBar, readBarWidth, tools };
+        return { read, readSignature, readSettings, readMenuPhase, readMenuButton, nameOf, readOwnMarks, readInput, readShift, readSeek, readPanel, isOnSeekBar, isStripOpen, readBarWidth, tools };
     }
 
     window.YouTubeNarrowViewControlReads = { CONTROLS, RIGHT, OWN_MARKS, createControlReads };

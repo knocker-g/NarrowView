@@ -464,7 +464,8 @@
             const told = `${isInFullscreen() ? 'FS' : 'PAGE'} on:${isOnBar ? 'seek-bar' : reads.nameOf(event.target)} fingers:${event.touches?.length ?? 1}`;
             if ((isInFullscreen() || isOnBar) && told !== lastTouch) note('touch', told);
             lastTouch = told;
-            isSeeking = isOnBar;
+            // Also what closes the strip of pictures: what the page leaves behind is seen after that.
+            isSeeking = isOnBar || reads.isStripOpen();
         });
         watch('touchend', () => {
             if (!isSeeking) return;

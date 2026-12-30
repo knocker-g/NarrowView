@@ -662,11 +662,11 @@ test('a touch on the bar, the preview and a judged swipe each have a short copy,
     touch('touchstart', 200, page.video);
     page.exit();
     page.wait();
-    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R5-0123456789' }, [purpose]));
+    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R6-0123456789' }, [purpose]));
     const seek = copy('seek');
     const tell = JSON.stringify(seek);
     assert.ok(seek.events.some((line) => / touch FS on:seek-bar fingers:1$/.test(line)), tell);
-    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ picture:\S+ line:\S+ up:\S+ down:\S+ live:0 fixed:0 open:0 big:0 panel:\S+ across:[01] large:none small:none gap:-$/.test(line)), tell);
+    assert.ok(seek.events.some((line) => / seek bar:-?\d+ box:\S+ lifted:\S+ drag:0 strip:\S+ picture:\S+ line:\S+ up:\S+ down:\S+ live:0 fixed:0 open:0 big:0 panel:\S+ across:[01] large:none small:none gap:- left:\S+ seen:\S+ swipe:\S+$/.test(line)), tell);
     assert.ok(seek.now.swipeExit, tell);
     const gesture = copy('gesture');
     assert.ok(gesture.events.some((line) => / fullscreen exit by:page-or-browser$/.test(line)), JSON.stringify(gesture));
@@ -737,7 +737,7 @@ test('whose the panel is for a finger is asked at nine places, with what has tak
 
 test('how large the previews are drawn, and how far they are cut off, is told by the player or by the screen', () => {
     const page = createPlayer();
-    const told = () => /large:\S+ small:\S+ gap:\S+$/.exec(page.reads.readSeek())[0];
+    const told = () => /large:\S+ small:\S+ gap:\S+/.exec(page.reads.readSeek())[0];
     const { player } = page;
     player.place([0, 0, 600, 411]);
     const large = element('div', ['ytp-storyboard-framepreview-img'], [0, 97, 728, 411]);
@@ -758,15 +758,35 @@ test('how large the previews are drawn, and how far they are cut off, is told by
     assert.match(told(), /^large:364x206\/0 /, 'as it is drawn, and not its box');
 });
 
+test('what the page leaves behind after a seek is told: its states, whether the controls are seen and touched, and why a swipe is none', () => {
+    const page = createPlayer();
+    const { player } = page;
+    const told = () => / left:\S+ seen:\S+ swipe:\S+$/.exec(page.reads.readSeek())[0];
+    const gear = player.querySelector('.ytp-settings-button');
+    assert.match(told(), / left:- seen:\S*settings=1\/shown\/\S+ swipe:\S+$/);
+    player.append(element('div', ['ytp-progress-bar-container', 'ytp-drag'], [12, 380, 576, 5]));
+    player.classes.push('ytp-fine-scrubbing-enable', 'ytp-progress-bar-hover');
+    assert.equal(page.reads.isStripOpen(), true);
+    assert.match(told(), / left:drag,hover,strip /);
+    player.classes = player.classes.filter((name) => !['ytp-fine-scrubbing-enable', 'ytp-progress-bar-hover'].includes(name));
+    gear.parentNode.computed = { ...gear.parentNode.computed, opacity: '0' };
+    page.document.elementsFromPoint = () => [gear, player];
+    assert.equal(page.reads.isStripOpen(), false);
+    assert.match(told(), / left:drag seen:\S*settings=0\/shown\/own/, 'clear, and still what a finger meets');
+    page.document.elementsFromPoint = () => [player];
+    assert.match(told(), /settings=0\/shown\/other/);
+});
+
 test('what the bar of a live stream was judged is in the copy for the bar', () => {
     const { EVENTS_OF } = createLog();
+    assert.match('12 swipe seeking', EVENTS_OF.seek);
     for (const name of ['liveBar', 'seekAcross']) for (const kind of ['seek', 'panel']) assert.match(`12 ${name} APPLIED`, EVENTS_OF[kind]);
 });
 
 test('the copy for the panel alone holds what is seen of it now, how it was judged, and nothing of the video', () => {
     const page = startTrial();
     page.wait();
-    const text = page.controls.exportEvidence({ build: 'P6-7E-R5-0123456789' }, ['panel']);
+    const text = page.controls.exportEvidence({ build: 'P6-7E-R6-0123456789' }, ['panel']);
     const { now, events } = JSON.parse(text);
     assert.match(now.panel, /^panel:/);
     assert.match(now.judged, /^cover:chat chat:OPEN /);
