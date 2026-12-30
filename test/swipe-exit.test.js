@@ -115,10 +115,25 @@ test('on a control, a list, the menu, an advertisement or something of another e
     page.menu.open();
     assert.equal(page.swipe(DOWN), 0, 'menu open');
     page.menu.close();
+    assert.equal(page.swipe(DOWN), 1);
+});
+
+// The page leaves .ytp-drag on its seek bar once the strip of pictures has been opened, until the
+// next ordinary drag. What it does in truth is told by its player and by where the finger came down.
+test('what the page leaves behind on its seek bar keeps no swipe back, and no touch from the page', () => {
+    const page = open();
+    const { player } = page;
     const bar = player.querySelector('.ytp-progress-bar-container');
     bar.classes.push('ytp-drag');
-    assert.equal(page.swipe(DOWN), 0, 'another finger moves along the bar');
-    bar.classes.pop();
+    for (const name of ['ytp-fine-scrubbing-enable', 'ytp-unified-seek-active']) {
+        page.setClass(name, true);
+        assert.equal(page.swipe(DOWN), 0, `${name}: the page still seeks`);
+        assert.equal(press(page, player), false, name);
+        page.setClass(name, false);
+    }
+    assert.equal(page.swipe(DOWN, { target: bar }), 0, 'a finger on the bar itself');
+    assert.equal(press(page, bar), false, 'nor does the page take that one for its own swipe');
+    assert.equal(press(page, player), true, 'the page has the touch on the picture');
     assert.equal(page.swipe(DOWN), 1);
 });
 

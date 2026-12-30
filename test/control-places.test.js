@@ -430,6 +430,11 @@ test('the style sheet: a strip that is drawn up is seen whole, by its own height
     assert.match(rules[2][1], /height: var\(--ynv-strip\);[\s\S]*scale: min\(1, tan\(atan2\(100cqh, var\(--ynv-strip\)\)\)\);/);
     // It asks for nothing that is judged anew with every message over the picture.
     assert.equal((css.match(/:has\(/g) ?? []).length, 2, 'those of the large button only');
+    // The class on the bar stays after the strip: nothing is hidden for it alone.
+    const hidden = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((rule) => rule.split('{')).filter(([selector]) => selector.includes('.ytp-drag'))
+        .flatMap(([selectors]) => selectors.split(/,(?![^(]*\))/)).filter((selector) => selector.includes('.ytp-drag'));
+    assert.equal(hidden.length, 1);
+    assert.match(hidden[0], /\)\.ytp-progress-bar-hover:not\(\.ad-showing\)/);
     // A tap is over before the buttons go.
     const [, gone] = /\.ytp-progress-bar-container\.ytp-drag ~ \.ytp-chrome-controls,[^{}]*\.ytp-progress-bar-hover:not[^{}]*\{([^}]*)\}/.exec(css);
     assert.deepEqual(gone.split(';').map((line) => line.trim()).filter(Boolean), ['opacity: 0 !important', 'transition: opacity .1s linear .2s !important']);

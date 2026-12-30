@@ -163,8 +163,6 @@
         '.ytp-chrome-bottom, .ytp-popup, .ytp-fullscreen-quick-actions, .ytp-fullscreen-grid, .ytp-tooltip, .caption-window, .ytp-ce-element, .ytp-ad-module, .video-ads';
     const MENU_SHOWN = '.ytp-menu-shown, .ytp-settings-shown';
     const SEEKING = '.ytp-unified-seek-active, .ytp-fine-scrubbing-enable';
-    // While a finger is on the bar the page tells it there.
-    const SEEK_DRAG = '.ytp-drag';
     // How the page names what it has put into its player. Anything else there is not its own.
     const PAGE_PART = /(?:^| )(?:ytp|yt|ytd|html5|iv|video|annotation|caption)-/;
     const OTHER_CONTROLS = 'button, a, input, select';
@@ -614,8 +612,11 @@
         }
 
         // What the page does in its player that a finger on the picture could be for.
+        // Its .ytp-drag on the seek bar is no sign of that: it stays when the strip of pictures has been
+        // opened, and after it is closed. It is asked for with one finger down only, and that one is
+        // known by where it came down: on the bar it is on a control, and never on the picture.
         function findBusy(player) {
-            if (player.matches(SEEKING) || player.querySelector(SEEK_BAR)?.matches(SEEK_DRAG)) return 'seeking';
+            if (player.matches(SEEKING)) return 'seeking';
             if (player.matches(SET_ASIDE) || player.matches(GRID_OPEN)) return 'page-shows-something-else';
             const settings = player.querySelector(TOUCH_BUTTONS.settings);
             return player.matches(MENU_SHOWN) || settings?.getAttribute(MENU_OPEN) === 'true' ? 'menu-open' : null;
