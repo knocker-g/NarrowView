@@ -37,9 +37,9 @@ test('the trial has no more access than the product, and corrects with exactly i
 });
 
 test('the trial ZIP is reproducible, rooted at its manifest and complete', () => {
-    const { buildId, files, zip } = build('P6-7E-R6');
-    assert.ok(zip.equals(build('P6-7E-R6').zip));
-    assert.match(buildId, /^P6-7E-R6-[0-9a-f]{10}$/);
+    const { buildId, files, zip } = build('P6-7E-R8');
+    assert.ok(zip.equals(build('P6-7E-R8').zip));
+    assert.match(buildId, /^P6-7E-R8-[0-9a-f]{10}$/);
     assert.equal(files[0][0], 'manifest.json');
     assert.equal(files[0][1].toString('utf8'), read('trial/manifest.json'));
     const expected = trial.content_scripts.flatMap(({ css = [], js }) => [...css, ...js]);
@@ -228,7 +228,7 @@ test('the transition copy tells which measurement has brought it back, and other
 test('the product trial is the product without diagnosis, apart from its name and version', () => {
     const { buildId, files, zip } = buildProductTrial();
     assert.ok(zip.equals(buildProductTrial().zip));
-    assert.match(buildId, /^P6-7E-R6-product-[0-9a-f]{10}$/);
+    assert.match(buildId, /^P6-7E-R8-product-[0-9a-f]{10}$/);
     const [[, manifest], ...rest] = files;
     const [, ...released] = buildProduct().files;
     assert.deepEqual(rest.map(([name]) => name), released.map(([name]) => name));
@@ -241,7 +241,7 @@ test('the product trial is the product without diagnosis, apart from its name an
     assert.notEqual(name, product.name);
     assert.notEqual(version, released_);
     // The trial with diagnosis corrects with the same bytes.
-    const diagnosed = new Map(build('P6-7E-R6').files);
+    const diagnosed = new Map(build('P6-7E-R8').files);
     for (const [file, data] of rest.filter(([file]) => /^src\/(?!content\.js)/.test(file))) {
         assert.ok(diagnosed.get(file)?.equals(data), file);
     }
