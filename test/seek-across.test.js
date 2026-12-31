@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadProduct } = require('./fixtures/product-page.js');
-const { allowWrites } = require('./fixtures/fake-browser.js');
+const { FakeElement, allowWrites } = require('./fixtures/fake-browser.js');
 const { UPRIGHT, createTouchPage } = require('./fixtures/touch-page.js');
 const policy = require('../src/seek-across-policy.js');
 
@@ -79,6 +79,52 @@ test('where it has no effect, or a touch does not reach the bar, everything is a
         assert.ok(marks.includes('control-places') && marks.includes('touch-controls'), 'the others stay');
         assert.deepEqual(told, []);
     }
+});
+
+// The next video of a playlist, with something on the bar at the moment when it is checked.
+function goOnUnder(getCover) {
+    const page = open();
+    assert.equal(page.isMarked(), true);
+    page.input.cover = getCover(page);
+    page.browser.navigate('https://www.youtube.com/watch?v=BBBBBBBBBBB');
+    page.wait();
+    page.root.attributes['video-id'] = 'BBBBBBBBBBB';
+    again(page);
+    return { page, under: page.isMarked() };
+}
+const uncover = (page) => { page.input.cover = null; again(page); return page.isMarked(); };
+
+test('what lay on the bar for a moment and has gone is no reason to stay away from it', () => {
+    const { page, under } = goOnUnder(() => new FakeElement('tp-yt-paper-toast'));
+    assert.equal(under, false, 'not under it');
+    let marks = 0;
+    const { setAttribute } = page.root;
+    page.root.setAttribute = function (name, value) { if (name === MARK) marks += 1; return setAttribute.call(this, name, value); };
+    for (let count = 0; count < 6; count += 1) again(page);
+    assert.deepEqual([page.isMarked(), marks], [false, 0], 'not tried while it stays');
+    assert.equal(uncover(page), true);
+    again(page);
+    assert.deepEqual([page.isMarked(), marks, page.told], [true, 1, []]);
+});
+
+test('what is of the watch page itself, and lies there, is no passing message', () => {
+    const { page, under } = goOnUnder(({ chat }) => chat);
+    assert.deepEqual([under, uncover(page)], [false, false]);
+});
+
+test('while the page is a picture of itself nothing is told, and nothing is taken away', () => {
+    const { page, under } = goOnUnder(({ document }) => document.documentElement);
+    assert.deepEqual([under, uncover(page)], [true, true]);
+});
+
+test('rules: only what is not of the watch page is waited for, and only until it has gone', () => {
+    const under = (isCovered) => snapshotOf({ seekState: { reached: 0, isCovered } });
+    const cause = (failure, isCovered) => policy.describeCause(null, [policy.describeFailure(failure, null, under(isCovered))]);
+    assert.deepEqual([cause('not-reached', true), cause('not-reached', false), cause('not-reached', null), cause('panel-on-seek-bar', true), cause('button-on-seek-bar', true)], [{}, null, null, null, null]);
+    assert.deepEqual([false, true, null].map((isCovered) => policy.findImprovement(under(isCovered), {})), ['uncovered', null, null]);
+    const situation = (seekState) => policy.describeSituation(snapshotOf({ seekState }));
+    assert.notEqual(situation({ isAcross: false, isCovered: true }), situation({ isAcross: false, isCovered: false }), 'noticed');
+    assert.equal(situation({ isCovered: true }), situation({ isCovered: null }), 'nothing is looked for while it works');
 });
 
 // --- the rules ---

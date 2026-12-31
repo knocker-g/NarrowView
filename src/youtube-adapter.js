@@ -122,6 +122,7 @@
     // The states of the watch page that seek-across.css asks for, besides the mark.
     const BESIDE_PANEL = Object.freeze(['fullscreen', 'squeezeback', 'panel-expanded']);
     const LANDSCAPE = '(orientation: landscape)';
+    const ACROSS_CENTRE_PX = 24; // of the bar, from the lower edge (seek-across.css)
     const LIVE = '.ytp-live';
     const NOT_STARTED = '.unstarted-mode, .cued-mode';
     const LIVE_BAR_MARKER = 'data-ynv-live-bar';
@@ -587,28 +588,36 @@
 
         // Whether the page lets a finger move along its bar, whether that goes across the screen
         // now (seek-across.css), and at how many of two places it is there for a touch: in the
-        // middle of the part beside the player, and at its end. Besides that, what the page says of
-        // a live stream: its time has a class for one, and not while it shows something else.
+        // middle of the part beside the player, and at its end. While the page is replaced by a
+        // picture of itself (a view transition, as when another video comes) only the document is
+        // found at any place, and nothing can be told. isCovered: what is on both places, also
+        // where the bar would go, is not of the watch page (a message of the browser or the page).
+        // Besides that, what the page says of a live stream: its time has a class for one, and not
+        // while it shows something else.
         function readSeek(root, player, bar) {
             const seekBar = bar.querySelector(SEEK_BAR);
             if (!seekBar) return null;
-            const isAcross = root.getAttribute(ACROSS_MARKER) !== null && BESIDE_PANEL.every((name) => root.getAttribute(name) !== null) &&
+            const canBeAcross = BESIDE_PANEL.every((name) => root.getAttribute(name) !== null) &&
                 isSized(player) && player.getAttribute('data-ynv-control-places') === 'fullscreen' && !player.matches(SET_ASIDE) &&
                 window.matchMedia(LANDSCAPE).matches;
+            const isAcross = canBeAcross && root.getAttribute(ACROSS_MARKER) !== null;
             const seek = {
                 isSeekable: seekBar.getAttribute('aria-disabled') !== 'true', isAcross,
                 isLive: Boolean(bar.querySelector(TIME_DISPLAY)?.matches(LIVE)), isStarted: !player.matches(NOT_STARTED),
                 isUnseen: root.getAttribute(LIVE_BAR_MARKER) === null ? null : window.getComputedStyle(seekBar).visibility === 'hidden'
             };
-            if (!isAcross || player.matches(AUTO_HIDDEN) || player.matches(MENU_SHOWN)) return { ...seek, reached: null };
+            if (!canBeAcross || (isAcross && (player.matches(AUTO_HIDDEN) || player.matches(MENU_SHOWN)))) return { ...seek, reached: null, isCovered: null };
             const { left, top, width, height } = boxOf(seekBar);
             const frame = boxOf(player);
             const end = left + width;
-            const isReached = (x) => {
-                const topmost = document.elementsFromPoint(x, top + height / 2).find((candidate) => !isOwnOverlay(candidate));
-                return Boolean(topmost) && seekBar.contains(topmost);
+            const y = isAcross ? top + height / 2 : frame.top + frame.height - ACROSS_CENTRE_PX;
+            const found = [(frame.left + frame.width + end) / 2, end - 2]
+                .map((x) => document.elementsFromPoint(x, y).find((candidate) => !isOwnOverlay(candidate)) ?? null);
+            if (found.includes(document.documentElement)) return { ...seek, reached: null, isCovered: null };
+            return {
+                ...seek, reached: isAcross ? found.filter((topmost) => topmost && seekBar.contains(topmost)).length : null,
+                isCovered: found.every((topmost) => topmost && !root.contains(topmost))
             };
-            return { ...seek, reached: [(frame.left + frame.width + end) / 2, end - 2].filter(isReached).length };
         }
 
         // What the page does in its player that a finger on the picture could be for.

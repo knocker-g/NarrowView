@@ -82,13 +82,19 @@
         describeScope: (snapshot) => findCover(snapshot).name ?? null,
         settlesWithPart: true, // another panel is only fitted into the box after it has come
         describeCondition,
+        // A message that lay on the bar for a moment goes, and nothing else had been wrong. What
+        // is of the watch page, or stays, is no such thing.
+        describeFailure: (failure, before, { touchControls: { seek } }) => ({ isCovered: failure === 'not-reached' && seek.isCovered === true }),
+        describeCause: (page, failures) => (failures.some(({ isCovered }) => isCovered) ? {} : null),
+        findImprovement: ({ touchControls: { seek } }) => (seek?.isCovered === false ? 'uncovered' : null),
         plan: () => ({}),
         toOperations: () => [{ target: 'watchRoot', kind: 'attribute', name: 'data-ynv-seek-across', value: 'active' }],
         describeSituation(snapshot) {
             const { identity, clientViewport, elements, touchControls } = snapshot;
             const { name = null, rect = null } = findCover(snapshot);
             return JSON.stringify([identity.rootKey, clientViewport.width, clientViewport.height, name, box(rect),
-                box(elements.player.rect), box(elements.controlBar?.rect), touchControls?.places ?? null, touchControls?.isSetAside ?? null, touchControls?.seek?.isSeekable ?? null]);
+                box(elements.player.rect), box(elements.controlBar?.rect), touchControls?.places ?? null, touchControls?.isSetAside ?? null, touchControls?.seek?.isSeekable ?? null,
+                touchControls?.seek?.isAcross ? null : touchControls?.seek?.isCovered ?? null]);
         }
     };
     const LIVE_BAR = Object.freeze({

@@ -53,6 +53,8 @@ function addPlaces(page, input) {
     const { elementsFromPoint } = page.browser.document;
     page.browser.document.elementsFromPoint = (x, y) => {
         const [top, left, width] = buttons.seekBar.rect ?? [0, 0, 0];
+        // A message over the page, there or not wherever the bar is.
+        if (input.cover && y >= page.browser.document.clientHeight - 40) return [input.cover];
         return isAcross() && y >= top - 24 && x >= left && x <= left + width ? [input.isBarCovered ? chat : buttons.seekBar] : elementsFromPoint(x, y);
     };
 
