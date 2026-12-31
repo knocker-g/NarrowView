@@ -224,12 +224,22 @@
     /* --- explanations of buttons --- */
 
     /* The page uses one box for these, for the time and the picture while seeking, and for
-       the next video. Those have classes of their own and stay. An explanation has a key
-       ("K"), or it is that of a button, from which the page takes the text away meanwhile
-       (autoplay is on or off, settings and cast are told by that alone).
-       What tells a result is not hidden from assistive technology, and stays. */
-    #movie_player[data-ynv-button-hints].ytp-touch-mode:not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style):has(.ytp-tooltip-keyboard-shortcut:not(:empty)),
-    #movie_player[data-ynv-button-hints].ytp-touch-mode:not(.ytp-probably-keyboard-focus):has(.ytp-chrome-controls .ytp-button:is([data-title-no-tooltip], .ytp-autonav-toggle, .ytp-settings-button, .ytp-remote-button):not([data-tooltip-title])) .ytp-tooltip[aria-hidden="true"]:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) {
+       the next video. It shows an explanation when a button is pointed at or gets the focus,
+       and takes it away when that ends. After a finger neither ends: it stays after the
+       settings have been closed, and when the controls are hidden, which is also when the page
+       forgets that there was a finger.
+       An explanation is what the page hides from assistive technology in there, whose
+       button has said it already. What tells a result is not hidden, and stays. So does the
+       next video, for as long as its button is shown, and what belongs to the seek bar. */
+    #movie_player[data-ynv-button-hints].ytp-delhi-modern:is(.ytp-touch-mode, .ytp-autohide):not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) > .ytp-tooltip-text-wrapper[aria-hidden="true"],
+    #movie_player[data-ynv-button-hints].ytp-delhi-modern.ytp-autohide:not(.ytp-probably-keyboard-focus) .ytp-tooltip.ytp-text-detail.ytp-preview:not(.ytp-tooltip-progress-bar-style) {
+        visibility: hidden !important;
+    }
+}
+
+/* Where nothing can point without touching, also when the page shows its controls by itself. */
+@media (pointer: coarse) and (any-hover: none) {
+    #movie_player[data-ynv-button-hints].ytp-delhi-modern:not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) > .ytp-tooltip-text-wrapper[aria-hidden="true"] {
         visibility: hidden !important;
     }
 }

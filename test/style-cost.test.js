@@ -49,8 +49,7 @@ test('the root of the page is never asked for what is in it', () => {
     }
 });
 
-test('what is asked for is there, and not what is missing; but for one, in the row of the buttons', () => {
+test('what is asked for is there, and not what is missing', () => {
     const missing = all.filter(({ parts }) => parts.some(({ inside }) => inside.includes(':not(')));
-    assert.deepEqual([...new Set(missing.map(({ name }) => name))], ['touch-controls.css']);
-    for (const { selector } of missing) assert.match(selector, /^#movie_player\[data-ynv-button-hints\]\.ytp-touch-mode/);
+    assert.deepEqual(missing.map(({ name, selector }) => `${name}: ${selector}`), []);
 });
