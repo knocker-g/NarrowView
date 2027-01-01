@@ -273,13 +273,28 @@ test('rules: the limits', () => {
     assert.equal(typeof touch.describeSituation({ ...snapshotOf(), elements: {}, touchControls: undefined }), 'string');
 });
 
+test('the explanations: the page has the mark while the player has it, and nothing else', () => {
+    const session = open();
+    const marksOf = ({ attributes }) => Object.keys(attributes).filter((name) => name.startsWith('data-ynv-'));
+    const ofPage = () => marksOf(session.document);
+    assert.deepEqual(ofPage(), ['data-ynv-button-hints']);
+    session.visit('B');
+    assert.deepEqual([ofPage(), session.document.writes], [['data-ynv-button-hints'], 1], 'it stays for the next video');
+    session.input.isFinger = false;
+    session.change();
+    assert.deepEqual([ofPage(), session.ours()], [[], []]);
+    assert.deepEqual(marksOf(open({ isFinger: false }).document), []);
+    assert.deepEqual(marksOf(open({ missing: 'src/touch-controls-policy.js' }).document), []);
+});
+
 test('the style sheet: only under a finger, only what is marked, and never what the page seeks by', () => {
     const css = fs.readFileSync(path.join(__dirname, '../src/touch-controls.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const media = [...css.matchAll(/@media ([^{]+)\{/g)].map(([, query]) => query.trim());
     assert.deepEqual(media, ['(pointer: coarse)', '(pointer: coarse) and (any-hover: none)', '(pointer: coarse) and (max-width: 721.98px) and (orientation: portrait)', '(pointer: coarse) and (orientation: portrait)']);
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*:[^{}]*)\}/g)].map(([, selector, body]) => [selector.replace(/@media[^{]*\{/, '').trim(), body]);
     assert.ok(rules.length > 15);
-    for (const [selector, body] of rules) {
+    const OF_PAGE = ':root:fullscreen[data-ynv-button-hints] ytd-app:hover yt-tooltip[aria-hidden="true"] > :is(.ytTooltipContainerPlayerTooltipContent, .ytTooltipContainerPlayerTooltipContentBlurred)';
+    for (const [selector, body] of rules.filter(([selector]) => selector !== OF_PAGE)) {
         const parts = selector.split(/,(?![^(]*\))/).map((part) => part.trim());
         for (const part of parts) assert.match(part, /#movie_player(\[data-ynv-(touch-controls|open-controls|button-hints|theatre-button)\]|:is\(\[data-ynv-open-controls\], \[data-ynv-control-places\]\))/, part);
         // The page turns a touch into a time by the width of the bar.
@@ -287,13 +302,18 @@ test('the style sheet: only under a finger, only what is marked, and never what 
         assert.doesNotMatch(selector.replaceAll('.ytp-text-detail.ytp-preview:not(', ':not('), /ytp-ad-|caption|ytp-preview(?!\))|:not\(\.ytp-tooltip\)/, selector);
     }
     const hidden = rules.filter(([, body]) => /display: none|visibility: hidden/.test(body)).map(([selector]) => selector);
+    // The page's own box for the buttons of the video, which is not in the player: only where
+    // nothing can point without touching, and when the page has been touched.
+    assert.equal(hidden.splice(3, 1)[0], OF_PAGE);
+    assert.match(css, /@media \(pointer: coarse\) and \(any-hover: none\) \{[^@]*yt-tooltip/);
+    assert.equal(rules.filter(([selector]) => selector.includes('yt-tooltip')).length, 1);
     assert.equal(hidden.length, 4, 'a button that unfolds nothing, an explanation twice, and the theatre mode while it is off');
     const unfolding = hidden.shift();
     assert.match(unfolding, /^:root .*\[data-ynv-open-controls\]\[data-ynv-expand-button\]\.ytp-xsmall-width-mode .*\.ytp-expand-right-bottom-section-button$/);
     assert.match(hidden[2], /:is\(\[default-layout\], \[is-single-column\]\):not\(\[theater\]\):not\(\[fixed-panels\]\)/);
     // An explanation: what the page hides from assistive technology within its box, by no word of
     // it. Never what belongs to the seek bar, and nothing for who uses a keyboard.
-    const [touched, next, always] = [...hidden[0].split(',\n').map((part) => part.trim()), hidden[1]];
+    const [touched, next, always] = [...hidden[0].split(/,\r?\n/).map((part) => part.trim()), hidden[1]];
     const TEXT = '.ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) > .ytp-tooltip-text-wrapper[aria-hidden="true"]';
     const player = '#movie_player[data-ynv-button-hints].ytp-delhi-modern';
     assert.equal(touched, `${player}:is(.ytp-touch-mode, .ytp-autohide):not(.ytp-probably-keyboard-focus) ${TEXT}`);

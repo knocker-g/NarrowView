@@ -176,6 +176,7 @@ function createTouchPage({ controls = {}, ...options } = {}) {
     const page = createFullscreenPage({ connect: false, panel: {}, controls: { left: ['previous', 'play', 'next', 'mute', 'time'], ...controls }, ...options });
     const { player, window, document } = page;
     allowWrites(player);
+    allowWrites(document); // the root of the page has a mark too, for what is outside of the player
     const media = { '(pointer: coarse)': () => input.isFinger, '(orientation: landscape)': () => document.clientWidth > document.clientHeight };
     window.matchMedia = (query) => ({ matches: media[query]?.() ?? false });
     const find = (name) => player.querySelector(`.ytp-${name}-button`);

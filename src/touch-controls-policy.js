@@ -7,7 +7,7 @@
 // buttonHints     no explanation of a button when it is touched
 // theatreButton   on a phone held upright only as the way out of the theatre mode
 //
-// Each is one mark on the player, and touch-controls.css does the rest: nothing of the
+// Each is a mark on the player, and touch-controls.css does the rest: nothing of the
 // page is moved, copied or pressed. They do not need each other.
 (function (global) {
     const TOLERANCE_PX = 1.5;
@@ -90,7 +90,8 @@
             ],
             findFailure: ({ touchControls }) => (touchControls.isFolded && !touchControls.isFullscreenShown ? 'not-effective' : null)
         }),
-        describePolicy('buttonHints', { toOperations: () => [mark('button-hints')] }),
+        // Also on the page, which has the explanations of its own buttons outside of the player.
+        describePolicy('buttonHints', { toOperations: () => [mark('button-hints'), { ...mark('button-hints'), target: 'page' }] }),
         describePolicy('theatreButton', { findMore: findOtherThanUpright, toOperations: () => [mark('theatre-button')] }),
         // The button that unfolds the rest, where nothing would come, or the switch for autoplay
         // alone, which is there itself then: touch-controls.css shows the others without it, and

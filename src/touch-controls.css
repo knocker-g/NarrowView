@@ -242,6 +242,17 @@
     #movie_player[data-ynv-button-hints].ytp-delhi-modern:not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) > .ytp-tooltip-text-wrapper[aria-hidden="true"] {
         visibility: hidden !important;
     }
+
+    /* The buttons for the video in fullscreen (likes, share, more) are not of the player but of
+       the page, which has one box for their explanations, outside of the player. It comes and
+       stays in the same way, and never tells a result. The same box in its other looks is for
+       buttons elsewhere, and is left alone.
+       It is only there for a finger when the page has been touched (:hover), and so stays for a
+       keyboard until then. What the player knows of that is not asked for: a :has() around all
+       of the page is answered again for each message of a chat (measured in Chrome 159). */
+    :root:fullscreen[data-ynv-button-hints] ytd-app:hover yt-tooltip[aria-hidden="true"] > :is(.ytTooltipContainerPlayerTooltipContent, .ytTooltipContainerPlayerTooltipContentBlurred) {
+        visibility: hidden !important;
+    }
 }
 
 /* --- the theatre mode on a phone held upright --- */

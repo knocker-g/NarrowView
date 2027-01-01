@@ -43,9 +43,9 @@ test('nothing without a name to the right of what is asked for', () => {
     }
 });
 
-test('the root of the page is never asked for what is in it', () => {
+test('the root of the page, or its one box for everything, is never asked for what is in it', () => {
     for (const { name, selector, parts } of all) {
-        for (const { before } of parts) assert.doesNotMatch(lastOf(before), /^(?::root|html|body)/, `${name}: ${selector}`);
+        for (const { before } of parts) assert.doesNotMatch(lastOf(before), /^(?::root|html|body|ytd-app)/, `${name}: ${selector}`);
     }
 });
 
