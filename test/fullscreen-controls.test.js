@@ -569,8 +569,47 @@ test('rules: when the button is in the way, and where it goes', () => {
         assert.deepEqual([findBlock(hidden), findStartBlock(hidden), plan(hidden), findFailure(hidden)], [null, 'button-hidden', null, null]);
         assert.equal(plan(hidden, values), values, 'as it was');
     }
-    assert.equal(findBlock(snapshotOf({ view: [411, 923] })), 'not-landscape');
     assert.equal(findBlock(snapshotOf({ player: box(500, 0, 521.4, 411.4) })), 'player-outside-viewport');
+});
+
+test('rules: held upright, where the controls have no places for a finger, it leaves the time too', () => {
+    const { plan, findBlock, findStartBlock, findFailure } = gridPolicy;
+    // A video above the chat, 411 wide. The page lifts its bar by a part of the recommendations.
+    const upright = (lift, grid = null, { width = 411, height = 231 } = {}) => {
+        const [low, middle] = [height - lift, width / 2 - 24];
+        return snapshotOf({
+            view: [width, 823], player: box(0, 0, width, height), bar: box(12, low - 72, width - 24, 72), right: box(width - 160, low - 48, 148, 48),
+            left: [{ left: 12, top: low - 48, width: 48, height: 48 }, { left: 112, top: low - 48, width: 121, height: 48 }],
+            grid: grid ?? box(middle, low - 59, 48, 48)
+        });
+    };
+    const placeOf = (snapshot) => {
+        assert.deepEqual([findBlock(snapshot), findStartBlock(snapshot)], [null, null]);
+        const { x, y, value } = plan(snapshot);
+        const { left, top } = snapshot.elements.gridButton.rect;
+        assert.equal(value, 'upright');
+        return [left + x, top + y];
+    };
+    assert.equal(findFailure(upright(70)), 'not-effective', 'where the page has it, on the time');
+    // 89 to the bar: 37 above it, and the left end belongs to the button that unfolds the others.
+    assert.deepEqual(placeOf(upright(70)), [181.5, 4]);
+    assert.equal(findFailure(upright(70, box(181.5, 4, 48, 48))), null);
+    // With less it comes closer to the seek bar, but not onto it, and stays in the player.
+    assert.deepEqual(placeOf(upright(78)), [181.5, 0]);
+    assert.equal(findFailure(upright(78, box(181.5, 0, 48, 48))), null);
+    assert.equal(findFailure(upright(90, box(181.5, 0, 48, 48))), 'not-effective', 'no room at all: as the page has it');
+    // The left end where that is free, as on a screen on its side: from 60 below the upper edge on.
+    assert.deepEqual(placeOf(upright(14)), [12, 60]);
+    assert.deepEqual(placeOf(upright(15)), [181.5, 59]);
+    assert.deepEqual(placeOf(upright(12, null, { width: 320, height: 218 })), [136, 49]);
+    assert.deepEqual(placeOf(upright(0, null, { height: 823 })), [12, 666]);
+    const short = { ...upright(70), playerParts: { ...upright(70).playerParts, left: [{ left: 12, top: 113, width: 20, height: 48 }] } };
+    assert.deepEqual([findStartBlock(short), plan(short)], ['enough-room', null]);
+    // On its side nothing unfolds there: the left end, however low the player is.
+    const across = plan({ ...upright(70), clientViewport: { width: 823, height: 411 } });
+    assert.deepEqual([across.value, 181.5 + across.x, 102 + across.y], ['raised', 12, 4]);
+    // What was in its way on a screen on its side is no reason to stay away here.
+    assert.deepEqual([upright(70), snapshotOf()].map(gridPolicy.describeScope), ['upright', 'across']);
 });
 
 test('the style sheets: only in fullscreen and landscape, only what is marked, never the seek bar', () => {

@@ -11,7 +11,11 @@
 // Where the controls are placed for a finger (control-places-policy.js), what the page
 // shows for the video is at its height. The button then goes into the row above the seek
 // bar, between the time and the way out of fullscreen, or where player-room.js finds a place
-// beside a long time in a narrow player. On a screen held upright only then.
+// beside a long time in a narrow player.
+//
+// On a screen held upright they are not placed where the player is too small for it, as when
+// the page lifts its controls by a part of the recommendations. The time reaches the middle of
+// the row there, so the button goes above the row too.
 //
 // It decides last, by where the other controls are, and none of them depends on it.
 (function (global) {
@@ -28,6 +32,8 @@
     // above its lower edge, which is the upper edge of the bar.
     const SEEK_REACH_PX = 29;
     const ABOVE_PX = SEEK_REACH_PX + GAP_PX;
+    // At the upper left of a small player is the button that unfolds the others (touch-controls.css).
+    const FOLDED_PX = 60;
     const QUIET_CHECKS_MS = Object.freeze([600, 900]);
 
     const right = ({ left, width }) => left + width;
@@ -47,7 +53,6 @@
     function findBlock(snapshot) {
         const { clientViewport: view, elements } = snapshot;
         const player = elements.player.rect;
-        if (isUpright(snapshot) && !snapshot.playerParts.places) return 'not-landscape';
         if (player.left < -TOLERANCE_PX || right(player) > view.width + TOLERANCE_PX) return 'player-outside-viewport';
         if (!hasBox(snapshot) && !snapshot.playerParts.isAutoHidden) return 'no-button';
         // The list is open or moving: the button goes with it.
@@ -77,6 +82,15 @@
         return { left: player.left + (player.width - width) / 2, top: bar.top + below, width, height };
     }
 
+    // At the left end above the row, or in the middle where that end is taken. In the lowest
+    // player the gap to the seek bar gets smaller, and the button stays inside.
+    function findRaised(snapshot, own) {
+        const { player, bar } = readBoxes(snapshot);
+        const top = bar.top - ABOVE_PX - own.height;
+        const isTaken = isUpright(snapshot) && top < player.top + FOLDED_PX;
+        return isTaken ? [0, round(Math.max(top, player.top) - own.top)] : [round(bar.left - own.left), round(top - own.top)];
+    }
+
     function plan(snapshot, applied = null) {
         if (!applied && !hasBox(snapshot)) return null;
         const { player, bar } = readBoxes(snapshot);
@@ -86,7 +100,7 @@
         if (!isInTheWay(own, snapshot, applied ? 2 * GROWTH_PX : GROWTH_PX)) return null;
         const place = places && findGridPlace(findRoom(player, bar), places, own.width, snapshot.elements.rightControls?.rect);
         const [x, y] = place ? [place.left === null ? 0 : round(place.left - own.left), round(place.bottom - bottom(own))]
-            : [round(bar.left - own.left), round(bar.top - ABOVE_PX - bottom(own))];
+            : findRaised(snapshot, own);
         const value = isUpright(snapshot) ? 'upright' : 'raised';
         const isSame = applied && applied.value === value && Math.abs(applied.x - x) < REWRITE_PX && Math.abs(applied.y - y) < REWRITE_PX;
         return isSame ? applied : { x, y, value, own: applied?.own ?? { width: own.width, height: own.height, below: own.top - bar.top } };
@@ -114,6 +128,8 @@
 
     const isForeign = () => true; // it blocks nothing that is asked for here
     const isOrdinaryPause = () => true;
+    // What is in its way with the screen held one way is not there with the other.
+    const describeScope = (snapshot) => (isUpright(snapshot) ? 'upright' : 'across');
     const canChangeQuietly = (block) => ['player-outside-viewport', 'enough-room'].includes(block);
 
     // Only what decides the place. The parts of the left side change all the time.
@@ -124,7 +140,7 @@
     }
 
     const api = {
-        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isForeign, isOrdinaryPause, canChangeQuietly, plan, toOperations, resumes: true,
+        FEATURE, QUIET_CHECKS_MS, findBlock, findStartBlock, isForeign, isOrdinaryPause, canChangeQuietly, describeScope, plan, toOperations, resumes: true,
         staysForNextVideo: true, // by the boxes of the player only
         findFailure, describeSituation
     };
