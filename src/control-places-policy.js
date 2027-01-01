@@ -14,7 +14,7 @@
 // panelButtons    the buttons of the chat and of the playlist, in fullscreen
 (function (global) {
     const { findBlock: findTouchBlock, describeScope } = typeof require === 'function' ? require('./touch-controls-policy.js') : global.YouTubeNarrowViewTouchControlsPolicy;
-    const { findRoom: findPlayerRoom, findNarrow, isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
+    const { findRoom: findPlayerRoom, findNarrow, findGridPlace, isUpright } = typeof require === 'function' ? require('./player-room.js') : global.YouTubeNarrowViewPlayerRoom;
 
     const TOLERANCE_PX = 2;
     const REWRITE_PX = 0.5;
@@ -148,12 +148,19 @@
     }
 
     // At the right end below the seek bar, as high as the other buttons there. In a low player,
-    // which has none there, above the button for fullscreen.
-    const isInRow = (snapshot) => findRoom(snapshot).width < BESIDE_VIDEO_PX - REWRITE_PX;
+    // which has none there, above the button for fullscreen. That is below the settings only where
+    // the player is high enough, and otherwise it is beside that button, in the row.
+    const isInRow = (snapshot) => (snapshot.touchControls.places === 'low' ? findRoom(snapshot).height < LOW_ABOVE_PX
+        : findRoom(snapshot).width < BESIDE_VIDEO_PX - REWRITE_PX);
     const LOW_PX = 97 + BUTTON_PX;
+    const LOW_ABOVE_PX = LOW_PX + BUTTON_PX + 8;
     function findPlaylistPlace(snapshot) {
         const room = findRoom(snapshot);
-        if (snapshot.touchControls.places === 'low') return { left: room.right - BUTTON_PX, top: room.bottom - LOW_PX };
+        if (snapshot.touchControls.places === 'low') {
+            if (!isInRow(snapshot)) return { left: room.right - BUTTON_PX, top: room.bottom - LOW_PX };
+            const row = findGridPlace(room, 'low', BUTTON_PX, snapshot.elements.rightControls?.rect);
+            return { left: room.right - 2 * BUTTON_PX - 8, top: row.bottom - BUTTON_PX };
+        }
         if (isInRow(snapshot)) return { left: room.right - 2 * BUTTON_PX - 8, top: room.bottom - ROW_PX };
         const lift = snapshot.touchControls.seek?.isAcross ? ACROSS_LIFT_PX : 0;
         return { left: room.right - BUTTON_PX, top: room.bottom - 4 - BUTTON_PX - lift };

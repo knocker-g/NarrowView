@@ -379,6 +379,20 @@ test('rules: the chat and the playlist', () => {
     assert.equal(findBlock(at(chat, null, { player: box(0, 0, 299, 360), bar: box(12, 288, 275, 72) })), 'player-too-small');
 });
 
+test('rules: in a low player the playlist is above the button for fullscreen, or beside it where the settings are too close', () => {
+    const { plan, toOperations } = panels;
+    const low = (height, row = null) => plan({
+        clientViewport: { width: 411, height: 823 }, touchControls: { places: 'low', isSized: true, isTouch: true }, panelToggles: { count: 0, pressed: null },
+        elements: { player: box(0, 0, 411, 231), controlBar: box(12, height - 72, 387, 72), rightControls: row, playlistButton: box(300, 20, 48, 48), nativeChat: { status: 'MISSING' } }
+    }).playlist;
+    assert.deepEqual([low(201).isInRow, low(201).place], [false, { left: 351, top: 56 }], '8 below the settings, which end at 48');
+    assert.deepEqual([low(200).isInRow, low(200).place], [true, { left: 295, top: 103 }]);
+    // As high as the buttons there really are, as the one for the recommendations.
+    assert.deepEqual(low(185, box(339, 91, 60, 48)).place, { left: 295, top: 91 });
+    assert.deepEqual(low(185, box(339, 150, 60, 48)).place, { left: 295, top: 88 }, 'that is not yet the row');
+    assert.equal(toOperations({ hasChat: false, playlist: low(200) }).at(-1).value, 'playlist row');
+});
+
 test('the style sheet: only under a finger, only with both marks, and never what the page seeks by', () => {
     const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.deepEqual([...css.matchAll(/@media ([^{]+)\{/g)].map(([, query]) => query.trim()), ['(pointer: coarse)']);
@@ -394,6 +408,15 @@ test('the style sheet: only under a finger, only with both marks, and never what
         else if (!selector.endsWith('.ytp-bezel') && !selector.includes('.ytp-cued-thumbnail-overlay') && !selector.endsWith('.ytp-storyboard-framepreview-img')) assert.doesNotMatch(body, /display: none|visibility: hidden|opacity/, selector);
     }
     assert.equal(TURNED.view[0] > TURNED.view[1], true);
+});
+
+test('the style sheet: where the playlist is in the row, the box of the controls lets a finger through, and the seek bar does not', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const told = [...css.matchAll(/([^{}]+)\{([^{}]*pointer-events[^{}]*)\}/g)].filter(([, selector]) => selector.includes('[data-ynv-panel-buttons~="row"]'))
+        .map(([, selector, body]) => [/places="(\w+)"/.exec(selector)[1], selector.trim().split(' ').at(-1), body.trim()]);
+    assert.deepEqual(told.filter(([place]) => place === 'low'), [
+        ['low', '.ytp-chrome-bottom', 'pointer-events: none;'], ['low', '.ytp-progress-bar-container', 'pointer-events: auto;']
+    ]);
 });
 
 test('the style sheet: the box that the controls stand in keeps the height of the page, in each of its three sizes', () => {

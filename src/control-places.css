@@ -450,6 +450,15 @@
         pointer-events: auto;
     }
 
+    /* And over the button of the playlist, where that is in the row of a low player. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="low"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-panel-buttons~="row"] .ytp-chrome-bottom {
+        pointer-events: none;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="low"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-panel-buttons~="row"] .ytp-chrome-bottom .ytp-progress-bar-container {
+        pointer-events: auto;
+    }
+
     /* --- fullscreen: the page's buttons for the video, below the seek bar --- */
 
     :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-fullscreen-quick-actions {
