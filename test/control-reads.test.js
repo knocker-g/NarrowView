@@ -662,7 +662,7 @@ test('a touch on the bar, the preview and a judged swipe each have a short copy,
     touch('touchstart', 200, page.video);
     page.exit();
     page.wait();
-    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R8-0123456789' }, [purpose]));
+    const copy = (purpose) => JSON.parse(page.controls.exportEvidence({ build: 'P6-7E-R9-0123456789' }, [purpose]));
     const seek = copy('seek');
     const tell = JSON.stringify(seek);
     assert.ok(seek.events.some((line) => / touch FS on:seek-bar fingers:1$/.test(line)), tell);
@@ -786,7 +786,7 @@ test('what the bar of a live stream was judged is in the copy for the bar', () =
 test('the copy for the panel alone holds what is seen of it now, how it was judged, and nothing of the video', () => {
     const page = startTrial();
     page.wait();
-    const text = page.controls.exportEvidence({ build: 'P6-7E-R8-0123456789' }, ['panel']);
+    const text = page.controls.exportEvidence({ build: 'P6-7E-R9-0123456789' }, ['panel']);
     const { now, events } = JSON.parse(text);
     assert.match(now.panel, /^panel:/);
     assert.match(now.judged, /^cover:chat chat:OPEN /);
