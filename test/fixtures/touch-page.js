@@ -8,6 +8,7 @@ const UPRIGHT = Object.freeze({ view: [411.4, 740], player: [0, 56, 411.4, 231.4
 const TURNED = Object.freeze({ view: [923.4, 411.4], player: [0, 56, 640, 360], video: [0, 56, 640, 360], chat: [652, 56, 260, 360] });
 const FOLDED = 'ytp-xsmall-width-mode';
 const PAGE_STATES = Object.freeze(['fullscreen', 'squeezeback', 'panel-expanded']); // of the watch page, beside a panel
+const BESIDE = 'ytp-delhi-horizontal-volume-controls'; // the volume has its slider beside it then
 const SMALL = 528; // the page folds some buttons away in a player that is less wide
 
 // Above the lower edge of the bar: the row of the time and of fullscreen, and the seek bar.
@@ -29,14 +30,18 @@ function addPlaces(page, input) {
         Object.defineProperty(element, 'rect', { get: () => (get ? get() : value) && (isActive() ? getBox(room(), get ? get() : value) : get ? get() : value) });
     };
     const find = (name) => player.querySelector(`.ytp-${name}`);
-    const inMiddle = (offset, size) => ({ left, width, top, bottom }) => [Math.max((top + bottom) / 2 - size / 2, top) - 20, left + width / 2 + offset - size / 2, size, size];
+    const inMiddle = (offset, size) => ({ left, width, top, bottom }) => [Math.min(Math.max((top + bottom) / 2 - size / 2, top) - 20, bottom - 101 - size), left + width / 2 + offset - size / 2, size, size];
     const atTop = (slot) => ({ left, width, top }) => [top + 8 + (input.shift ?? 0), left + width - slot * 48, 48, 48];
     const inRow = (getLeft, size) => (current) => [current.bottom - HEIGHTS[kind()].row, getLeft(current), size, 48];
     move(find('play-button'), inMiddle(0, 60));
     move(find('prev-button'), inMiddle(-80, 48));
     move(find('next-button'), inMiddle(80, 48));
     ['settings-button', 'subtitles-button', 'mute-button'].forEach((name, index) => move(find(name), atTop(index + 1)));
-    move(find('time-wrapper'), inRow(({ left }) => left, 121));
+    // The volume with its slider beside it stays in the row, and the time comes after both.
+    const isBeside = () => player.classes.includes(BESIDE);
+    const mute = Object.getOwnPropertyDescriptor(find('mute-button'), 'rect').get;
+    Object.defineProperty(find('mute-button'), 'rect', { get: () => (isActive() && isBeside() ? inRow(({ left }) => left, 48)(room()) : mute()) });
+    move(find('time-wrapper'), inRow(({ left }) => left + (isBeside() ? 119 : 0), 121));
     move(find('fullscreen-button'), inRow(({ left, width }) => left + width - 48, 48));
     move(find('right-controls'), inRow(({ left, width }) => left + width - 48, 48));
     // From one end of the screen to the other, below all of them: the panel ends above it.

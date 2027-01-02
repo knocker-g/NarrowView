@@ -43,15 +43,26 @@
         width < VOLUME_AT_RIGHT_PX && 'volume', width < TITLE_BESIDE_PX && height >= TITLE_BELOW_HEIGHT_PX && 'title', width / 2 - 24 < LONG_TIME_PX && 'time'
     ].filter(Boolean).join(' ');
 
+    // The page has its volume in one of two ways: a button that a slider opens under, which goes to
+    // the upper right, or a button with the slider beside it, which stays in the row before the time
+    // (volume, 48, its slider, 71 more once it is touched, and a long time). Then the button for the
+    // recommendations is in the middle of what is left of the row in a low player, and at least 8
+    // from the button for fullscreen, or right before that of the playlist where it is in the row.
+    // How far that is from the button for fullscreen is the same in control-places.css, where the
+    // time ends. It goes by the longest time: no second that passes moves the button.
+    const LOW_BESIDE_PX = 48 + 71 + LONG_TIME_PX;
+    const findLowGap = (width, isListInRow) => (isListInRow ? 104 : Math.max(56, (width - LOW_BESIDE_PX) / 2));
+
     // Where the button for the recommendations goes in an arrangement for a finger: in the row
     // of the time, 110 above the lower edge of the bar (low: 49). In the middle of it, if that
     // leaves enough for a long time. If not, above the button for fullscreen; and in a low
     // player, which has no room there, before the column of the volume.
     // row: the box of the buttons at the right end, by which it is as high as they are. The page
     // has them a few pixels lower or higher in players of different sizes.
-    function findGridPlace(room, places, size = 48, row = null) {
+    function findGridPlace(room, places, size = 48, row = null, { isVolumeBeside = false, isListInRow = false } = {}) {
         const usual = room.bottom - (places === 'low' ? 49 : 110);
         const low = row?.height > 0 && Math.abs(bottom(row) - usual) <= ROW_OFF_PX ? bottom(row) : usual;
+        if (places === 'low' && isVolumeBeside) return { left: room.right - 48 - findLowGap(room.width, isListInRow), bottom: low };
         if (places === 'low') return { left: room.right + findEdge(room.width) - 4 * 48, bottom: low };
         return findNarrow(room).includes('time') ? { left: room.right - size, bottom: low - 56 } : { left: null, bottom: low };
     }

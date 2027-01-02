@@ -13,6 +13,9 @@
 // bar, between the time and the way out of fullscreen, or where player-room.js finds a place
 // beside a long time in a narrow player.
 //
+// Where the volume has its slider beside it, in the row before the time, the button is in the
+// middle of what both leave of the row of a low player.
+//
 // On a screen held upright they are not placed where the player is too small for it, as when
 // the page lifts its controls by a part of the recommendations. The time reaches the middle of
 // the row there, so the button goes above the row too.
@@ -46,6 +49,10 @@
 
     // Where the right group is, or is about to come when it still sticks out of the player.
     const findGroupLeft = ({ player, bar, group }) => Math.min(group.left, findRoom(player, bar).right - group.width);
+    const findPlace = (snapshot, width) => {
+        const { player, bar, group } = readBoxes(snapshot);
+        return findGridPlace(findRoom(player, bar), snapshot.playerParts.places, width, group, snapshot.playerParts);
+    };
     const findReach = ({ playerParts: { left, flexible } }) => Math.max(0, ...[...left, ...flexible].map(right));
 
     const hasBox = ({ elements }) => elements.gridButton?.rect?.width > 0 && elements.gridButton.rect.height > 0;
@@ -93,12 +100,11 @@
 
     function plan(snapshot, applied = null) {
         if (!applied && !hasBox(snapshot)) return null;
-        const { player, bar } = readBoxes(snapshot);
-        const { places } = snapshot.playerParts;
+        const { bar } = readBoxes(snapshot);
         const own = findOwn(snapshot, applied);
         // Once it is moved it needs clearly more room to go back, or it could go to and fro.
         if (!isInTheWay(own, snapshot, applied ? 2 * GROWTH_PX : GROWTH_PX)) return null;
-        const place = places && findGridPlace(findRoom(player, bar), places, own.width, snapshot.elements.rightControls?.rect);
+        const place = snapshot.playerParts.places && findPlace(snapshot, own.width);
         const [x, y] = place ? [place.left === null ? 0 : round(place.left - own.left), round(place.bottom - bottom(own))]
             : findRaised(snapshot, own);
         const value = isUpright(snapshot) ? 'upright' : 'raised';
@@ -119,8 +125,7 @@
         const { player, bar } = readBoxes(snapshot);
         const button = snapshot.elements.gridButton.rect;
         // Beside the popover of the volume and what else comes up above the row.
-        const { places } = snapshot.playerParts;
-        const lowest = places ? findGridPlace(findRoom(player, bar), places, button.width, snapshot.elements.rightControls?.rect).bottom : bar.top - SEEK_REACH_PX;
+        const lowest = snapshot.playerParts.places ? findPlace(snapshot, button.width).bottom : bar.top - SEEK_REACH_PX;
         const isFree = bottom(button) <= lowest + TOLERANCE_PX && button.top >= player.top - TOLERANCE_PX &&
             !snapshot.playerParts.above.some((other) => meets(button, other, -TOLERANCE_PX));
         return isFree ? null : 'not-effective';

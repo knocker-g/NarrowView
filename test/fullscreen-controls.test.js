@@ -250,7 +250,7 @@ test('a bar that stays short, through other videos, a turn and back to the page'
         assert.deepEqual([isAtEnd(session), session.buttons.hasOverlap()], [true, false], id);
     }
     session.change({ view: [411.4, 923.4], player: [0, 0, 411.4, 231], chat: [0, 231, 411.4, 692] });
-    assert.equal(session.isClean(), true);
+    assert.deepEqual([session.controlRow.getAttribute('data-ynv-fullscreen-controls'), session.gridButtons.getAttribute('data-ynv-fullscreen-grid')], [null, 'upright'], 'only the button of the recommendations leaves the time');
     session.change(CLOSED);
     assert.equal(isAtEnd(session), true);
     session.exit();
@@ -331,9 +331,9 @@ test('leaving, turning and coming back', () => {
     session.enter();
     session.wait();
     assert.equal(reachable(session).length, 3);
-    // Upright in fullscreen the page has another layout, which is left alone.
+    // Upright in fullscreen the page has another layout, and its row is left alone.
     session.change({ view: [411.4, 923.4], player: [0, 0, 411.4, 231], chat: [0, 231, 411.4, 692] });
-    assert.equal(session.isClean(), true);
+    assert.deepEqual([session.controlRow.getAttribute('data-ynv-fullscreen-controls'), session.gridButtons.getAttribute('data-ynv-fullscreen-grid')], [null, 'upright'], 'only the button of the recommendations leaves the time');
     session.change({});
     assert.equal(reachable(session).length, 3);
     session.window.emit('pagehide');

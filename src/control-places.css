@@ -422,6 +422,28 @@
         max-width: calc(var(--ynv-places-width) - 112px);
     }
 
+    /* The volume with its slider beside it is in the row, before the time. Both end where the
+       button for the recommendations begins (player-room.js), and the slider goes first. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="low"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="beside"] .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls {
+        margin-right: max(56px, calc((var(--ynv-places-width) - 279px) / 2)) !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="low"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="beside"][data-ynv-panel-buttons~="row"] .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls {
+        margin-right: 104px !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="low"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="beside"] .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-time-display {
+        max-width: none;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="beside"]:not([data-ynv-places-narrow~="time"]) .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls {
+        margin-right: calc(var(--ynv-places-width) / 2 - 24px) !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls][data-ynv-control-places="fullscreen"]:not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active)[data-ynv-places-narrow~="beside"] .ytp-chrome-bottom .ytp-chrome-controls > .ytp-left-controls > .ytp-chapter-container {
+        flex: 1 1 0 !important;
+    }
+
     /* The slider of the volume opens towards the picture. */
     #movie_player[data-ynv-touch-controls]:is(:root:not(:fullscreen) [data-ynv-control-places="page"], :root:fullscreen [data-ynv-control-places="fullscreen"], :root:fullscreen [data-ynv-control-places="low"]):not(.ad-showing):not(.ad-interrupting):not(.ended-mode):not(.ytp-player-minimized):not(.ytp-fullscreen-grid-active) .ytp-chrome-bottom .ytp-chrome-controls .ytp-standalone-mute-button .ytp-volume-popover {
         top: 48px;

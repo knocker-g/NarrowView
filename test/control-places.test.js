@@ -105,6 +105,103 @@ test('held upright in fullscreen: that of the page where buttons are folded away
     assert.deepEqual(session.told, []);
 });
 
+test('held upright, the volume with its slider beside it is in the row: the recommendations are between the time and the way out', () => {
+    const size = (width, height) => ({ view: [width, 823], player: [0, 0, width, height], video: [0, 0, width, height], chat: [0, height, width, 823 - height] });
+    const session = open({ hasList: true, before: (page) => page.setClass('ytp-delhi-horizontal-volume-controls', true) });
+    session.buttons.state.left = ['play', 'mute', 'time']; // the page folds the others away
+    session.go(size(411, 231));
+    const narrow = () => session.player.getAttribute('data-ynv-places-narrow');
+    // From where the page has it, in the middle of the player.
+    const grid = (width) => width / 2 - 24 + Number.parseFloat(session.gridButtons.style.getPropertyValue('--ynv-grid-x'));
+    assert.deepEqual([session.kind(), narrow(), session.grid()], ['low', 'beside', 'upright']);
+    const [time, exit] = ['time-wrapper', 'fullscreen-button'].map(session.read);
+    assert.equal(time.left + time.width, 252, 'a long time, after the open slider');
+    assert.deepEqual([grid(411), exit.left], [295, 351]);
+    // With the playlist in the row it is right before that, and back when that is above the row again.
+    session.change(size(411, 200));
+    assert.deepEqual([session.panelsOf(), grid(411)], ['chat playlist row', 247]);
+    session.setPlaylist(false);
+    session.wait();
+    assert.deepEqual([session.panelsOf(), grid(411)], ['chat', 295], 'the playlist goes, and no box has another size');
+    session.setPlaylist(true);
+    session.wait();
+    assert.deepEqual([session.panelsOf(), grid(411)], ['chat playlist row', 247]);
+    session.change(size(411, 231));
+    assert.deepEqual([session.panelsOf(), grid(411)], ['chat playlist', 295]);
+    session.setClass('ytp-delhi-horizontal-volume-controls', false);
+    session.change();
+    assert.deepEqual([session.kind(), narrow()], ['low', null], 'the other kind of volume in a player of the same size');
+    session.setClass('ytp-delhi-horizontal-volume-controls', true);
+    session.change();
+    assert.deepEqual([narrow(), grid(411)], ['beside', 295]);
+    // Two are at the upper right, not three: it fits where the other arrangement does not.
+    session.change(size(320, 218));
+    assert.deepEqual([session.kind(), grid(320)], ['low', 204]);
+    session.change(size(311, 218));
+    assert.equal(session.kind(), null, 'too narrow for a long time');
+    session.setClass('ytp-delhi-horizontal-volume-controls', false);
+    session.change(size(320, 218));
+    assert.equal(session.kind(), null, 'three at the upper right');
+    session.leave();
+    session.wait();
+    assert.deepEqual([session.kind(), narrow(), session.grid(), session.told], ['page', null, null, []]);
+});
+
+test('on its side the volume beside the time only gives way, and nothing has another place', () => {
+    const session = open();
+    session.go(BESIDE);
+    const before = session.gridButtons.style.getPropertyValue('--ynv-grid-x');
+    const other = open({ before: (page) => page.setClass('ytp-delhi-horizontal-volume-controls', true) });
+    other.go(BESIDE);
+    assert.deepEqual([other.kind(), other.player.getAttribute('data-ynv-places-narrow')], ['fullscreen', 'beside']);
+    assert.equal(other.gridButtons.style.getPropertyValue('--ynv-grid-x'), before);
+});
+
+test('rules: the time ends where the button for the recommendations begins, in players of every width', () => {
+    const { findGridPlace } = require('../src/player-room.js');
+    const css = fs.readFileSync(path.join(__dirname, '../src/control-places.css'), 'utf8').replaceAll('\r\n', '\n');
+    const ends = [...css.matchAll(/\[data-ynv-control-places="low"\][^{}]*~="beside"\]([^{}]*) > \.ytp-left-controls \{\s*margin-right: ([^;]+) !important;/g)];
+    assert.deepEqual(ends.map(([, , value]) => value), ['max(56px, calc((var(--ynv-places-width) - 279px) / 2))', '104px']);
+    assert.match(ends[1][1], /panel-buttons~="row"/);
+    for (let width = 288; width <= 520; width += 1) {
+        const room = { left: 12, right: 12 + width, bottom: 219, width, height: 219 };
+        const exit = room.right - 48;
+        const { left, bottom } = findGridPlace(room, 'low', 48, null, { isVolumeBeside: true, isListInRow: false });
+        assert.equal(exit - left, Math.max(56, (width - 279) / 2), `${width}`);
+        assert.equal(bottom, 170);
+        // Without its slider the volume always leaves enough for the longest time, and its button.
+        assert.ok(left - room.left >= 48 + 8 + 128, `${width}: a long time`);
+        assert.ok(exit - left >= 56, `${width}: 8 to the way out`);
+        // In the middle of what is left beside the open slider, where that has room.
+        if (width >= 391) assert.ok(Math.abs((room.left + 279 + exit) / 2 - (left + 24)) < 0.01, `${width}`);
+        assert.equal(exit - findGridPlace(room, 'low', 48, null, { isVolumeBeside: true, isListInRow: true }).left, 104);
+        assert.deepEqual(findGridPlace(room, 'fullscreen', 48, null, { isVolumeBeside: true }), findGridPlace(room, 'fullscreen'));
+    }
+});
+
+test('rules: the slider of the volume is there as a whole or not at all, and its button always', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../src/touch-controls.css'), 'utf8').replaceAll('\r\n', '\n');
+    const ruleOf = (end) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector.includes(':root:fullscreen') && selector.trim().endsWith(end)).map(([, , lines]) => lines);
+    const [area] = ruleOf('> .ytp-volume-area');
+    for (const line of ['flex: 0 1 auto', 'flex-wrap: wrap', 'min-width: 48px', 'padding: 0', 'overflow: clip']) assert.match(area, new RegExp(`${line} !important;`), line);
+    assert.match(ruleOf('~ .ytp-time-display')[0], /flex: none !important;/, 'the time does not give way');
+    assert.doesNotMatch(area, /display: none|visibility|pointer-events/);
+});
+
+test('rules: as low as the button to play allows, where the volume has no slider under it', () => {
+    const snapshot = (width, height, isVolumeBeside) => ({
+        clientViewport: { width: width + 24, height: 823 }, fullscreen: { state: 'DOCUMENT' }, identity: {}, theatre: {},
+        elements: { player: { status: 'MEASURED', ...box(0, 0, width + 24, height + 60) }, controlBar: { status: 'MEASURED', ...box(12, height - 72, width, 72) }, chatRoot: {}, video: {} },
+        touchControls: { status: 'MEASURED', isTouch: true, isKnown: true, isFolded: true, isSized: true, isVolumeBeside }
+    });
+    const block = (...values) => places.findBlock(snapshot(...values));
+    assert.deepEqual([block(336, 157, true), block(336, 156, true), block(336, 165, false), block(336, 164, false)], [null, 'player-too-small', null, 'player-too-small']);
+    assert.deepEqual([block(387, 165, true), block(387, 164, true)], [null, 'player-too-small']);
+    const larger = snapshot(400, 290, true);
+    assert.equal(places.findBlock({ ...larger, touchControls: { ...larger.touchControls, isFolded: false } }), 'player-too-small', 'the other arrangements need what they did');
+    assert.deepEqual([block(288, 218, true), block(287, 218, true), block(335, 218, false)], [null, 'player-too-small', 'player-too-small']);
+});
+
 test('the matrix: chat and playlist to the right, and none of the main buttons moves for them', () => {
     let first = null;
     for (const [name, hasList, toggles, expected] of [

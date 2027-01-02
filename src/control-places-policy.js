@@ -25,6 +25,11 @@
     const LEAST = Object.freeze({
         page: Object.freeze({ width: 336, height: 165 }), low: Object.freeze({ width: 336, height: 165 }), fullscreen: Object.freeze({ width: 276, height: 298 })
     });
+    // With the volume in the row (player-room.js) only two are at the upper right, and the row needs
+    // the most: volume, a long time, the recommendations and the button for fullscreen. No slider
+    // opens over the picture: as high as the button to play, which begins 101 above the lower edge
+    // of the bar (control-places.css), needs.
+    const findLeastBeside = (width) => ({ width: 288, height: 101 + Math.min(Math.max(width - 320, 56), 64) });
     // With less than this that of the playlist does not fit beside those for the video. It goes
     // into the row above, between the recommendations and the button for fullscreen.
     const BESIDE_VIDEO_PX = 300;
@@ -63,14 +68,17 @@
         }
         if (controlBar.rect.left < player.left - TOLERANCE_PX || controlBar.rect.height <= 0) return 'bar-not-in-player';
         const room = findRoom(snapshot);
-        return room.width < LEAST[kind].width || room.height < LEAST[kind].height ? 'player-too-small' : null;
+        const least = kind === 'low' && touchControls.isVolumeBeside ? findLeastBeside(room.width) : LEAST[kind];
+        return room.width < least.width || room.height < least.height ? 'player-too-small' : null;
     }
 
     function plan(snapshot, applied = null) {
         const { width, height } = findRoom(snapshot);
         const kind = kindOf(snapshot);
-        return applied?.kind === kind && isNear(applied.width, width) && isNear(applied.height, height) ? applied
-            : { kind, width: round(width), height: round(height), narrow: kind === 'fullscreen' ? findNarrow({ width, height }) : '' };
+        // beside: the volume with its slider is in the row, and gives way to the time.
+        const narrow = [kind === 'fullscreen' && findNarrow({ width, height }), kind !== 'page' && snapshot.touchControls.isVolumeBeside && 'beside'].filter(Boolean).join(' ');
+        return applied?.kind === kind && applied.narrow === narrow && isNear(applied.width, width) && isNear(applied.height, height) ? applied
+            : { kind, width: round(width), height: round(height), narrow };
     }
 
     const toOperations = ({ kind, width, height, narrow }) => [

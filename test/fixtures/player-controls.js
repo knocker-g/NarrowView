@@ -86,7 +86,9 @@ function addControls({ player, document, view }, { left = ['play', 'mute', 'time
     make(player, 'ytp-volume-popover', () => state.above);
     const gridButtons = make(player, 'ytp-fullscreen-grid-buttons-container', () => {
         if (!state.hasGrid) return null;
-        const isMoved = isOn(gridButtons, 'data-ynv-fullscreen-grid');
+        // The style sheet has a rule for each way that the screen is held.
+        const isMoved = state.isEffective && document.fullscreenElement === document &&
+            gridButtons.getAttribute('data-ynv-fullscreen-grid') === (document.clientWidth > document.clientHeight ? 'raised' : 'upright');
         const [x, y] = isMoved ? [value(gridButtons, '--ynv-grid-x'), value(gridButtons, '--ynv-grid-y')] : [0, 0];
         return { left: base().left + base().width / 2 - 24 + x, top: barBox().top + BAR.height - BAR.rowHeight + y, width: 48, height: 48 };
     });

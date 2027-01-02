@@ -138,6 +138,8 @@
     const AUTOPLAY_BUTTON = '.ytp-autonav-toggle';
     const THEATRE_BUTTON_MARKER = 'data-ynv-theatre-button'; // it is shown or not without unfolding then
     const PLACED_PARTS = '.ytp-chrome-controls .ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
+    // The volume has its slider beside it then, in the row, and not under it.
+    const VOLUME_BESIDE = '.ytp-delhi-horizontal-volume-controls';
     const SEEK_BAR = '.ytp-progress-bar-container';
     // What the page shows in fullscreen for the video (likes, share, …). The button of the
     // chat has no name of its own in it. It is the last of those that stay pressed while
@@ -559,7 +561,8 @@
                 status: STATUS.MEASURED, left: list(left, LEFT_PARTS), right: list(locatePlayerBox(root, 'rightControls').element, '.ytp-button'),
                 time: time.length ? { left: start, width: Math.max(...time.map(({ left: from, width }) => from + width)) - start } : null, flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
                 isGridOpen: player.matches(GRID_OPEN),
-                places: isSized(player) && FULLSCREEN_PLACES.find((name) => name === player.getAttribute('data-ynv-control-places')) || null, isAutoHidden: player.matches(AUTO_HIDDEN)
+                places: isSized(player) && FULLSCREEN_PLACES.find((name) => name === player.getAttribute('data-ynv-control-places')) || null, isAutoHidden: player.matches(AUTO_HIDDEN),
+                isVolumeBeside: player.matches(VOLUME_BESIDE), isListInRow: (player.getAttribute('data-ynv-panel-buttons') ?? '').split(' ').includes('row')
             };
         }
 
@@ -771,7 +774,7 @@
             if (missing.length) return { status: STATUS.MISSING, missing };
             const { width, height } = buttons.play.getBoundingClientRect();
             return {
-                status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED),
+                status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED), isVolumeBeside: player.matches(VOLUME_BESIDE),
                 isSetAside: player.matches(SET_ASIDE), play: { width, height }, isNarrowed: (bar.querySelector(PLAYER_BOXES.controlRow)?.getAttribute('data-ynv-fullscreen-controls') ?? '').includes('narrow'), ...readUnfolded(player),
                 isFullscreenShown: isRendered(buttons.fullscreen), ...(readFullscreenKind() !== 'NONE' && { seek: readSeek(root, player, bar) }), menu: buttons.settings && readMenu(player, buttons.settings)
             };

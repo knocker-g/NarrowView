@@ -104,6 +104,26 @@
         padding: 9px calc((var(--ynv-controls-button) - 24px) / 2) !important;
     }
 
+    /* In fullscreen the volume with its slider beside it gives way to the time. The slider stays
+       open after a touch, and pushed the time out of its place. Where not all of it has room it
+       goes to a second line, which is not shown: none of it is there then, and the button is. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls]:is(.ytp-xsmall-width-mode, [data-ynv-control-places]) .ytp-chrome-bottom .ytp-left-controls > .ytp-volume-area {
+        display: flex;
+        flex: 0 1 auto !important;
+        flex-wrap: wrap !important;
+        min-width: 48px !important;
+        padding: 0 !important;
+        overflow: clip !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls]:is(.ytp-xsmall-width-mode, [data-ynv-control-places]) .ytp-chrome-bottom.ytp-volume-slider-active .ytp-left-controls > .ytp-volume-area > .ytp-volume-panel {
+        margin-right: 19px !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls]:is(.ytp-xsmall-width-mode, [data-ynv-control-places]) .ytp-chrome-bottom .ytp-left-controls > .ytp-volume-area ~ .ytp-time-display {
+        flex: none !important;
+    }
+
     /* Round pictures, but square to touch: a rounded button loses touches at its corners. */
     #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-play-button,
     #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-mute-button {
