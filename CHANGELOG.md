@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-Not released yet.
+2 January 2027 · 2027年1月2日
 
 - Fullscreen fits the video beside any panel: chat, playlist, description, chapters or transcript. Held upright, the panel is below the picture.
 - The seek bar runs along the whole lower edge beside a panel, so every part of a video can be reached.
@@ -35,6 +35,12 @@ Not released yet.
 - ツールバーのアイコンが灰色になりません。
 
 [Limitations](README.md#limits-and-support) · [制約](README.ja.md#制約と問い合わせ)
+
+`narrow-view-1.1.0.zip` · SHA-256
+
+```text
+d94d73cc303b415bcd838be180646ca9ad3a32fd765bfc367099dc3308025a07
+```
 
 ## 1.0.0
 
