@@ -4,8 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { build } = require('../scripts/build-diagnostic.js');
+const { build: buildProduct } = require('../scripts/build-product.js');
+const { build: buildProductTrial } = require('../scripts/build-product-trial.js');
 const { LIMIT } = require('../src/compact-export.js');
-const { watchRoot, createBrowser, allowWrites } = require('./fixtures/fake-browser.js');
+const { FakeElement, watchRoot, createBrowser, allowWrites } = require('./fixtures/fake-browser.js');
+const { createFullscreenPage } = require('./fixtures/fullscreen-page.js');
 const { createColumnPage } = require('./fixtures/column-page.js');
 
 const repository = path.join(__dirname, '..');
@@ -34,9 +37,9 @@ test('the trial has no more access than the product, and corrects with exactly i
 });
 
 test('the trial ZIP is reproducible, rooted at its manifest and complete', () => {
-    const { buildId, files, zip } = build('P4-3');
-    assert.ok(zip.equals(build('P4-3').zip));
-    assert.match(buildId, /^P4-3-[0-9a-f]{10}$/);
+    const { buildId, files, zip } = build('P6-7E-R10');
+    assert.ok(zip.equals(build('P6-7E-R10').zip));
+    assert.match(buildId, /^P6-7E-R10-[0-9a-f]{10}$/);
     assert.equal(files[0][0], 'manifest.json');
     assert.equal(files[0][1].toString('utf8'), read('trial/manifest.json'));
     const expected = trial.content_scripts.flatMap(({ css = [], js }) => [...css, ...js]);
@@ -73,7 +76,7 @@ test('the assembled trial corrects, explains itself and restores', () => {
     browser.setFullscreen(document);
     browser.runFrame();
     assert.equal(correction().state, 'WAITING');
-    assert.equal(browser.runTimers(), 1);
+    assert.equal(browser.runTimers(), 2, 'one for all corrections in fullscreen, one to look at the panel');
     browser.runFrame();
     assert.equal(correction().state, 'APPLIED');
     const fit = Object.fromEntries(['left', 'top', 'width', 'height'].map((name) =>
@@ -90,7 +93,7 @@ test('the assembled trial corrects, explains itself and restores', () => {
     browser.setFullscreen(null);
     assert.deepEqual(video.attributes, {});
     assert.equal(correction().reason, 'fullscreen-NONE');
-    assert.equal(browser.timers.size, 0);
+    assert.equal(browser.timers.size, 1, 'its own look at where everything is, once');
 });
 
 test('the assembled trial also fits the portrait column, and tells both corrections apart', () => {
@@ -104,7 +107,7 @@ test('the assembled trial also fits the portrait column, and tells both correcti
     };
     const context = vm.createContext({ window, URL, structuredClone });
     runtime.js.forEach((file) => vm.runInContext(read(file), context, { filename: file }));
-    page.wait(10, 9); // one timer for each correction outside of fullscreen
+    page.wait(10, 14); // one timer for each correction outside of fullscreen
     assert.equal(primary.getAttribute('data-ynv-column-fit'), 'active');
     assert.equal(page.excess(), 0);
     const { correction, columnCorrection, policy } = JSON.parse(diagnostics.exportText());
@@ -118,4 +121,128 @@ test('the assembled trial also fits the portrait column, and tells both correcti
     assert.deepEqual([stages.before.scrollWidth, stages.after.scrollWidth, stages.withdrawn], [435, 411, 'NOT_OBSERVED']);
     browser.setFullscreen(page.document);
     assert.deepEqual(primary.attributes, {});
+});
+
+// The assembled trial or product on the fullscreen page, playing a playlist.
+function startOnFullscreenPage(files) {
+    const page = createFullscreenPage();
+    page.lifecycle.destroy();
+    const { window } = page;
+    let clock = 0;
+    let diagnostics = null;
+    let controls = null;
+    window.performance = { now: () => (clock += 1) };
+    window.YouTubeNarrowViewDiagnosticPanel = {
+        connect(collector, given) { diagnostics = collector; controls = given; }, setBoot() {}, refresh() {}
+    };
+    page.root.append(new FakeElement('ytd-playlist-panel-renderer', { id: 'playlist' }));
+    const context = vm.createContext({ window, URL, structuredClone });
+    files.forEach((file) => vm.runInContext(read(file), context, { filename: file }));
+    const go = (id) => {
+        page.browser.navigate(`https://www.youtube.com/watch?v=${id.repeat(11)}&list=PLsecret`);
+        page.root.attributes['video-id'] = id.repeat(11);
+        page.settle();
+    };
+    go('A');
+    page.enter();
+    page.wait();
+    assert.ok(page.isApplied());
+    return { ...page, go, diagnostics, controls, readLog: () => JSON.parse(diagnostics.exportCompact('transition')) };
+}
+
+test('the trial observes exactly what the product does', () => {
+    const observed = (files) => {
+        const page = startOnFullscreenPage(files);
+        const tell = ({ tag, id }) => `${tag}#${id}`;
+        return JSON.stringify({
+            resize: [...page.browser.observers.resize].map(({ targets }) => [...targets.keys()].map(tell).sort()),
+            mutation: [...page.browser.observers.mutation].flatMap(({ targets }) => [...targets].map(([target, options]) => [tell(target), options]))
+        });
+    };
+    const expected = observed(product.content_scripts[0].js);
+    assert.equal(observed(runtime.js), expected);
+    assert.ok(expected.includes('movie_player'));
+});
+
+test('the transition copy tells what was missed, without repairing it by looking', () => {
+    const page = startOnFullscreenPage(runtime.js);
+    page.go('B');
+    page.document.topmost = page.player;
+    page.wait(); // all checks are over
+    page.arrange(); // without a word
+    page.browser.emitDocument('playing', page.video);
+    const measured = page.lifecycle.getStatus();
+    page.controls.readBeforePanel();
+    assert.deepEqual([page.isApplied(), page.browser.frames.size, page.browser.timers.size], [false, 0, 0]);
+    assert.deepEqual(page.lifecycle.getStatus(), measured);
+    const text = page.diagnostics.exportCompact('transition', { build: 'P6-1-0123456789' });
+    assert.ok(text.length <= LIMIT);
+    assert.doesNotMatch(text, /AAAAAAAAAAA|BBBBBBBBBBB|PLsecret|youtube\.com/);
+    const { status, navigations, live, rows } = JSON.parse(text);
+    assert.deepEqual([status, navigations], ['OBSERVED', 1]);
+    assert.deepEqual([live.changedWithoutEvent, live.gate, live.start, live.top], [['start', 'top'], null, null, 'CHAT']);
+    assert.deepEqual([live.id, live.correction, live.marks, live.pageInSync], ['MATCH', 'BLOCKED:topmost:PLAYER', 'NONE', true]);
+    const after = rows.slice(rows.findIndex(({ nav }) => nav));
+    assert.deepEqual(after[0].fs, 'DOCUMENT');
+    const view = after.findLast(({ by }) => by);
+    assert.deepEqual([view.start, view.top, view.n], ['topmost:PLAYER', 'PLAYER', 2]);
+    assert.deepEqual(view.by, ['quiet-check']);
+    assert.equal(after.at(-1).media, 'playing');
+});
+
+test('the transition copy tells which measurement has brought it back, and other ends', () => {
+    const page = startOnFullscreenPage(runtime.js);
+    page.go('B');
+    page.document.topmost = page.player;
+    page.settle();
+    page.browser.runTimers();
+    page.settle();
+    page.arrange();
+    page.wait();
+    assert.ok(page.isApplied());
+    let { rows } = page.readLog();
+    const found = rows.findLastIndex(({ start, by }) => by && start === null && by.includes('quiet-check'));
+    assert.equal(rows[found + 1].did, 'APPLIED:unconfirmed');
+    page.controls.readBeforePanel();
+    assert.equal(page.readLog().live.marks, 'COMPLETE');
+
+    page.video.attributes.style = 'width: 732px;';
+    page.window.emit('resize');
+    page.wait();
+    page.controls.readBeforePanel();
+    const lost = page.readLog();
+    assert.match(lost.live.correction, /^CONFLICT:/);
+    assert.ok(lost.rows.some(({ did }) => /^CONFLICT:/.test(did)));
+
+    for (let count = 0; count < 40; count += 1) page.go(count % 2 ? 'C' : 'D');
+    const full = page.readLog();
+    assert.ok(full.rows.length <= 32 && full.dropped > 0);
+    page.exit();
+    page.wait();
+    const { length } = page.readLog().rows;
+    page.window.emit('resize');
+    page.wait();
+    assert.equal(page.readLog().rows.length, length, 'the normal page is not recorded');
+});
+
+test('the product trial is the product without diagnosis, apart from its name and version', () => {
+    const { buildId, files, zip } = buildProductTrial();
+    assert.ok(zip.equals(buildProductTrial().zip));
+    assert.match(buildId, /^P6-7E-R10-product-[0-9a-f]{10}$/);
+    const [[, manifest], ...rest] = files;
+    const [, ...released] = buildProduct().files;
+    assert.deepEqual(rest.map(([name]) => name), released.map(([name]) => name));
+    rest.forEach(([name, data], index) => assert.ok(data.equals(released[index][1]), name));
+    assert.ok(rest.every(([name]) => !/^(diagnostic|trial)\//.test(name)));
+    const { name, version, version_name: shown, ...same } = JSON.parse(manifest);
+    const { name: _, version: released_, ...expected } = product;
+    assert.deepEqual(same, expected);
+    assert.deepEqual([version, shown], [trial.version, buildId]);
+    assert.notEqual(name, product.name);
+    assert.notEqual(version, released_);
+    // The trial with diagnosis corrects with the same bytes.
+    const diagnosed = new Map(build('P6-7E-R10').files);
+    for (const [file, data] of rest.filter(([file]) => /^src\/(?!content\.js)/.test(file))) {
+        assert.ok(diagnosed.get(file)?.equals(data), file);
+    }
 });

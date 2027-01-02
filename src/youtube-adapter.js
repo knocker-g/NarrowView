@@ -61,10 +61,114 @@
     const NO_NEIGHBOUR = 1000; // room when nothing follows
     const HOLD_MARKER = 'data-ynv-chat-hold';
     const FOLLOW_MARKER = 'data-ynv-chat-follow';
+    const GRID_MARKER = 'data-ynv-fullscreen-grid';
     const DOM_VIDEO_ID_ATTRIBUTE = 'video-id';
     const THEME_ATTRIBUTE = 'dark'; // of the document
+    // How the page has arranged player and chat: names of its public script of December 2026,
+    // which were seen on a device. The width is the one it keeps for its panels.
+    const ARRANGEMENT = Object.freeze({ isTheatre: 'theater', isFixed: 'fixed-panels', isSingle: 'is-single-column' });
+    const PANEL_WIDTH = '--ytd-watch-flexy-sidebar-width';
+    const THEATRE_MARKER = 'data-ynv-theatre-chat';
+    // The box of a single column in which the page puts playlist and chat.
+    const BELOW = '#below';
+    const CHAT_BLOCK = '#chat-container';
+    const BELOW_MARKER = 'data-ynv-panel-below';
+    const ORDER_MARKER = 'data-ynv-page-order';
     const ELEMENTS = Object.freeze(['player', 'video', 'details', 'nativeChat', 'playlist']);
+    const BASE_ELEMENTS = Object.freeze(['player', 'video', 'nativeChat']);
     const RELEVANT_SELECTOR = Object.values(SELECTORS).flat().join(', ');
+    // What a move of the page around it can have moved.
+    const GEOMETRY = BASE_ELEMENTS.flatMap((name) => SELECTORS[name]).join(', ');
+
+    // The controls of the fullscreen player. Structure and names are those of the player's
+    // public script and style sheet of December 2026, and were seen on a device.
+    const PLAYER_BOXES = Object.freeze({
+        controlBar: '.ytp-chrome-bottom',
+        controlRow: '.ytp-chrome-controls',
+        leftControls: '.ytp-left-controls',
+        rightControls: '.ytp-right-controls',
+        gridButtons: '.ytp-fullscreen-grid-buttons-container',
+        gridButton: '.ytp-fullscreen-grid-buttons-container > .ytp-button'
+    });
+    // The box at the right of the fullscreen player. It holds the chat, and other panels.
+    const CHAT_PANEL = '#panels-full-bleed-container';
+    // The page's advertisements can take the same place, and are left alone.
+    const PANEL_OF_ADS = 'ytd-ads-engagement-panel-content-renderer';
+    // Parts of the left side that keep their width, those that give way, and what can
+    // come up above the row.
+    const LEFT_PARTS = '.ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
+    const FLEXIBLE_PARTS = '.ytp-chapter-title';
+    const TIME_BOX = '.ytp-time-wrapper';
+    // Its class tells a live video from another one, and no size that is observed does.
+    const TIME_DISPLAY = '.ytp-time-display';
+    const PARTS_ABOVE = '.ytp-volume-popover, .ytp-fullscreen-quick-actions button';
+    // The page hides the controls by itself after a while. The button between the
+    // groups has no box then, while the others only get transparent.
+    const AUTO_HIDDEN = '.ytp-autohide';
+    const GRID_OPEN = '.ytp-fullscreen-grid-active, .ytp-grid-scrolling';
+    const MAX_PLAYER_PARTS = 20;
+    // What the corrections for a finger have to know of the player, in every layout.
+    const FINGER = '(pointer: coarse)';
+    const KNOWN_LOOK = '.ytp-delhi-modern';
+    const FOLDED = '.ytp-xsmall-width-mode'; // some buttons are behind another one then
+    // The page uses the same boxes for something else, or the corrections stand back.
+    const SET_ASIDE = '.ad-showing, .ad-interrupting, .ended-mode, .ytp-player-minimized, .ytp-fullscreen-grid-active';
+    const FULLSCREEN_PLACES = Object.freeze(['fullscreen', 'low']);
+    const TOUCH_MARKERS = Object.freeze(['data-ynv-touch-controls', 'data-ynv-control-places']);
+    const ACROSS_MARKER = 'data-ynv-seek-across';
+    // From the first move of the page's own drag of the player to its end, and written on the watch page.
+    const DRAGGED = '.gesture-dragging';
+    const DRAG_MARKER = 'data-ynv-drag-rest';
+    // The states of the watch page that seek-across.css asks for, besides the mark.
+    const BESIDE_PANEL = Object.freeze(['fullscreen', 'squeezeback', 'panel-expanded']);
+    const LANDSCAPE = '(orientation: landscape)';
+    const ACROSS_CENTRE_PX = 24; // of the bar, from the lower edge (seek-across.css)
+    const LIVE = '.ytp-live';
+    const NOT_STARTED = '.unstarted-mode, .cued-mode';
+    const LIVE_BAR_MARKER = 'data-ynv-live-bar';
+    const TOUCH_BUTTONS = Object.freeze({
+        play: '.ytp-play-button', settings: '.ytp-settings-button', fullscreen: '.ytp-fullscreen-button'
+    });
+    // What the page unfolds with the button for the rest, besides those that are always shown. One
+    // that it does not offer now is hidden on the button itself. Others that are not known count.
+    const UNFOLDS = '.ytp-expand-right-bottom-section-button';
+    const UNFOLDED = '.ytp-right-controls .ytp-button:not(.ytp-subtitles-button):not(.ytp-settings-button):not(.ytp-fullscreen-button)';
+    const UNFOLDED_NODES = '.ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button';
+    const THEATRE_BUTTON = '.ytp-size-button';
+    const AUTOPLAY_BUTTON = '.ytp-autonav-toggle';
+    const THEATRE_BUTTON_MARKER = 'data-ynv-theatre-button'; // it is shown or not without unfolding then
+    const PLACED_PARTS = '.ytp-chrome-controls .ytp-button:not(.ytp-chapter-title):not(.ytp-live-badge), .ytp-time-wrapper';
+    // The volume has its slider beside it then, in the row, and not under it.
+    const VOLUME_BESIDE = '.ytp-delhi-horizontal-volume-controls';
+    const SEEK_BAR = '.ytp-progress-bar-container';
+    // What the page shows in fullscreen for the video (likes, share, …). The button of the
+    // chat has no name of its own in it. It is the last of those that stay pressed while
+    // a panel is open; the page makes it so in every public script that was looked at.
+    const QUICK_ACTIONS = '.ytp-fullscreen-quick-actions';
+    const PANEL_TOGGLES = 'yt-player-quick-action-buttons > toggle-button-view-model';
+    const PLAYLIST_BUTTON = '.ytp-playlist-menu-button';
+    // The settings menu. Its button tells whether it is open, and changes with nothing else.
+    // What an item is for: its class, or how the page's picture of it begins. The same
+    // list is in settings-menu.css.
+    const MENU = '.ytp-settings-menu';
+    const MENU_OPEN = 'aria-expanded';
+    const MENU_MARKERS = Object.freeze(['data-ynv-menu-look', 'data-ynv-menu-order', 'data-ynv-menu-columns', 'data-ynv-menu-sheet', 'data-ynv-menu-centre', 'data-ynv-menu-outside', 'data-ynv-menu-close']);
+    const KEYBOARD = '.ytp-probably-keyboard-focus';
+    const MENU_CLASSES = Object.freeze({ audio: '.ytp-audio-menu-item, .ytp-audio-settings-menu-item', volume: '.ytp-drc-menu-item' });
+    const MENU_PICTURES = Object.freeze({
+        quality: 'M9 3C8.11 2.99 7.25 3.29', speed: 'M12 1c1.44 0 2.87.28 4.21.83', subtitles: 'M21.20 3.01L21 3H3L2.79 3.01',
+        sleep: 'M12.33 1.00C12.22 1.00', boost: 'M11.48 2.14 3.91 6.68A6', cinematic: 'M12 .5C11.73 .5 11.48'
+    });
+    const MAX_MENU_ITEMS = 30;
+    // Where a finger that is drawn over the player does something else: whatever can be operated,
+    // has a list or belongs to an advertisement. The page can be moving along its bar without it.
+    const NO_SWIPE = 'button, a, input, select, textarea, [contenteditable], [role="button"], [role="slider"], [role="menu"], [role="dialog"], ' +
+        '.ytp-chrome-bottom, .ytp-popup, .ytp-fullscreen-quick-actions, .ytp-fullscreen-grid, .ytp-tooltip, .caption-window, .ytp-ce-element, .ytp-ad-module, .video-ads';
+    const MENU_SHOWN = '.ytp-menu-shown, .ytp-settings-shown';
+    const SEEKING = '.ytp-unified-seek-active, .ytp-fine-scrubbing-enable';
+    // How the page names what it has put into its player. Anything else there is not its own.
+    const PAGE_PART = /(?:^| )(?:ytp|yt|ytd|html5|iv|video|annotation|caption)-/;
+    const OTHER_CONTROLS = 'button, a, input, select';
 
     const STATUS = Object.freeze({
         MEASURED: 'MEASURED', // valid numbers, which may be 0
@@ -98,9 +202,14 @@
     // readsColumn adds the watch column, for a feature that changes it, and
     // readsChat what is between the player and the chat, and readsDetails the parts
     // of the details and of the closed chat.
+    // readsFullscreen adds the controls of the player and the panel of the chat, only while it is in fullscreen.
+    // readsTouch adds what the corrections for a finger need, only where a finger is the main input.
+    // readsTheatre adds how the page has arranged player and chat, for the theatre mode of a phone.
+    // watchesMore observes what only a report is about, which causes measurements that
+    // the product does not have. Without it a report shows what the product would do.
     function createAdapter({
         window, document, diagnose = null, trace = false, isOwnOverlay = () => false, readsColumn = false, readsChat = false,
-        readsDetails = false
+        readsDetails = false, readsFullscreen = false, readsTouch = false, readsTheatre = false, watchesMore = trace
     }) {
         const relevantSelector = readsColumn ? `${RELEVANT_SELECTOR}, ${COLUMN.selector}` : RELEVANT_SELECTOR;
         let diagnosis = null; // what diagnose() has made
@@ -135,9 +244,51 @@
             return unrendered ?? { status: STATUS.MISSING, element: null, selector: null, ...candidates };
         }
 
-        const locateRoot = () => locate(document, SELECTORS.watchRoot);
-        const locateColumn = (root) => locate(root, [COLUMN.selector],
-            ({ parentNode }) => parentNode?.id === COLUMN.parentId);
+        // One reading asks for the same few boxes many times. Within it nothing of the page
+        // runs, so each is looked for once; afterwards everything is forgotten.
+        let located = null; // scope -> { name: found }
+        function once(scope, name, look) {
+            if (!located || !scope) return look();
+            let known = located.get(scope);
+            if (!known) located.set(scope, known = {});
+            // Taken out of the page meanwhile: what is there instead has to be looked for.
+            if (known[name]?.element?.isConnected === false) delete known[name];
+            return known[name] ??= look();
+        }
+        function inOneReading(take, known = new Map()) {
+            if (located) return take();
+            located = known;
+            try {
+                return take();
+            } finally {
+                located = null;
+            }
+        }
+
+        // One measurement with everything that is decided and written from it is one pass. It
+        // runs in one piece, so nothing of the page runs in between, and what this extension
+        // writes says how boxes look, not which ones there are. So which box is which is
+        // looked for once in it, not again after each write, where the question alone would
+        // lay out the page. Positions and sizes are never kept: only the first reading
+        // begins with what was found before it, and each further one looks for everything.
+        // The pass ends before the page goes on: no change of it, another video, another
+        // node, a turned screen or an opened panel, can be answered from an earlier one.
+        let pass = null; // { known, isRead }
+        function inOnePass(work) {
+            if (pass) return work();
+            pass = { known: new Map(), isRead: false };
+            try {
+                return work();
+            } finally {
+                pass = null;
+            }
+        }
+        const whichBox = (look) => inOneReading(look, pass?.known);
+
+        const locateRoot = () => once(document, 'watchRoot', () => locate(document, SELECTORS.watchRoot));
+        const locateIn = (scope, name) => once(scope, name, () => locate(scope, SELECTORS[name]));
+        const locateColumn = (root) => once(root, 'column', () => locate(root, [COLUMN.selector],
+            ({ parentNode }) => parentNode?.id === COLUMN.parentId));
 
         function measure(found) {
             const base = {
@@ -227,8 +378,11 @@
         // Identity of the objects a snapshot was measured from. Always re-read
         // from the live DOM so a replacement is noticed before observers run.
         function readIdentity() {
+            return whichBox(identify);
+        }
+        function identify() {
             const root = attempt(locateRoot);
-            const chat = attempt(() => locate(root.element, SELECTORS.nativeChat));
+            const chat = attempt(() => locateIn(root.element, 'nativeChat'));
             const iframe = attempt(() => chat.element?.querySelector(SELECTORS.chatIframe[0]) ?? null);
             const iframeKey = iframe?.status === STATUS.ERROR ? STATUS.ERROR : iframe ? idOf(iframe) : 'none';
             const domVideoId = readDomVideoId(root);
@@ -265,6 +419,8 @@
                 intrinsicHeight: video.videoHeight,
                 clientWidth,
                 clientHeight,
+                // What the page itself has written, whatever is in effect.
+                ...(readsTheatre && { written: readWrittenSize(video) }),
                 objectFit: style.objectFit,
                 objectPosition: style.objectPosition,
                 // Used values in px for a positioned element.
@@ -279,8 +435,8 @@
             };
         }
 
-        // What is on top where the video and chat boxes meet.
-        function readTopmost(player, video, chat) {
+        // What is on top where the boxes of the video and of a panel (chat) meet.
+        function readTopmost(player, video, chat, name = 'CHAT') {
             if (!video || !chat) return { status: STATUS.UNAVAILABLE };
             const a = video.getBoundingClientRect();
             const b = chat.getBoundingClientRect();
@@ -292,7 +448,7 @@
             const element = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2)
                 .find((candidate) => !isOwnOverlay(candidate));
             if (!element) return { status: STATUS.UNAVAILABLE }; // outside the viewport
-            const owner = chat.contains(element) ? 'CHAT'
+            const owner = chat.contains(element) ? name
                 : video.contains(element) || player?.contains(element) ? 'PLAYER' : 'OTHER';
             return { status: STATUS.MEASURED, owner };
         }
@@ -311,7 +467,373 @@
                 // false: visibility or opacity hides it although it has a box.
                 chatVisible: attempt(() => ({ status: STATUS.MEASURED, value: isShown(chat) })),
                 video: attempt(() => readVideoStyle(video)),
-                topmost: attempt(() => readTopmost(player, video, chat))
+                topmost: attempt(() => readTopmost(player, video, chat)),
+                ...(isReadingFullscreen() && {
+                    playlist: attempt(() => readPlaylistStage(root)), info: attempt(() => readInfoStage(root))
+                })
+            };
+        }
+
+        const isReadingFullscreen = () => readsFullscreen && readFullscreenKind() !== 'NONE';
+        // The parts of the normal page: the corrections in fullscreen need none of them, and
+        // the others do not work there. They are most of what a reading costs.
+        const isReadingPage = () => !['DOCUMENT', 'ELEMENT'].includes(readFullscreenKind());
+        // gridButtons is only written to. It stays the same box while the page hides it.
+        const locatePlayerBox = (root, name) => {
+            return once(root, `box:${name}`, () => findPlayerBox(root, name));
+        };
+        const findPlayerBox = (root, name) => {
+            const found = locate(find(root, 'player'), [PLAYER_BOXES[name]]);
+            return name === 'gridButtons' && found.status === STATUS.NOT_RENDERED ? { ...found, status: STATUS.MEASURED } : found;
+        };
+
+        // Only when the chat is in it.
+        function locateChatPanel(root) {
+            return once(root, 'chatPanel', () => findChatPanel(root));
+        }
+        function findChatPanel(root) {
+            const panel = locate(root, [CHAT_PANEL]);
+            const chat = find(root, 'nativeChat');
+            return panel.element && !(chat && panel.element.contains(chat)) ? { status: STATUS.MISSING, element: null, selector: null } : panel;
+        }
+
+        // Only when the playlist is in it.
+        function locatePlaylistPanel(root) {
+            return once(root, 'playlistPanel', () => {
+                const panel = locate(root, [CHAT_PANEL]);
+                const playlist = find(root, 'playlist');
+                return panel.element && !(playlist && panel.element.contains(playlist))
+                    ? { status: STATUS.MISSING, element: null, selector: null } : panel;
+            });
+        }
+
+        // Any other panel of the page there: the description, what belongs to the video, the
+        // transcript, comments. Only that something in the box has a size is asked for, not what
+        // it is called. The box itself is what they all have in common.
+        const locateInfoPanel = (root) => once(root, 'infoPanel', () => {
+            const none = { status: STATUS.MISSING, element: null, selector: null };
+            const panel = locate(root, [CHAT_PANEL]);
+            if (panel.status !== STATUS.MEASURED) return panel;
+            const others = ['nativeChat', 'playlist'].map((name) => find(root, name)).filter(Boolean);
+            const isOpen = (box) => {
+                if (!isRendered(box) || others.some((other) => box.contains(other))) return false;
+                const { width, height } = box.getBoundingClientRect();
+                return width > 0 && height > 0 && ![...box.querySelectorAll(PANEL_OF_ADS)].some(isRendered);
+            };
+            return [...panel.element.children].some(isOpen) ? panel : none;
+        });
+        function readInfoStage(root) {
+            const { status, element } = locateInfoPanel(root);
+            if (status !== STATUS.MEASURED) return { status: STATUS.UNAVAILABLE };
+            return {
+                status: STATUS.MEASURED, isVisible: isShown(element),
+                topmost: attempt(() => readTopmost(find(root, 'player'), find(root, 'video'), element, 'INFO'))
+            };
+        }
+
+        // What its box does not tell. The point is only asked for while it is in the panel.
+        function readPlaylistStage(root) {
+            const playlist = locatePlaylistPanel(root).status === STATUS.MEASURED ? locateIn(root, 'playlist') : null;
+            if (playlist?.status !== STATUS.MEASURED) return { status: STATUS.UNAVAILABLE };
+            return {
+                status: STATUS.MEASURED, isVisible: isShown(playlist.element),
+                isCollapsed: playlist.element.getAttribute('collapsed') !== null,
+                topmost: attempt(() => readTopmost(find(root, 'player'), find(root, 'video'), playlist.element, 'PLAYLIST'))
+            };
+        }
+
+        function readPlayerParts(root) {
+            const player = find(root, 'player');
+            if (!player) return { status: STATUS.UNAVAILABLE };
+            const list = (box, selector) => (box ? [...box.querySelectorAll(selector)] : []).filter(isRendered)
+                .slice(0, MAX_PLAYER_PARTS).map((part) => {
+                    const { left, top, width, height } = part.getBoundingClientRect();
+                    return { left, top, width, height };
+                }).filter(({ width, height }) => width > 0 && height > 0);
+            const left = locatePlayerBox(root, 'leftControls').element;
+            // Its content, which is as wide as it needs also where the box around it is cut off.
+            const time = [...(left?.querySelector(TIME_BOX)?.children ?? [])].filter(isRendered).map((part) => {
+                const { left: from, width } = part.getBoundingClientRect();
+                return { left: from, width: Math.max(width, part.scrollWidth || 0) }; // a block is cut off with its box
+            });
+            const start = Math.min(...time.map(({ left: from }) => from));
+            return {
+                status: STATUS.MEASURED, left: list(left, LEFT_PARTS), right: list(locatePlayerBox(root, 'rightControls').element, '.ytp-button'),
+                time: time.length ? { left: start, width: Math.max(...time.map(({ left: from, width }) => from + width)) - start } : null, flexible: list(left, FLEXIBLE_PARTS), above: list(player, PARTS_ABOVE),
+                isGridOpen: player.matches(GRID_OPEN),
+                places: isSized(player) && FULLSCREEN_PLACES.find((name) => name === player.getAttribute('data-ynv-control-places')) || null, isAutoHidden: player.matches(AUTO_HIDDEN),
+                isVolumeBeside: player.matches(VOLUME_BESIDE), isListInRow: (player.getAttribute('data-ynv-panel-buttons') ?? '').split(' ').includes('row')
+            };
+        }
+
+        const isFinger = () => window.matchMedia?.(FINGER).matches === true;
+        const isTouch = () => readsTouch && isFinger();
+
+        // The arrangement has no effect without the size for a finger (control-places.css).
+        const isSized = (player) => player.getAttribute('data-ynv-touch-controls') !== null;
+
+        const boxOf = (element) => {
+            const { left, top, width, height } = element.getBoundingClientRect();
+            return { left, top, width, height };
+        };
+        // Only while they are placed: where they have come to lie.
+        function readPlaces(player, bar, buttons) {
+            const places = player.getAttribute('data-ynv-control-places');
+            if (!places) return { places: null, isSized: isSized(player) };
+            const seekBar = bar.querySelector(SEEK_BAR);
+            return {
+                places, isSized: isSized(player), seekBar: seekBar && boxOf(seekBar),
+                parts: [...bar.querySelectorAll(PLACED_PARTS)].filter(isRendered).slice(0, MAX_PLAYER_PARTS).map((part) => ({
+                    name: Object.keys(buttons).find((name) => buttons[name] === part) ?? null, ...boxOf(part)
+                }))
+            };
+        }
+
+        // Whether the page lets a finger move along its bar, whether that goes across the screen
+        // now (seek-across.css), and at how many of two places it is there for a touch: in the
+        // middle of the part beside the player, and at its end. While the page is replaced by a
+        // picture of itself (a view transition, as when another video comes) only the document is
+        // found at any place, and nothing can be told. isCovered: what is on both places, also
+        // where the bar would go, is not of the watch page (a message of the browser or the page).
+        // Besides that, what the page says of a live stream: its time has a class for one, and not
+        // while it shows something else.
+        function readSeek(root, player, bar) {
+            const seekBar = bar.querySelector(SEEK_BAR);
+            if (!seekBar) return null;
+            const canBeAcross = BESIDE_PANEL.every((name) => root.getAttribute(name) !== null) &&
+                isSized(player) && player.getAttribute('data-ynv-control-places') === 'fullscreen' && !player.matches(SET_ASIDE) &&
+                window.matchMedia(LANDSCAPE).matches;
+            const isAcross = canBeAcross && root.getAttribute(ACROSS_MARKER) !== null;
+            const seek = {
+                isSeekable: seekBar.getAttribute('aria-disabled') !== 'true', isAcross,
+                isLive: Boolean(bar.querySelector(TIME_DISPLAY)?.matches(LIVE)), isStarted: !player.matches(NOT_STARTED),
+                isUnseen: root.getAttribute(LIVE_BAR_MARKER) === null ? null : window.getComputedStyle(seekBar).visibility === 'hidden'
+            };
+            if (!canBeAcross || (isAcross && (player.matches(AUTO_HIDDEN) || player.matches(MENU_SHOWN)))) return { ...seek, reached: null, isCovered: null };
+            const { left, top, width, height } = boxOf(seekBar);
+            const frame = boxOf(player);
+            const end = left + width;
+            const y = isAcross ? top + height / 2 : frame.top + frame.height - ACROSS_CENTRE_PX;
+            const found = [(frame.left + frame.width + end) / 2, end - 2]
+                .map((x) => document.elementsFromPoint(x, y).find((candidate) => !isOwnOverlay(candidate)) ?? null);
+            if (found.includes(document.documentElement)) return { ...seek, reached: null, isCovered: null };
+            return {
+                ...seek, reached: isAcross ? found.filter((topmost) => topmost && seekBar.contains(topmost)).length : null,
+                isCovered: found.every((topmost) => topmost && !root.contains(topmost))
+            };
+        }
+
+        // What the page does in its player that a finger on the picture could be for.
+        // Its .ytp-drag on the seek bar is no sign of that: it stays when the strip of pictures has been
+        // opened, and after it is closed. It is asked for with one finger down only, and that one is
+        // known by where it came down: on the bar it is on a control, and never on the picture.
+        function findBusy(player) {
+            if (player.matches(SEEKING)) return 'seeking';
+            if (player.matches(SET_ASIDE) || player.matches(GRID_OPEN)) return 'page-shows-something-else';
+            const settings = player.querySelector(TOUCH_BUTTONS.settings);
+            return player.matches(MENU_SHOWN) || settings?.getAttribute(MENU_OPEN) === 'true' ? 'menu-open' : null;
+        }
+
+        // The same at the end of a touch: which player it is now, and what goes on in it.
+        function describeSwipeEnd() {
+            const player = resolve('player');
+            return { player: player?.nodeId ?? null, block: player && findBusy(player.element) };
+        }
+
+        // Whether a finger that comes down here is on the picture itself, with nothing of the page
+        // or of another extension that it could be for. Asked once for a touch, never while it moves.
+        function describeSwipeStart({ target }) {
+            const root = locateRoot().element;
+            const player = root && find(root, 'player');
+            if (!player || !player.contains(target)) return { block: 'outside-player' };
+            if (!player.matches(KNOWN_LOOK)) return { block: 'unknown-look' };
+            const busy = findBusy(player);
+            if (busy) return { block: busy };
+            for (let node = target; node !== player; node = node.parentNode) {
+                if (node.matches(NO_SWIPE)) return { block: 'on-control' };
+                if (node.parentNode === player && !PAGE_PART.test(`${node.id ?? ''} ${node.getAttribute('class') ?? ''}`)) return { block: 'not-of-the-page' };
+                if (node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(window.getComputedStyle(node).overflowY)) return { block: 'on-list' };
+            }
+            return { block: null, player: idOf(player) };
+        }
+
+        // The buttons that open the chat and the playlist, in fullscreen only.
+        const locatePlaylistButton = (root) => once(root, 'playlistButton', () => locate(find(root, 'player'), [PLAYLIST_BUTTON]));
+        function readPanelToggles(root) {
+            const toggles = [...(find(root, 'player')?.querySelectorAll(`${QUICK_ACTIONS} ${PANEL_TOGGLES}`) ?? [])];
+            const button = toggles.at(-1)?.querySelector('button') ?? null;
+            return {
+                status: STATUS.MEASURED, count: toggles.length, pressed: button?.getAttribute('aria-pressed') ?? null,
+                last: button && isRendered(button) ? boxOf(button) : null
+            };
+        }
+
+        function findItemKind(item) {
+            const named = Object.keys(MENU_CLASSES).find((kind) => item.matches(MENU_CLASSES[kind]));
+            if (named) return named;
+            const pictures = [...item.querySelectorAll('.ytp-menuitem-icon path')].map((path) => path.getAttribute('d') ?? '');
+            return Object.keys(MENU_PICTURES).find((kind) => pictures.some((picture) => picture.startsWith(MENU_PICTURES[kind]))) ?? null;
+        }
+
+        // Of a closed menu only that it is closed. Of its text nothing but whether it is cut off.
+        function readMenu(player, button) {
+            if (button.getAttribute(MENU_OPEN) !== 'true') return { isOpen: false };
+            const menu = player.querySelector(MENU);
+            if (!menu || !isRendered(menu)) return { isOpen: true, isKeyboard: player.matches(KEYBOARD), box: null, items: null };
+            const panels = [...menu.querySelectorAll('.ytp-panel')];
+            // Two while one level gives way to another. Only the first level has no header.
+            const isFirst = panels.length === 1 && !panels[0].querySelector('.ytp-panel-header');
+            if (isFirst) checkedMenu = describeMenu(player);
+            return {
+                isOpen: true, isKeyboard: player.matches(KEYBOARD), box: panels.length === 1 ? boxOf(menu) : null,
+                ...(isFirst && { closing: readClosing(player, button) }),
+                items: isFirst ? [...panels[0].querySelectorAll('.ytp-menuitem')].slice(0, MAX_MENU_ITEMS).map((item) => {
+                    const label = item.querySelector('.ytp-menuitem-label');
+                    return { kind: findItemKind(item), ...boxOf(item), isCut: Boolean(label) && label.scrollWidth > label.clientWidth + 1 };
+                }) : null
+            };
+        }
+
+        // The page hides its controls by making the box around them clear. That may not have ended yet.
+        function isFaded(element, end) {
+            for (let node = element; node?.nodeType === 1 && node !== end; node = node.parentNode) {
+                if (Number.parseFloat(window.getComputedStyle(node).opacity) < 0.1) return true;
+            }
+            return false;
+        }
+
+        // Of the open menu: whether the button that closes it can be seen and touched. Whether a
+        // touch beside the player would meet that button too, whose place to touch is as large as
+        // the player meanwhile (settings-menu.css), or whether one of a control that is not the
+        // page's own does. Such a control is known by where it is only.
+        function readClosing(player, button) {
+            const { left, top, width, height } = player.getBoundingClientRect();
+            const listAt = (x, y) => document.elementsFromPoint(x, y).filter((candidate) => !isOwnOverlay(candidate));
+            const isButton = (x, y) => {
+                const [topmost] = listAt(x, y);
+                return Boolean(topmost) && button.contains(topmost);
+            };
+            const others = [...player.children].filter((child) => !PAGE_PART.test(`${child.id ?? ''} ${child.getAttribute('class') ?? ''}`) && !isOwnOverlay(child))
+                .flatMap((child) => [child, ...child.querySelectorAll(OTHER_CONTROLS)]).filter((control) => control.matches(OTHER_CONTROLS) && isRendered(control))
+                .slice(0, MAX_PLAYER_PARTS);
+            const isUnder = (control) => {
+                const box = control.getBoundingClientRect();
+                const [topmost, next] = listAt(box.left + box.width / 2, box.top + box.height / 2);
+                return Boolean(topmost && next) && button.contains(topmost) && control.contains(next);
+            };
+            const middle = [left + width / 2, top + height / 2];
+            const own = button.getBoundingClientRect();
+            const centre = [own.left + own.width / 2, own.top + own.height / 2];
+            const isOnScreen = centre.every((value, index) => value > 0 && value < [window.innerWidth, window.innerHeight][index]);
+            return {
+                isShown: isRendered(button) && isShown(button) !== false && !isFaded(button, player),
+                isReached: isOnScreen ? isButton(...centre) : null, // scrolled away it tells nothing
+                isOnOther: others.some(isUnder),
+                isOutside: isButton(middle[0], top - 4) || isButton(middle[0], top + height + 4) ||
+                    isButton(left - 4, middle[1]) || isButton(left + width + 4, middle[1])
+            };
+        }
+
+        // It is looked at when it is opened, once for the same marks and number of items. When
+        // these have changed while it was open, what had to wait for its end can begin.
+        const describeMenu = (player) => [...MENU_MARKERS.map((name) => player.getAttribute(name)),
+            player.querySelectorAll(`${MENU} .ytp-menuitem`).length].join('|');
+        const describeMarks = (player) => MENU_MARKERS.map((name) => player.getAttribute(name)).join('|');
+        let checkedMenu = null;
+        let openedMarks = null;
+        function isMenuNews(button) {
+            let player = button;
+            while (player?.nodeType === 1 && !player.matches(SELECTORS.player[0])) player = player.parentNode;
+            if (player?.nodeType !== 1) return false;
+            const marks = describeMarks(player);
+            const isOpen = button.getAttribute(MENU_OPEN) === 'true';
+            const isNews = isOpen ? describeMenu(player) !== checkedMenu : marks !== openedMarks;
+            openedMarks = isOpen ? marks : null;
+            return isNews;
+        }
+
+        // How many buttons would come when the rest is unfolded. The page takes the display of
+        // one it does not offer; what its style sheet folds away has none of its own.
+        function readUnfolded(player) {
+            const isOffered = (button) => !/(?:^|;)\s*display:\s*none/.test(button.getAttribute('style') ?? '');
+            const isTold = player.getAttribute(THEATRE_BUTTON_MARKER) !== null;
+            const offered = [...player.querySelectorAll(UNFOLDED)].filter((button) => !button.matches(UNFOLDS) && isOffered(button) &&
+                !(isTold && button.matches(THEATRE_BUTTON)));
+            return { unfolds: offered.length, isAutoplayAlone: offered.length === 1 && offered[0].matches(AUTOPLAY_BUTTON) };
+        }
+
+        function readTouchControls(root) {
+            if (!isTouch()) return { status: STATUS.MEASURED, isTouch: false };
+            const player = find(root, 'player');
+            if (!player) return { status: STATUS.UNAVAILABLE };
+            const bar = locatePlayerBox(root, 'controlBar').element;
+            const buttons = Object.fromEntries(Object.entries(TOUCH_BUTTONS)
+                .map(([name, selector]) => [name, bar?.querySelector(selector) ?? null]));
+            // Without the one for the settings there is no menu; the others are as before.
+            const missing = Object.keys(buttons).filter((name) => !buttons[name] && name !== 'settings');
+            if (missing.length) return { status: STATUS.MISSING, missing };
+            const { width, height } = buttons.play.getBoundingClientRect();
+            return {
+                status: STATUS.MEASURED, isTouch: true, ...readPlaces(player, bar, buttons), isKnown: player.matches(KNOWN_LOOK), isFolded: player.matches(FOLDED), isVolumeBeside: player.matches(VOLUME_BESIDE),
+                isSetAside: player.matches(SET_ASIDE), play: { width, height }, isNarrowed: (bar.querySelector(PLAYER_BOXES.controlRow)?.getAttribute('data-ynv-fullscreen-controls') ?? '').includes('narrow'), ...readUnfolded(player),
+                isFullscreenShown: isRendered(buttons.fullscreen), ...(readFullscreenKind() !== 'NONE' && { seek: readSeek(root, player, bar) }), menu: buttons.settings && readMenu(player, buttons.settings)
+            };
+        }
+
+        // The page writes the size of the picture on the video itself.
+        function readWrittenSize(video) {
+            const text = video.getAttribute('style') ?? '';
+            const read = (name) => Number.parseFloat(new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)px`).exec(text)?.[1]);
+            return { width: read('width'), height: read('height') };
+        }
+
+        // Whether the page's own drag of the player is going on, or has been left behind. Without
+        // its class nothing more is asked for.
+        function readDrag(root) {
+            if (!root) return { status: STATUS.UNAVAILABLE };
+            const reading = { status: STATUS.MEASURED, isTouch: isFinger(), isLeft: false, isShifted: false, isMoving: false };
+            if (!reading.isTouch || !root.matches(DRAGGED)) return reading;
+            const { transform } = window.getComputedStyle(root);
+            const isMoving = readFullscreenKind() === 'NONE' && (root.getAnimations?.() ?? []).some(({ playState }) => playState === 'running');
+            return { ...reading, isLeft: true, isShifted: Boolean(transform) && transform !== 'none', isMoving };
+        }
+
+        // Whether the end of a touch on the normal page can have changed something for that: a drag
+        // is left without the mark, or the mark without a drag. In fullscreen the mark just stays.
+        function isDragNews() {
+            if (!isFinger() || readFullscreenKind() !== 'NONE') return false;
+            const root = attempt(locateRoot).element;
+            return Boolean(root) && root.matches(DRAGGED) !== (root.getAttribute(DRAG_MARKER) !== null);
+        }
+
+        // Only what says how the page is arranged: nothing of it needs a layout.
+        function readTheatre(root) {
+            if (!root) return { status: STATUS.UNAVAILABLE };
+            if (!isFinger()) return { status: STATUS.MEASURED, isTouch: false, isMarked: false }; // the rest is not asked for
+            const has = (name) => root.getAttribute(name) !== null;
+            const panelWidth = Number.parseFloat(window.getComputedStyle(root).getPropertyValue?.(PANEL_WIDTH));
+            const { width, height } = window.screen ?? {};
+            return {
+                status: STATUS.MEASURED, isTouch: true, isMarked: has(THEATRE_MARKER), isPanelBelow: has(BELOW_MARKER),
+                ...Object.fromEntries(Object.entries(ARRANGEMENT).map(([name, attribute]) => [name, has(attribute)])),
+                panelWidth: panelWidth > 0 ? panelWidth : null,
+                isScreenPortrait: allFinite([width, height]) ? width < height : null, screenWidth: width ?? null, screenHeight: height ?? null
+            };
+        }
+
+        // Chat and playlist of a single column, where both are in the same box of the page. Only
+        // then their order can be changed by style.
+        function readPageOrder(root) {
+            if (!root) return { status: STATUS.UNAVAILABLE };
+            if (!isFinger()) return { status: STATUS.MEASURED, isTouch: false };
+            const [chat, playlist] = ['nativeChat', 'playlist'].map((name) => find(root, name));
+            const box = playlist?.parentNode;
+            const block = box?.nodeType === 1 && box.matches(BELOW) && chat ? childOnPath(box, chat) : null;
+            if (!block?.matches(CHAT_BLOCK)) return { status: STATUS.MEASURED, isTouch: true, isTogether: false };
+            return {
+                status: STATUS.MEASURED, isTouch: true, isTogether: true, isMarked: root.getAttribute(ORDER_MARKER) !== null,
+                hasFocus: readFocusedFrame(chat) !== null, box: boxOf(box),
+                chat: isRendered(block) ? boxOf(block) : null, playlist: isRendered(playlist) ? boxOf(playlist) : null
             };
         }
 
@@ -374,7 +896,7 @@
             return controls;
         }
 
-        const locateInfoRow = (root) => locate(find(root, 'details'), [INFO_ROW]);
+        const locateInfoRow = (root) => once(root, 'infoRow', () => locate(find(root, 'details'), [INFO_ROW]));
 
         // The links of that line: how far they and the room for the line reach to the
         // right, in the coordinates of a rect, and whether any part is cut off. In
@@ -546,7 +1068,6 @@
         // and which one to close the space between the chat and what is above it
         // (block). Never a box that does not contain the chat.
         function readChatStack(root) {
-            stackNodes = null;
             const tallest = readTallest();
             const player = find(root, 'player');
             const chat = find(root, 'nativeChat');
@@ -707,6 +1228,9 @@
         // --- the details and the closed chat, for how they look and are operated ---
 
         function locatePart(root, name) {
+            return once(root, `part:${name}`, () => findPart(root, name));
+        }
+        function findPart(root, name) {
             const scope = find(root, name === 'chatToggle' ? 'nativeChat' : 'details');
             const accepts = (element) => isShown(element) !== false;
             if (name === 'descriptionToggle') {
@@ -880,6 +1404,22 @@
                 ? { status, ...readFace(element), ...readGround(element), inset: readInset(element) } : { status };
         }
 
+        // What two walks through the same description ask of every box and text in it.
+        const lookAt = (box) => once(box, 'look', () => {
+            if (!isRendered(box) || isShown(box) === false) return { isSeen: false };
+            const { overflowX, overflowY } = window.getComputedStyle(box);
+            const { left, top, width, height } = box.getBoundingClientRect();
+            return {
+                isSeen: true, clipsX: isClipping(overflowX), clipsY: isClipping(overflowY),
+                edges: [left, top, left + width, top + height], nodes: [...(box.childNodes ?? [])]
+            };
+        });
+        const listRectsOf = (text) => once(text, 'rects', () => {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return [...range.getClientRects()];
+        });
+
         // From the edge of a box to the text, picture or button in it that is nearest,
         // as far as it is not cut off. Null without any, and on a screen that is held
         // upright, where nothing asks for it.
@@ -892,19 +1432,16 @@
             const seen = [];
             let left = MAX_TEXTS;
             const visit = (box, limits) => {
-                if (left <= 0 || !isRendered(box) || isShown(box) === false) return;
-                const { overflowX, overflowY } = window.getComputedStyle(box);
-                const [x, y] = [isClipping(overflowX), isClipping(overflowY)];
-                const edges = toEdges(box.getBoundingClientRect());
+                if (left <= 0) return;
+                const { isSeen, clipsX: x, clipsY: y, edges, nodes } = lookAt(box);
+                if (!isSeen) return;
                 const inner = cut(edges.map((edge, index) => ((index % 2 ? y : x) ? edge : limits[index])), limits);
                 if (box !== element && (isControl(box) || box.matches('img, svg'))) seen.push(cut(edges, limits));
-                for (const node of box.childNodes ?? []) {
+                for (const node of nodes) {
                     if (node.nodeType === 1) visit(node, inner);
                     if (node.nodeType !== 3 || !/\S/.test(node.data)) continue;
                     left -= 1;
-                    const range = document.createRange();
-                    range.selectNodeContents(node);
-                    seen.push(...[...range.getClientRects()].map((rect) => cut(toEdges(rect), inner)));
+                    seen.push(...listRectsOf(node).map((rect) => cut(toEdges(rect), inner)));
                 }
             };
             visit(element, [-Infinity, -Infinity, Infinity, Infinity]);
@@ -920,18 +1457,15 @@
             const rects = [];
             let left = MAX_TEXTS;
             const visit = (box, limit) => {
-                if (!isRendered(box) || isShown(box) === false) return;
-                const { overflowY } = window.getComputedStyle(box);
-                const { top, height } = box.getBoundingClientRect();
-                const bottom = isClipping(overflowY) ? Math.min(limit, top + height) : limit;
-                for (const node of box.childNodes ?? []) {
+                const { isSeen, clipsY, edges, nodes } = lookAt(box);
+                if (!isSeen) return;
+                const bottom = clipsY ? Math.min(limit, edges[3]) : limit;
+                for (const node of nodes) {
                     if (left <= 0) return;
                     if (node.nodeType === 1) visit(node, bottom);
                     if (node.nodeType !== 3 || !/\S/.test(node.data)) continue;
                     left -= 1;
-                    const range = document.createRange();
-                    range.selectNodeContents(node);
-                    rects.push(...[...range.getClientRects()].filter((rect) => rect.top < bottom - 1));
+                    rects.push(...listRectsOf(node).filter((rect) => rect.top < bottom - 1));
                 }
             };
             visit(element, Infinity);
@@ -1146,33 +1680,55 @@
             return hit === 'TOGGLE' ? 'ENTRY_CARD' : 'ENTRY_NO_CONTROL';
         }
 
-        const find = (root, name) => attempt(() => locate(root, SELECTORS[name])).element ?? null;
+        const find = (root, name) => attempt(() => locateIn(root, name)).element ?? null;
 
         const isShown = (element) =>
             element?.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? null;
 
         // True for the player, video or chat and for anything that contains them.
         function affectsGeometry(node) {
+            // Each fading button ends a transition. Most hold none of these, rendered or
+            // not, which is known without a layout.
+            if (node?.nodeType !== 1 || !(node.matches(GEOMETRY) || node.querySelector(GEOMETRY))) return false;
             const root = attempt(locateRoot).element;
             return ['player', 'video', 'nativeChat'].map((name) => find(root, name))
-                .some((element) => element && node?.nodeType === 1 && node.contains(element));
+                .some((element) => element && node.contains(element));
         }
 
-        function read() {
+        // isMenuOnly: nothing but the settings menu has been told to have changed since the
+        // last reading of this kind. Everything else is then as it was read, as long as the
+        // page is the same, is scrolled to the same place, and nothing was written.
+        function read({ isMenuOnly = false } = {}) {
+            const isFirst = Boolean(pass) && !pass.isRead;
+            if (isFirst) pass.isRead = true;
+            const readings = inOneReading(() => (isMenuOnly && readMenuOnly()) || readAll(), isFirst ? pass.known : undefined);
+            if (isFirst) kept = trace ? null : readings;
+            return readings;
+        }
+        let kept = null; // the reading that the last pass began with
+        const forgetReading = () => { kept = null; };
+        function readMenuOnly() {
+            if (!kept) return null;
+            const now = { identity: readIdentity(), clientViewport: readClientViewport(), visualViewport: readVisualViewport(), scroll: readScroll() };
+            const isSame = Object.entries(now).every(([name, reading]) => JSON.stringify(reading) === JSON.stringify(kept[name]));
+            return isSame ? { ...kept, touchControls: attempt(() => readTouchControls(attempt(locateRoot).element)) } : null;
+        }
+        function readAll() {
             const root = attempt(locateRoot);
-            const elements = {};
+            const isPage = isReadingPage();
+            const elements = { page: { status: STATUS.MEASURED, selector: null, nodeId: idOf(document.documentElement), rect: null } };
             for (const name of ELEMENTS) {
                 elements[name] = {
                     selector: null,
                     nodeId: null,
                     rect: null,
-                    ...attempt(() => measure(locate(root.element, SELECTORS[name])))
+                    ...attempt(() => measure(locateIn(root.element, name)))
                 };
             }
             const fullscreen = attempt(() => readFullscreen(
                 ...['player', 'video', 'nativeChat'].map((name) => find(root.element, name))));
             const stage = readStage(root.element, trace || readsChat || fullscreen.state !== 'NONE');
-            if (readsColumn) {
+            if (readsColumn && isPage) {
                 elements.column = {
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateColumn(root.element)))
                 };
@@ -1180,8 +1736,9 @@
                     selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateInfoRow(root.element)))
                 };
             }
-            const chatStack = readsChat ? attempt(() => readChatStack(root.element)) : null;
-            if (readsChat) {
+            stackNodes = null;
+            const chatStack = readsChat && isPage ? attempt(() => readChatStack(root.element)) : null;
+            if (chatStack) {
                 for (const [name, element] of [
                     ['chatStack', stackNodes?.stack], ['chatBlock', stackNodes?.block], ['playerBlock', stackNodes?.playerBlock]
                 ]) {
@@ -1192,10 +1749,35 @@
                     };
                 }
             }
-            if (readsDetails) {
+            if (readsDetails && isPage) {
                 for (const name of PART_NAMES) {
                     elements[name] = {
                         selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePart(root.element, name)))
+                    };
+                }
+            }
+            const isFullscreenRead = isReadingFullscreen();
+            const boxes = isFullscreenRead ? Object.keys(PLAYER_BOXES) : isTouch() ? ['controlBar'] : [];
+            if (boxes.length) {
+                for (const name of boxes) {
+                    elements[name] = {
+                        selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlayerBox(root.element, name)))
+                    };
+                }
+            }
+            if (isFullscreenRead) {
+                elements.chatPanel = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateChatPanel(root.element)))
+                };
+                elements.playlistPanel = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlaylistPanel(root.element)))
+                };
+                elements.infoPanel = {
+                    selector: null, nodeId: null, rect: null, ...attempt(() => measure(locateInfoPanel(root.element)))
+                };
+                if (isTouch()) {
+                    elements.playlistButton = {
+                        selector: null, nodeId: null, rect: null, ...attempt(() => measure(locatePlaylistButton(root.element)))
                     };
                 }
             }
@@ -1215,15 +1797,22 @@
                 elements,
                 fullscreen,
                 stage,
-                ...(readsColumn && { column: attempt(() => readColumn(root.element)) }),
-                ...(readsChat && { chatStack }),
-                ...(readsDetails && { parts: readParts(root.element) }),
+                ...(readsColumn && isPage && { column: attempt(() => readColumn(root.element)) }),
+                ...(chatStack && { chatStack }),
+                ...(readsTheatre && { theatre: attempt(() => readTheatre(root.element)) }),
+                ...(readsTheatre && { drag: attempt(() => readDrag(root.element)) }),
+                ...(isFullscreenRead && { playerParts: attempt(() => readPlayerParts(root.element)) }),
+                ...(readsTheatre && isPage && { pageOrder: attempt(() => readPageOrder(root.element)) }),
+                ...(readsTouch && { touchControls: attempt(() => readTouchControls(root.element)) }),
+                ...(isFullscreenRead && isTouch() && { panelToggles: attempt(() => readPanelToggles(root.element)) }),
+                ...(readsDetails && isPage && { parts: readParts(root.element) }),
+                ...(unwatched.size > 0 && { unwatched: [...unwatched] }),
                 overflow: {
                     document: attempt(() =>
                         measureOverflow(document.scrollingElement ?? document.documentElement)),
                     watchRoot: attempt(() => measureOverflow(root.element)),
                     details: attempt(() =>
-                        measureOverflow(locate(root.element, SELECTORS.details).element))
+                        measureOverflow(locateIn(root.element, 'details').element))
                 },
                 ...(trace && { trace: diagnosis.readTrace(root.element, fullscreen, stage) })
             };
@@ -1231,14 +1820,19 @@
 
         // The live element behind a snapshot entry, or null when it is not measurable.
         function resolve(name) {
-            const { status, element } = attempt(() => {
+            const { status, element } = attempt(() => whichBox(() => {
+                if (name === 'page') return { status: STATUS.MEASURED, element: document.documentElement };
                 const root = locateRoot();
                 if (name === 'watchRoot') return root;
                 if (STACK_BOXES.includes(name)) return resolveStack(root.element, name);
                 if (PART_NAMES.includes(name)) return locatePart(root.element, name);
                 if (name === 'infoRow') return locateInfoRow(root.element);
-                return name === 'column' ? locateColumn(root.element) : locate(root.element, SELECTORS[name]);
-            });
+                if (name === 'chatPanel') return locateChatPanel(root.element);
+                if (name === 'playlistPanel') return locatePlaylistPanel(root.element);
+                if (name === 'infoPanel') return locateInfoPanel(root.element);
+                if (Object.hasOwn(PLAYER_BOXES, name)) return locatePlayerBox(root.element, name);
+                return name === 'column' ? locateColumn(root.element) : locateIn(root.element, name);
+            }));
             return status === STATUS.MEASURED ? { element, nodeId: idOf(element) } : null;
         }
 
@@ -1259,10 +1853,22 @@
 
         const first = (selectors) => document.querySelector(selectors.join(', '));
 
+        // What only some features need observed: the names that could not be found. The
+        // others go on; what depends on it is not corrected, because its changes would
+        // not be noticed (feature-capability.js).
+        const unwatched = new Set();
+        function findOptional(name, find) {
+            const found = attempt(find);
+            if (Array.isArray(found)) return found.filter(Boolean);
+            unwatched.add(name);
+            return [];
+        }
+
         // What to watch for structural change. Until a watch root exists, the
         // narrowest available container is watched; afterwards only the root
         // and the child list of its parent.
-        function getMutationTargets() {
+        const getMutationTargets = () => whichBox(listMutationTargets);
+        function listMutationTargets() {
             const roots = [...document.querySelectorAll(SELECTORS.watchRoot.join(', '))];
             if (!roots.length) {
                 const anchor = first(SELECTORS.pageManager) ?? first(SELECTORS.app) ??
@@ -1280,12 +1886,25 @@
                     { target, options: { attributes: true, attributeFilter: [DOM_VIDEO_ID_ATTRIBUTE, 'hidden'] } }
                 ]),
                 ...[...parents].map((target) => ({ target, options: { childList: true } })),
+                // In fullscreen other corrections go by these, and no size may tell.
+                ...(isTouch() && readFullscreenKind() !== 'NONE' ? roots.map((root) => find(root, 'player')).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: [...TOUCH_MARKERS] } })) : []),
+                ...(isTouch() ? roots.map((root) => find(root, 'player')?.querySelector(TOUCH_BUTTONS.settings)).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: [MENU_OPEN] } })) : []),
+                // Whether the bar can be moved, which a live stream may tell later.
+                ...(isTouch() && isReadingFullscreen() ? roots.map((root) => find(root, 'player')?.querySelector(SEEK_BAR)).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: ['aria-disabled'] } })) : []),
+                // The page offers these or not, as with another video or a device to cast to.
+                ...(isTouch() && isReadingPage() ? roots.flatMap((root) => [...(find(root, 'player')?.querySelectorAll(UNFOLDED) ?? [])])
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: ['style'] } })) : []),
+                ...(isReadingFullscreen() ? roots.map((root) => find(root, 'player')?.querySelector(TIME_DISPLAY)).filter(Boolean)
+                    .map((target) => ({ target, options: { attributes: true, attributeFilter: ['class'] } })) : []),
                 // The chat can be toggled without a size change. The playlist is of
                 // interest for diagnosis only.
                 ...roots.flatMap((root) => {
                     const toggled = [
-                        ...(trace || readsChat || readFullscreenKind() !== 'NONE' ? SELECTORS.nativeChat : []),
-                        ...(trace ? SELECTORS.playlist : [])
+                        ...(watchesMore || readsChat || readFullscreenKind() !== 'NONE' ? SELECTORS.nativeChat : []),
+                        ...(watchesMore ? SELECTORS.playlist : [])
                     ];
                     return toggled.length ? [...root.querySelectorAll(toggled.join(', '))].map((target) => ({
                         target,
@@ -1295,17 +1914,42 @@
             ];
         }
 
-        function getResizeTargets() {
+        const getResizeTargets = () => whichBox(listResizeTargets);
+        function listResizeTargets() {
+            const isPage = isReadingPage();
+            unwatched.clear();
             const roots = [...document.querySelectorAll(SELECTORS.watchRoot.join(', '))];
-            return [...new Set(roots.flatMap((root) => [
-                root,
-                ...(readsColumn ? [locateColumn(root).element, ...findControlBoxes(root)].filter(Boolean) : []),
-                ...(readsDetails ? PART_NAMES.map((name) => locatePart(root, name).element).filter(Boolean) : []),
-                ...[...ELEMENTS, ...(trace ? ['chatIframe'] : [])]
-                    .flatMap((name) => [...root.querySelectorAll(SELECTORS[name].join(', '))])
+            const inRoots = (find) => () => roots.flatMap(find);
+            const findElements = (name) => (root) => [...root.querySelectorAll(SELECTORS[name].join(', '))];
+            return [...new Set([
+                ...roots,
+                ...(readsColumn && isPage ? [
+                    ...findOptional('column', inRoots((root) => [locateColumn(root).element])),
+                    ...findOptional('controls', inRoots((root) => [...findControlBoxes(root)]))
+                ] : []),
+                ...(readsDetails && isPage ? PART_NAMES.flatMap((name) =>
+                    findOptional(name, inRoots((root) => [locatePart(root, name).element]))) : []),
+                // Without these nothing can be corrected safely, so a failure is one of all.
+                ...BASE_ELEMENTS.flatMap((name) => roots.flatMap(findElements(name))),
+                ...[...ELEMENTS.filter((name) => !BASE_ELEMENTS.includes(name)), ...(watchesMore ? ['chatIframe'] : [])]
+                    .flatMap((name) => findOptional(name, inRoots(findElements(name)))),
+                ...(isReadingFullscreen() ? findOptional('chatPanel', inRoots((root) => [locateChatPanel(root).element])) : []),
+                ...(isReadingFullscreen() ? findOptional('playlistPanel', inRoots((root) => [locatePlaylistPanel(root).element])) : []),
+                ...(isReadingFullscreen() ? findOptional('infoPanel', inRoots((root) => [locateInfoPanel(root).element])) : []),
+                // The page sizes its controls later than the player. The button between the
+                // groups loses its box each time they hide, which matters only until it is placed.
+                ...(isReadingFullscreen() ? findOptional('playerControls', inRoots((root) => {
+                    const isPlaced = locatePlayerBox(root, 'gridButtons').element?.getAttribute(GRID_MARKER) != null;
+                    return ['controlBar', 'leftControls', 'rightControls', ...(isPlaced ? [] : ['gridButton'])]
+                        .map((name) => locatePlayerBox(root, name).element);
+                })) : []),
+                // It comes and goes with a playlist, without a change of the other boxes.
+                ...(isReadingFullscreen() && isTouch() ? findOptional('playlistButton',
+                    inRoots((root) => [locatePlaylistButton(root).element])) : []),
                 // No event tells that content has made the page wider. A phone then
                 // lays out what is fixed as wide as the page.
-            ]).concat(readsColumn && roots.length ? [document.querySelector(HEADER)].filter(Boolean) : []))];
+                ...(readsColumn && isPage && roots.length ? findOptional('header', () => [document.querySelector(HEADER)]) : [])
+            ])];
         }
 
         // The controls of the details and the boxes around them. A row that cuts off
@@ -1320,10 +1964,12 @@
                 }
             }
             // What is beside a control moves it when it grows.
-            const beside = [...boxes].flatMap(({ parentNode }) => (parentNode === details ? [] : [...parentNode.children]));
-            for (const box of beside) {
-                if (boxes.size >= MAX_CONTROLS + MAX_CONTROL_BOXES) break;
-                boxes.add(box);
+            for (const parent of new Set([...boxes].map(({ parentNode }) => parentNode))) {
+                if (parent === details) continue;
+                for (const box of parent.children) {
+                    if (boxes.size >= MAX_CONTROLS + MAX_CONTROL_BOXES) return boxes;
+                    boxes.add(box);
+                }
             }
             return boxes;
         }
@@ -1341,15 +1987,23 @@
         const isPartMutation = ({ target }) => isIn(target, SELECTORS.nativeChat[1]) ||
             ((isIn(target, PARTS.title) || isIn(target, CHANNEL_NAMES)) && isInDetails(target));
 
+        const isMenuMutation = ({ type, attributeName }) => type === 'attributes' && attributeName === MENU_OPEN;
+
         function isRelevantMutation(record) {
-            if (record.type === 'attributes') return true;
-            if (readsDetails && isPartMutation(record)) return true;
-            return [...record.addedNodes, ...record.removedNodes].some((node) =>
-                node.nodeType === 1 &&
-                (node.matches(relevantSelector) || node.querySelector(relevantSelector) !== null ||
-                    // Controls that come or go. Text that is updated is not of interest.
-                    (readsColumn && isInDetails(record.target) &&
-                        (node.matches(CONTROLS) || node.querySelector(CONTROLS) !== null))));
+            if (record.type === 'attributes') return record.attributeName !== MENU_OPEN || isMenuNews(record.target);
+            const nodes = [...record.addedNodes, ...record.removedNodes].filter(({ nodeType }) => nodeType === 1);
+            // The time, a caption: text in the player, several times a second.
+            if (!nodes.length && isIn(record.target, SELECTORS.player[0])) return false;
+            const isAnyOf = (selector) => nodes.some((node) => node.matches(selector) || node.querySelector(selector) !== null);
+            if (isAnyOf(relevantSelector)) return true;
+            // Where this cannot be told it counts as relevant: one measurement more.
+            return attempt(() => (readsDetails && isReadingPage() && isPartMutation(record)) ||
+                // The page fills in the buttons of the video one by one.
+                (isTouch() && isAnyOf(UNFOLDED_NODES) && isIn(record.target, SELECTORS.player[0])) ||
+                (isReadingFullscreen() && isTouch() && nodes.length > 0 &&
+                    (isIn(record.target, QUICK_ACTIONS) || isAnyOf(PLAYLIST_BUTTON))) ||
+                // Controls that come or go. Text that is updated is not of interest.
+                (readsColumn && isReadingPage() && isInDetails(record.target) && isAnyOf(CONTROLS))) !== false;
         }
 
         diagnosis = diagnose?.({
@@ -1362,13 +2016,13 @@
 
         return {
             ...diagnosis?.reads,
-            read, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
-            getMutationTargets, getResizeTargets, isRelevantMutation,
-            affectsGeometry, readPositions, describeTap, relateToEntry, readEntryPlace
+            read, inOnePass, readIdentity, readClientViewport, readFullscreenKind, resolve, beforeNextPaint,
+            getMutationTargets, getResizeTargets, isRelevantMutation, isMenuMutation, forgetReading,
+            affectsGeometry, isDragNews, readPositions, describeTap, describeSwipeStart, describeSwipeEnd, relateToEntry, readEntryPlace
         };
     }
 
-    const api = { SELECTORS, STATUS, createAdapter };
+    const api = { SELECTORS, STATUS, MENU_CLASSES, MENU_PICTURES, createAdapter };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

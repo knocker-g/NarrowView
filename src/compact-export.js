@@ -3,7 +3,7 @@
 // text is never cut. Diagnostic build only.
 (function (global) {
     const LIMIT = 8000;
-    const KINDS = Object.freeze(['summary', 'fullscreen', 'input', 'playlist', 'width']);
+    const KINDS = Object.freeze(['summary', 'fullscreen', 'input', 'playlist', 'width', 'transition']);
     const NOTE = 'A delayed sample is one later reading, not proof of a stable layout.';
 
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -457,9 +457,21 @@
         };
     }
 
+    // The latest rows matter most: the panel is opened when something is wrong.
+    function buildTransition(report) {
+        const { rows, ...rest } = report.history.transitions;
+        return {
+            draft: { status: rest.navigations ? 'OBSERVED' : 'NOT_OBSERVED', correction: compactCorrection(report.correction), ...rest, rows },
+            reducers: [
+                { name: 'oldestCorrections', take: shiftFrom(({ correction }) => correction.log, 4) },
+                { name: 'oldestRows', take: shiftFrom((draft) => draft.rows) }
+            ]
+        };
+    }
+
     const BUILDERS = {
         summary: buildSummary, fullscreen: buildFullscreen, input: buildInput, playlist: buildPlaylist,
-        width: buildWidth
+        width: buildWidth, transition: buildTransition
     };
 
     // envelope: build id and boot state, both constants of the build.

@@ -1,0 +1,65 @@
+/*
+ * Ends the row of buttons where the player ends, when the page has made it as wide as
+ * the whole screen although a panel is beside the player, or has left it as it was beside
+ * one. The width is measured at run time (src/fullscreen-controls-policy.js). It is the page's own flex row: its buttons
+ * take their places by themselves, and are neither copied nor covered.
+ *
+ * The seek bar is not in this row and is left alone. The page turns a touch into a time
+ * by the width that it has given to the bar, so a bar that only looks narrower would
+ * lead to another time than the one that is touched.
+ */
+@media (orientation: landscape) {
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls] {
+        width: var(--ynv-controls-width) !important;
+    }
+
+    /* Nothing of the left side can get over the buttons of the right side. The slider of
+       the volume opens upwards and stays visible. */
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls] > .ytp-left-controls {
+        box-sizing: border-box !important;
+        min-width: 0 !important;
+        overflow-x: clip !important;
+        overflow-y: visible !important;
+    }
+
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls] > .ytp-right-controls {
+        flex-shrink: 0 !important;
+        margin-left: auto !important;
+    }
+
+    /* Not enough room: without the gaps. */
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls~="tight"] > .ytp-left-controls > * {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls~="tight"] > .ytp-left-controls > .ytp-time-display {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    /* Still not enough: the end of the time would be cut off. The buttons are as high as
+       before, and as wide as leaves it whole. */
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls~="narrow"] .ytp-button:not(.ytp-live-badge):not(.ytp-chapter-title) {
+        box-sizing: border-box !important;
+        flex: none !important;
+        min-width: 0 !important;
+        width: var(--ynv-controls-button) !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls~="narrow"] .ytp-button:not(.ytp-live-badge) svg {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        height: 100% !important;
+        padding: 0 calc((var(--ynv-controls-button) - 24px) / 2) !important;
+    }
+
+    :root:fullscreen .ytp-chrome-controls[data-ynv-fullscreen-controls~="narrow"] .ytp-time-wrapper {
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+    }
+}

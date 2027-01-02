@@ -197,14 +197,14 @@
             if (own && own === shown?.turn) removeMarks();
         }
 
-        document.addEventListener('touchend', (event) => {
+        lifecycle.listen(document, 'touchend', (event) => {
             if (event.isTrusted) touchEnded(event.composedPath());
         }, { passive: true });
         for (const type of ['animationend', 'animationcancel']) {
-            document.addEventListener(type, animationEnded, { passive: true });
+            lifecycle.listen(document, type, animationEnded, { passive: true });
         }
         // Timers and animations of a page in the background run differently.
-        document.addEventListener('visibilitychange', () => {
+        lifecycle.listen(document, 'visibilitychange', () => {
             if (document.visibilityState === 'hidden') forget();
         });
         lifecycle.subscribe({

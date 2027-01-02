@@ -2,8 +2,9 @@
 // policy, the writing is done by the mutation controller.
 //
 // A correction starts only from a settled measurement: one taken SETTLE_MS after
-// the last observed change. There is one timer at most, and a change allows one
-// settled measurement, so nothing repeats while the page stays as it is.
+// the last observed change. There is one check at most, and a change allows one
+// settled measurement, so nothing repeats while the page stays as it is. Only after
+// another video within its scope a policy can ask for a few more (QUIET_CHECKS_MS).
 (function (global) {
     const SETTLE_MS = 300;
     // Corrections that did not last until their own check. Then it gives up
@@ -12,6 +13,9 @@
     // Further choices that changes of the page can cause until its scope is left. A
     // page that reacts to the correction each time would go on forever otherwise.
     const MAX_RECHECKS = 8;
+    // How often failures are forgotten because the user went to another part of the scope.
+    const MAX_RENEWALS = 8;
+    const WAITS = 'waits-for-another';
 
     // policy:
     //   findStartBlock(snapshot)      reason not to start, or null
@@ -20,6 +24,27 @@
     //   findFailure(snapshot, trial)  why the applied correction does not work, or null
     //   isOrdinaryPause(snapshot, block), describeSituation(snapshot)
     //   isForeign(block)              optional: a block no correction can have caused
+    //   isStanding                    optional: it says nothing about a video and measures
+    //                                 nothing. It starts with the first measurement that
+    //                                 allows it, and stays while the watch page gets
+    //                                 another video (standing in mutation-controller.js)
+    //   describeScope(snapshot)       optional: which part of its scope the page is in (page or
+    //                                 fullscreen, beside which panel), or null when nothing can be
+    //                                 told. The user changes it, no correction can. What failed in
+    //                                 one part is no reason to stay away in another one, as when
+    //                                 the scope itself is left
+    //   settlesWithPart               optional, with describeScope: in another part, or
+    //                                 started before the page has settled, it is judged one
+    //                                 settled measurement later, as another correction has to
+    //                                 do its work there first
+    //   resumes                       optional: once confirmed, it does not wait until the page
+    //                                 has settled when a block that is not its own ends. It is
+    //                                 checked like any other afterwards
+    //   needs                         optional: the correction without which this one has no effect.
+    //                                 It waits for that one, and goes with it. Neither is a failure
+    //   staysForNextVideo             optional: it says nothing about a video, so it stays while
+    //                                 the watch page gets another one, but starts settled
+    //   isMenu                        optional: once started, its check needs the menu only
     //   describeDetail(snapshot)      optional: more of the situation, which matters
     //                                 only after a failure or a confirmation
     //   describeCondition(snapshot)   optional: not tried again where it failed
@@ -32,6 +57,12 @@
     //   isExact(snapshot)             optional, with SETTINGS: false when a setting fits
     //                                 only within the tolerance; one that fits without
     //                                 it is preferred
+    //   QUIET_CHECKS_MS, canChangeQuietly(block)
+    //                                 optional: another video has come while the feature
+    //                                 was in its scope, and a settled page is blocked by
+    //                                 what no event tells the end of. Then it is measured
+    //                                 again after these times, each used once per video.
+    //                                 A change that is observed starts the wait anew.
     //   describeFailure, describeCause, findImprovement
     //                                 optional: where it failed, it is tried again
     //                                 when the page has improved in what was the cause
@@ -44,9 +75,10 @@
     // page was or was not corrected. onRecheck(step, detail, snapshot): 'started'
     // { trigger, previous }, 'ended' { result }, 'ignored' { trigger, result }.
     function createSettledCorrection({
-        window, lifecycle, adapter, controller, feature, policy, findOutOfScope,
+        lifecycle, adapter, controller, feature, policy, findOutOfScope,
         probe = null, beforeSettle = null, onStage = null, onStartCheck = null, onRecheck = null
     }) {
+        const isLasting = Boolean(policy.isStanding || policy.staysForNextVideo);
         let timer = null;
         let isSettled = false; // the next result is the settled one
         let situation = null;
@@ -67,6 +99,12 @@
         let isRechecking = false; // its result has not been told yet
         let ignored = null; // told already
         let isUndone = false; // withdrawn, and not yet measured without it
+        let part = null; // of the scope, as the policy tells it
+        let renewals = 0;
+        let hasWorked = false; // confirmed, and nothing has failed since
+        let isDue = false; // the page has settled, but what it needs was not there yet
+        let target = { key: null, isInScope: false };
+        let quietChecks = []; // the times that are left for this target
         let reportFailures = 0;
         let last = { state: 'INACTIVE', reason: 'not-started' };
 
@@ -97,25 +135,62 @@
         }
 
         function disarm() {
-            if (timer !== null) window.clearTimeout(timer);
+            timer?.();
             timer = null;
         }
 
-        function arm({ identity }) {
+        function arm({ identity }, delay = SETTLE_MS, name = 'settle-check') {
             disarm();
+            isDue = false;
             // guard() drops the callback once the target or generation is gone.
-            timer = window.setTimeout(lifecycle.guard(() => {
+            timer = lifecycle.after(lifecycle.guard(() => {
                 timer = null;
                 const live = adapter.readIdentity();
                 // The replacement is reported by an observer and measured then.
                 if (live.rootKey !== identity.rootKey || live.frameKey !== identity.frameKey) return;
+                if (name === 'quiet-check') quietChecks = quietChecks.slice(1);
                 beforeSettle?.();
-                isSettled = lifecycle.requestMeasure('settle-check');
-            }), SETTLE_MS);
+                isSettled = lifecycle.requestMeasure(name, { isMenu: Boolean(policy.isMenu) });
+            }), delay);
+        }
+
+        // Without this, a page that finishes its move without a word stays uncorrected
+        // until something else happens. It only measures; the rules stay the same.
+        function checkQuietly(snapshot, block) {
+            if (!quietChecks.length || timer !== null || !block || !policy.canChangeQuietly(block)) return;
+            arm(snapshot, quietChecks[0], 'quiet-check');
+        }
+
+        function followTarget({ targetKey }, isInScope) {
+            if (targetKey !== target.key) {
+                const hasStayed = target.key !== null && targetKey !== null && target.isInScope && isInScope;
+                quietChecks = hasStayed ? policy.QUIET_CHECKS_MS ?? [] : [];
+            } else if (!isInScope) quietChecks = [];
+            target = { key: targetKey, isInScope };
+        }
+
+        // Nothing is tried anew by this. It only lets go of what was found out elsewhere.
+        function followPart(snapshot) {
+            if (!policy.describeScope) return;
+            const next = policy.describeScope(snapshot);
+            if (next === null) return;
+            const isOther = part !== null && next !== part;
+            part = next;
+            // What it needs there is only corrected with the next settled measurement.
+            if (isOther && trial && policy.settlesWithPart) trial.isNewHere = true;
+            if (!isOther || (failedTrials === 0 && rejected === null) || renewals >= MAX_RENEWALS) return;
+            renewals += 1;
+            failedTrials = 0;
+            isInterrupted = false;
+            rejected = null;
+            cause = null;
+            lastFailure = null;
+            if (trial) trial.condition = policy.describeCondition?.(snapshot) ?? null;
         }
 
         function endTrial(reason, isFailure = !trial.confirmed) {
             if (isFailure) failedTrials += 1;
+            if (isFailure) hasWorked = false;
             trial.cancel?.();
             trial = null;
             if (controller.isApplied(feature)) controller.cleanup(feature);
@@ -247,6 +322,7 @@
         // page has improved in what was the cause. before: the page without it.
         function giveUp(snapshot, condition, failure, before = null, failures = []) {
             failedTrials += 1;
+            hasWorked = false;
             rejected = condition;
             lastFailure = failure;
             const page = before ?? (policy.describeCause ? readNow(snapshot) : null);
@@ -268,7 +344,10 @@
             choice = null;
         }
 
-        function start(snapshot) {
+        const isWaiting = () => Boolean(policy.needs) && !controller.isApplied(policy.needs);
+
+        function start(snapshot, isSettledStart = true) {
+            isDue = false;
             tell(() => onStage?.('before', snapshot, null)); // may still read the page
             const condition = policy.describeCondition?.(snapshot) ?? null;
             if (policy.SETTINGS) {
@@ -285,7 +364,7 @@
                 report(state, reason);
                 return;
             }
-            trial = { values, remaining: [], confirmed: false, before: snapshot, condition };
+            trial = { values, remaining: [], confirmed: false, before: snapshot, condition, isNewHere: Boolean(policy.settlesWithPart) && !isSettledStart };
             report('APPLIED', 'unconfirmed');
             arm(snapshot); // check that it took effect
         }
@@ -437,6 +516,12 @@
                 }
                 ignored = next;
             }
+            if (trial.isNewHere) {
+                if (!settled) return;
+                trial.isNewHere = false;
+                arm(snapshot);
+                return;
+            }
             // A setting that is known not to fit does not wait for the check.
             const isChosen = Boolean(policy.SETTINGS) && !trial.confirmed;
             if (!settled && !isChosen) return;
@@ -459,6 +544,7 @@
                 if (!trial.confirmed && policy.remember) trial.memory = policy.remember(snapshot);
                 trial.confirmed = true;
                 trial.former = null;
+                hasWorked = true;
                 failedTrials = 0;
                 rejected = null;
                 cause = null;
@@ -474,6 +560,7 @@
             if (featureApplicability[feature] !== 'APPLICABLE') return;
             const { state, reason } = eligibility[feature];
             const block = state === 'ELIGIBLE' ? null : reason;
+            if (snapshot.targetBinding === 'MATCH') followPart(snapshot);
             if (choice) {
                 const startBlock = block ?? policy.findStartBlock(snapshot);
                 const isUnjudged = Boolean(choice.cancel); // the page had no layout to wait for
@@ -501,6 +588,9 @@
                 if (trial) returnToFormer(snapshot, failure, failures);
                 else endRecheck(snapshot, block);
             }
+            // Between two videos nothing is known about the page, so nothing speaks against it.
+            if (trial && isLasting && snapshot.targetBinding !== 'MATCH' && controller.isApplied(feature)) return;
+            if (trial && !block && isWaiting() && controller.isApplied(feature)) endTrial(WAITS, false);
             // The controller has already undone what is blocked or was replaced.
             if (trial && (block || !controller.isApplied(feature))) {
                 const isCounted = !trial.confirmed && !isForeign(block);
@@ -532,6 +622,7 @@
             situation = next;
             detail = more;
             react(snapshot, settled, block, startBlock);
+            if (settled) checkQuietly(snapshot, block ?? startBlock);
             // From here on it is compared, beginning with this measurement.
             if (detail === null && trial?.confirmed) detail = policy.describeDetail?.(snapshot) ?? null;
         }
@@ -542,7 +633,13 @@
                 return;
             }
             if (block || startBlock) {
+                isDue = false;
                 if (last.state !== 'RELEASED' || last.reason !== block) report('BLOCKED', block ?? startBlock);
+                return;
+            }
+            if (isWaiting()) {
+                isDue ||= settled;
+                if (last.state !== 'RELEASED' || last.reason !== WAITS) report('BLOCKED', WAITS);
                 return;
             }
             const isRejected = rejected !== null && rejected === policy.describeCondition(snapshot);
@@ -553,7 +650,7 @@
                     start(snapshot);
                 } else if (trigger && timer !== null) report('WAITING', 'settling');
                 else report('STOPPED', isRejected ? 'failed-here-before' : 'did-not-last');
-            } else if (settled) start(snapshot);
+            } else if (settled || isDue || policy.isStanding || (policy.resumes && hasWorked)) start(snapshot, settled);
             else if (timer !== null) report('WAITING', 'settling');
         }
 
@@ -576,17 +673,33 @@
             isInterrupted = false;
             rejected = null;
             isUndone = false;
+            part = null;
+            renewals = 0;
+            isDue = false;
+            hasWorked = false;
             report('INACTIVE', reason);
+        }
+
+        // The next video of the same watch page: it is checked again there.
+        function goOn() {
+            disarm();
+            isSettled = false;
+            situation = null;
+            detail = null;
         }
 
         const unsubscribe = lifecycle.subscribe({
             // Leaving the scope does not wait for the next measurement.
             context(status) {
                 const reason = findOutOfScope(status);
+                followTarget(status, !reason);
                 if (reason) stop(reason);
             },
             result: onResult,
-            release() { stop('released'); }
+            release(detail) {
+                if (detail?.isNextVideo && isLasting && trial) goOn();
+                else stop('released');
+            }
         });
 
         function destroy() {

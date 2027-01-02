@@ -72,7 +72,11 @@ test('chat absence is UNSUPPORTED for chat only', () => {
         detailsLayout: 'SUPPORTED',
         nativeChatGeometry: 'UNSUPPORTED',
         playlistLayout: 'UNSUPPORTED',
-        fullscreenVideo: 'UNSUPPORTED',
+        fullscreenChat: 'UNSUPPORTED', fullscreenPlaylist: 'UNSUPPORTED', fullscreenPanel: 'UNSUPPORTED', fullscreenVideo: 'UNSUPPORTED', fullscreenControls: 'UNSUPPORTED', fullscreenGrid: 'UNSUPPORTED',
+        touchControls: 'UNKNOWN', openControls: 'UNKNOWN', buttonHints: 'UNKNOWN', theatreButton: 'UNKNOWN', expandButton: 'UNKNOWN', // not asked for
+        menuLook: 'UNKNOWN', menuOrder: 'UNKNOWN', menuColumns: 'UNKNOWN', menuSheet: 'UNKNOWN', menuCentre: 'UNKNOWN', menuOutside: 'UNKNOWN', menuClose: 'UNKNOWN', volumeSlider: 'UNKNOWN',
+        controlPlaces: 'UNKNOWN', panelButtons: 'UNSUPPORTED', seekAcross: 'UNSUPPORTED', liveBar: 'UNSUPPORTED', swipeExit: 'UNSUPPORTED',
+        theatreChat: 'UNKNOWN', panelBelow: 'UNKNOWN', dragRest: 'UNKNOWN', theatreVideo: 'UNKNOWN', pageOrder: 'UNKNOWN',
         watchColumn: 'UNKNOWN', // the product does not read the column
         chatFit: 'UNSUPPORTED',
         // Neither does it read the parts of the details.
@@ -115,7 +119,7 @@ test('a throwing evaluator does not affect the others', () => {
     Object.defineProperty(elements, 'nativeChat', { get() { throw new Error('broken'); } });
     const capabilities = evaluateCapabilities({ ...snapshot, elements });
     assert.deepEqual(Object.keys(capabilities), [...FEATURES]);
-    assert.match(capabilities.nativeChatGeometry.reason, /broken/);
+    assert.equal(capabilities.nativeChatGeometry.reason, 'evaluation-error', 'a fixed code, not the message');
     assert.equal(capabilities.nativeChatGeometry.state, 'UNKNOWN');
     assert.equal(capabilities.playerLayout.state, 'SUPPORTED');
 });

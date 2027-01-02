@@ -36,8 +36,27 @@
     let readWidth = null;
     let readDetails = null;
     let readBeforePanel = null;
+    let nextMode = null; // in a trial build only, as are the next ones
+    let exportEvidence = null;
+    let noteCost = null;
+    // Which corrections are on: the text of the button for it, and that of the one for the next.
+    const MODES = Object.freeze({
+        ON: ['診断', '再配置だけOFFにして比べる'], SIZE_ONLY: ['再配置OFF', '補正をすべてOFFにして比べる'], OFF: ['補正OFF', '補正をONに戻す']
+    });
+    let mode = 'ON';
     let awaitingMeasure = false;
     let recordButton = null;
+    let compareButton = null;
+    let evidenceButtons = [];
+    let splitButton = null;
+    // Some fields on a phone cut off a long paste without a word.
+    const PIECE = 3500;
+    let pieces = []; // of the last copy
+    let nextPiece = 0;
+    // In a trial build the summary is put together when it is asked for: that takes much
+    // longer than to open the panel, and it is not needed for a copy.
+    let isSummaryWanted = false;
+    let isPressed = false;
     let boot = 'NOT_STARTED';
     let zoom = 1;
     let button = null;
@@ -211,11 +230,18 @@
     function showRecording() {
         const isRecording = Boolean(collector?.isInputRecording());
         recordButton.textContent = isRecording ? '入力診断 終了' : '入力診断 開始';
-        button.textContent = isRecording ? '記録中' : '診断';
+        button.textContent = isRecording ? '記録中' : MODES[mode][0];
+        compareButton.textContent = MODES[mode][1];
+        compareButton.hidden = !nextMode;
+        for (const node of evidenceButtons) node.hidden = !exportEvidence;
     }
 
     function render() {
         showRecording();
+        if (!isSummaryWanted) {
+            rows.replaceChildren(element('div', 'row', '計測値の一覧は「更新」で表示します'));
+            return;
+        }
         let summary;
         try {
             summary = summarize(JSON.parse(exportText()).report);
@@ -233,15 +259,18 @@
     // Where the button covers neither the header of the chat (with its close
     // button) nor its input: in the middle of the messages, or beside the
     // picture when there is no room. Rows are in screen pixels.
-    function findButtonTop({ top, height, ratio, box }) {
+    function findButtonTop({ top, width, height, ratio, box }) {
         const chat = collector?.getChatBox?.() ?? null;
-        const fallback = top + height * 0.6 - box / 2;
+        // On its side the player fills the screen: between its settings and its button for
+        // fullscreen, which is lower at the same edge.
+        const fallback = top + height * (width > height ? 0.4 : 0.6) - box / 2;
         if (chat?.isClosed) return avoidClosedChat(chat, { top, height, ratio, box });
         if (!chat || chat.top >= top + height || chat.top + chat.height <= top) return fallback;
         const from = Math.max(chat.top + 56 * ratio, top);
         const to = Math.min(chat.top + chat.height, top + height) - 110 * ratio;
         if (to - from >= box) return from + (to - from - box) / 2;
-        const above = chat.top - box - 48 * ratio;
+        // Above the chat is the button for fullscreen, and on its side it is as near as that.
+        const above = chat.top - box - (width > height ? 140 : 48) * ratio;
         return above >= top ? above : from;
     }
 
@@ -259,6 +288,8 @@
     // Desktop pages are laid out wide and shown small on a phone, so sizes
     // follow the visible width per screen pixel. A+ / A- corrects a bad guess.
     function layout() {
+        // A button that moves away under the finger would not be clicked.
+        if (isPressed) return;
         const visual = window.visualViewport;
         const width = visual?.width ?? window.innerWidth;
         const height = visual?.height ?? window.innerHeight;
@@ -271,7 +302,7 @@
         const gap = 8 * ratio;
         const box = 46 * unit;
         Object.assign(button.style, {
-            left: `${left + width - box - gap}px`, top: `${findButtonTop({ top, height, ratio, box })}px`
+            left: `${left + width - box - gap}px`, top: `${findButtonTop({ top, width, height, ratio, box })}px`
         });
         Object.assign(panel.style, {
             left: `${left + gap}px`,
@@ -290,11 +321,21 @@
         output.hidden = true;
         message.textContent = '';
         layout();
+        isSummaryWanted = !exportEvidence;
         render();
+    }
+
+    // How long the touch has waited for the page, and how long the panel took.
+    function openByTouch({ timeStamp }) {
+        const start = window.performance.now();
+        setOpen(true);
+        noteCost?.('touchWaited', Math.max(0, start - timeStamp));
+        noteCost?.('panelOpened', window.performance.now() - start);
     }
 
     // Measures again; the result arrives through refresh().
     function remeasure() {
+        isSummaryWanted = true;
         awaitingMeasure = Boolean(measure?.());
         message.textContent = awaitingMeasure ? '計測中…' : 'この画面では計測できません (Watch 以外、または未起動)';
         render();
@@ -322,6 +363,38 @@
         setOpen(false);
     }
 
+    // Closes the panel, as the picture and its controls are what is compared.
+    function compare() {
+        mode = nextMode();
+        setOpen(false);
+        showRecording();
+    }
+
+    function split(text) {
+        const all = [];
+        for (let from = 0; from < text.length;) {
+            let to = Math.min(from + PIECE, text.length);
+            if (to < text.length && /[\uD800-\uDBFF]/.test(text[to - 1])) to -= 1; // half a character
+            all.push(text.slice(from, to));
+            from = to;
+        }
+        return all.length > 1 ? all.map((piece, index) => `[${BUILD} ${index + 1}/${all.length}]\n${piece}`) : [];
+    }
+
+    function showPieces() {
+        splitButton.hidden = !pieces.length;
+        splitButton.textContent = `分割コピー ${nextPiece + 1}/${pieces.length}`;
+    }
+
+    // The pieces of the last copy one by one, each with its number.
+    async function copyPiece() {
+        const text = pieces[nextPiece];
+        const label = `${nextPiece + 1}/${pieces.length}`;
+        nextPiece = (nextPiece + 1) % pieces.length;
+        showPieces();
+        await copyText(text, `分割 ${label} を`);
+    }
+
     const copyAs = (createText) => async () => {
         let text;
         try {
@@ -331,11 +404,18 @@
             message.textContent = 'コピー内容を作成できませんでした (EXPORT_FAILED)';
             return;
         }
-        output.hidden = true;
+        pieces = split(text);
+        nextPiece = 0;
+        showPieces();
         render();
+        await copyText(text, '');
+    };
+
+    async function copyText(text, what) {
+        output.hidden = true;
         try {
             await window.navigator.clipboard.writeText(text);
-            message.textContent = `コピーしました (${text.length} 文字)`;
+            message.textContent = `${what}コピーしました (${text.length} 文字)`;
             return;
         } catch {
             // Expected on some browsers; continue with the manual route below.
@@ -346,9 +426,9 @@
         output.select();
         const copied = document.execCommand('copy');
         message.textContent = copied
-            ? `コピーしました (${text.length} 文字)`
+            ? `${what}コピーしました (${text.length} 文字)`
             : '自動コピー不可。下の欄を長押しし、全選択してコピーしてください';
-    };
+    }
 
     function mount() {
         const host = element('div');
@@ -371,13 +451,31 @@
             layout();
         };
 
-        button = action('診断', () => setOpen(true));
+        button = action('診断', openByTouch);
         button.className = 'toggle';
+        const press = (pressed) => () => { isPressed = pressed; };
+        button.addEventListener('pointerdown', press(true), { passive: true });
+        for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, press(false), { capture: true, passive: true });
         panel = element('div', 'panel');
         const bar = element('div', 'bar');
         recordButton = action('入力診断 開始', toggleRecording);
+        compareButton = action('', compare);
+        const evidence = (label, purposes) => action(label, copyAs(() => exportEvidence({ build: BUILD, boot }, purposes)));
+        evidenceButtons = [
+            evidence('まとめてコピー', ['layout', 'controls', 'transition']),
+            evidence('画面だけコピー', ['layout']), evidence('操作UIだけコピー', ['controls']),
+            evidence('「×」と歯車だけコピー', ['menu']), evidence('位置ずれだけコピー', ['place']),
+            evidence('ジェスチャー判定だけコピー', ['gesture']), evidence('右パネル表示だけコピー', ['panel']), evidence('シークとプレビューだけコピー', ['seek']),
+            evidence('速さだけコピー', [])
+        ];
+        splitButton = action('', copyPiece);
+        splitButton.hidden = true;
         bar.append(
             action('閉じる', () => setOpen(false)),
+            evidenceButtons[0],
+            splitButton,
+            compareButton,
+            ...evidenceButtons.slice(1),
             action('要約コピー', copyAs(() => {
                 readDetails?.();
                 return compactText('summary');
@@ -385,6 +483,7 @@
             action('更新', remeasure),
             recordButton,
             action('全画面コピー', copyAs(() => compactText('fullscreen'))),
+            action('動画遷移コピー', copyAs(() => compactText('transition'))),
             action('入力・キーボードコピー', copyAs(() => compactText('input'))),
             action('Playlistコピー', copyAs(() => compactText('playlist'))),
             action('横幅コピー', copyAs(() => {
@@ -405,6 +504,7 @@
         panel.append(bar, body);
         panel.hidden = true;
         shadow.append(button, panel);
+        showRecording();
 
         // Do not let taps inside the panel reach YouTube's document handlers.
         for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup',
@@ -427,6 +527,10 @@
             readWidth = controls.readWidth;
             readDetails = controls.readDetails;
             readBeforePanel = controls.readBeforePanel;
+            nextMode = controls.nextMode ?? null;
+            exportEvidence = controls.exportEvidence ?? null;
+            noteCost = controls.noteCost ?? null;
+            showRecording();
         },
         setBoot(state) { boot = state; },
         // Called for new measurements. A closed panel only updates its label.

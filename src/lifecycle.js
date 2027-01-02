@@ -4,6 +4,19 @@
 // ({ target, type, name, accepts }) add re-measure triggers. policies maps a
 // feature to policy(snapshot). The product passes no probe.
 (function (global) {
+    // Videos on which a feature may fail before it is left out until the page is reloaded.
+    const MAX_FAILED_VIDEOS = 3;
+    // After these the page can have another width.
+    const WINDOW_EVENTS = new Set(['resize', 'orientation-change', 'visual-viewport-resize', 'fullscreenchange', 'resume']);
+
+    // Whatever fails together is released together: a subscriber on its own, or
+    // everything of one feature (createScope).
+    // isReadingError(error): the page could not be read, which is not its fault.
+    const createOwner = (name = null, undo = null, isReadingError = () => false) => ({
+        name, undo, isReadingError, members: new Set(), removers: new Set(), failedIn: null, failedVideos: new Set(),
+        isConnected: true, isRetired: false, isWithdrawn: false
+    });
+
     function createLifecycle({
         window, adapter, pageTarget, layoutSnapshot, featureCapability,
         narrowMaxWidthPx = pageTarget.NARROW_MAX_WIDTH_PX, probe = null, signals = [], policies = {}
@@ -16,17 +29,18 @@
         let context = null;
         let pendingFrame = null;
         let latest = null;
+        let isMenuOnly = false; // since the last measurement nothing else was told
         let listeners = [];
         let mutationObservers = [];
         let mutationTargets = [];
         let resizeObserver = null;
         const resizeTargets = new Set();
-        const subscribers = new Set();
-        // subscriber -> generation in which it failed. It is left out until the
-        // next one, so that a broken feature cannot apply and undo in a loop.
-        const failedIn = new Map();
-        const failures = { context: 0, result: 0, release: 0, report: 0 };
+        const owners = new Map(); // subscriber -> its owner, in the order they came
+        const scopes = new Map(); // name of a feature -> its owner
+        const failures = { context: 0, result: 0, release: 0, callback: 0, policy: 0, report: 0 };
         let releaseQueue = null; // subscribers of the release that is running
+        let isWholeRelease = false; // that one has become one of everything
+        let asked = null; // delay -> what is to run after it, while a result is told
 
         const isActive = () => running && !suspended;
 
@@ -41,40 +55,101 @@
             }
         }
 
+        // After a failure it is left out until the next generation, so that a broken
+        // feature cannot apply and undo in a loop.
+        const isOut = (owner) => owner.isRetired || owner.failedIn === generation;
+
+        // One video counts once, however often it fails there or is returned to. Only
+        // what has thrown gets here: not applicable, not there yet or not measured is
+        // an answer, not a failure.
+        function countFailure(owner) {
+            const videoId = context?.page.videoId;
+            if (!owner.name || !videoId || owner.isRetired) return;
+            owner.failedVideos.add(videoId);
+            if (owner.failedVideos.size < MAX_FAILED_VIDEOS) return;
+            owner.isRetired = true;
+            report(() => window.console?.error(`YouTubeNarrowView: FEATURE_RETIRED:${owner.name}`));
+        }
+
         // Fixed codes only: a raw error may contain page data.
+        function fail(owner, name, error) {
+            failures[name] += 1;
+            const feature = owner.name ? { feature: owner.name } : {};
+            report(() => probe?.('subscriber-failure', { code: 'SUBSCRIBER_FAILED', notification: name, ...feature }));
+            report(() => window.console?.error(`YouTubeNarrowView: SUBSCRIBER_FAILED:${[name, ...Object.values(feature)].join(':')}`));
+            // A page that cannot be read now can be at the next change.
+            if (owner.isReadingError(error)) return;
+            owner.failedIn = generation;
+            countFailure(owner);
+        }
+
         function deliver(subscriber, name, detail) {
+            // One that was removed meanwhile is still told of the release that runs.
+            const owner = owners.get(subscriber) ?? createOwner();
             try {
                 subscriber[name]?.(detail);
                 return true;
-            } catch {
-                failures[name] += 1;
-                failedIn.set(subscriber, generation);
-                report(() => probe?.('subscriber-failure', { code: 'SUBSCRIBER_FAILED', notification: name }));
-                report(() => window.console?.error(`YouTubeNarrowView: SUBSCRIBER_FAILED:${name}`));
+            } catch (error) {
+                fail(owner, name, error);
                 return false;
             }
         }
 
         // Reaches every given subscriber once. A release requested meanwhile
         // joins the running one; measurements requested meanwhile are ignored.
-        function release(targets) {
+        // detail: { isNextVideo: true } when the watch page stays and gets another video.
+        // Without it everything goes, also what does not depend on the video.
+        function release(targets, detail) {
             if (releaseQueue) {
                 targets.forEach((subscriber) => releaseQueue.add(subscriber));
+                if (!detail) isWholeRelease = true;
                 return;
             }
+            isWholeRelease = false;
             releaseQueue = new Set(targets);
             // Also visits the subscribers added while it runs.
-            for (const subscriber of releaseQueue) deliver(subscriber, 'release');
+            for (const subscriber of releaseQueue) deliver(subscriber, 'release', detail);
+            // Something has ended all of it meanwhile, and some had been told otherwise.
+            if (detail && isWholeRelease) for (const subscriber of [...releaseQueue]) deliver(subscriber, 'release');
             releaseQueue = null;
         }
 
+        // Takes back all of one owner, also when its own release is what fails.
+        function withdraw(owner) {
+            if (owner.isRetired) owner.isWithdrawn = true;
+            release([...owner.members]);
+            report(() => owner.undo?.());
+        }
+
+        // Retired by a failure that was told from inside its own work, or by the
+        // controller: at the end of the next notification at the latest.
+        function withdrawRetired() {
+            for (const owner of scopes.values()) {
+                if (owner.isRetired && !owner.isWithdrawn) withdraw(owner);
+            }
+        }
+
+        const releaseAll = (detail) => release([...owners.keys()].filter((subscriber) => !owners.get(subscriber).isWithdrawn), detail);
+
         function notify(name, detail) {
             const startedIn = generation;
-            for (const subscriber of [...subscribers]) {
+            for (const subscriber of [...owners.keys()]) {
                 // A subscriber may have ended this target or removed another one.
                 if (!isActive() || generation !== startedIn) return;
-                if (!subscribers.has(subscriber) || failedIn.get(subscriber) === generation) continue;
-                if (!deliver(subscriber, name, detail)) release([subscriber]);
+                const owner = owners.get(subscriber);
+                if (!owner || isOut(owner)) continue;
+                if (!deliver(subscriber, name, detail)) withdraw(owner);
+            }
+            withdrawRetired();
+        }
+
+        // Judging is done for a feature, not by it, but it is code of its own all the same.
+        function failFaultyPolicies() {
+            for (const name of featureCapability.findFaults(latest)) {
+                const owner = scopes.get(name);
+                if (!owner?.isConnected || isOut(owner)) continue;
+                fail(owner, 'policy');
+                withdraw(owner);
             }
         }
 
@@ -97,6 +172,52 @@
             };
         }
 
+        // --- later checks ---
+
+        function startTimer(tasks, delay) {
+            tasks.timer = window.setTimeout(() => {
+                const failed = [];
+                for (const task of [...tasks]) {
+                    if (!tasks.delete(task)) continue; // taken back by one before it
+                    try {
+                        task();
+                    } catch (error) {
+                        failed.push(error);
+                    }
+                }
+                if (failed.length) throw failed[0];
+            }, delay);
+        }
+
+        // Runs a guarded callback after a time and returns what takes it back. Whatever
+        // several features ask for while one result is told has one timer, from the last
+        // of them on. With one each, they ran out some milliseconds apart, on both sides
+        // of a frame, and the page was measured twice for the same.
+        function after(callback, delay) {
+            const task = () => callback();
+            const tasks = asked?.get(delay) ?? new Set();
+            tasks.add(task);
+            if (!asked) startTimer(tasks, delay);
+            else asked.set(delay, tasks);
+            return () => {
+                tasks.delete(task);
+                if (!tasks.size && tasks.timer !== undefined) window.clearTimeout(tasks.timer);
+            };
+        }
+
+        function tellResult() {
+            asked = new Map();
+            try {
+                notify('result', latest);
+            } finally {
+                const all = asked;
+                asked = null;
+                all.forEach((tasks, delay) => {
+                    if (tasks.size) startTimer(tasks, delay);
+                });
+            }
+        }
+
         // --- target-scoped resources ---
 
         function disconnectMutationObservers() {
@@ -105,7 +226,7 @@
             mutationTargets = [];
         }
 
-        function releaseTarget() {
+        function releaseTarget(detail) {
             if (pendingFrame !== null) window.cancelAnimationFrame(pendingFrame);
             pendingFrame = null;
             disconnectMutationObservers();
@@ -113,7 +234,7 @@
             resizeObserver = null;
             resizeTargets.clear();
             latest = null;
-            release([...subscribers]);
+            releaseAll(detail);
         }
 
         function syncMutationObservers() {
@@ -127,7 +248,8 @@
             // observer would replace its options.
             mutationObservers = next.map(({ target, options }) => {
                 const observer = new window.MutationObserver(guard((records) => {
-                    if (records.some(adapter.isRelevantMutation)) signal('mutation');
+                    const relevant = records.filter(adapter.isRelevantMutation);
+                    if (relevant.length) signal('mutation', { isMenu: Boolean(adapter.isMenuMutation) && relevant.every(adapter.isMenuMutation) });
                 }));
                 observer.observe(target, options);
                 return observer;
@@ -165,7 +287,8 @@
                 context.page.targetKey !== page.targetKey);
             const changed = !context || navigated || context.observing !== observing;
             if (changed) {
-                releaseTarget();
+                const isNextVideo = navigated && observing && context.observing; // only a watch page is observed
+                releaseTarget(isNextVideo ? { isNextVideo } : undefined);
                 if (!isActive()) return true; // a subscriber destroyed the runtime
                 generation += 1;
             }
@@ -185,17 +308,24 @@
             return changed || !isActive();
         }
 
+        const inOnePass = adapter.inOnePass ?? ((work) => work()); // sharing is all it adds
+
         function measure() {
-            if (evaluateContext('frame')) {
-                schedule();
-                return;
-            }
+            if (evaluateContext('frame')) schedule();
+            else inOnePass(measureOnce);
+        }
+
+        function measureOnce() {
+            const isMenu = isMenuOnly && latest !== null;
+            isMenuOnly = true;
             // Observe before measuring so no change falls between the two.
-            syncMutationObservers();
-            syncResizeObserver();
+            if (!isMenu) {
+                syncMutationObservers();
+                syncResizeObserver();
+            }
             probe?.('measure-start');
             const snapshot = layoutSnapshot.createSnapshot({
-                page: context.page, generation, revision, readings: adapter.read()
+                page: context.page, generation, revision, readings: adapter.read({ isMenuOnly: isMenu })
             });
             const { applicability, watchApplicability, fullscreenApplicability, viewportReason } = context;
             const featureApplicability = featureCapability.resolveApplicability({
@@ -212,7 +342,8 @@
                 })
             });
             probe?.('measured', latest);
-            notify('result', latest);
+            failFaultyPolicies();
+            tellResult();
         }
 
         function flush() {
@@ -222,7 +353,7 @@
                 report(() => probe?.('failure', error));
                 // Without a valid measurement nothing may stay applied.
                 latest = null;
-                release([...subscribers]);
+                releaseAll();
                 throw error;
             }
         }
@@ -241,21 +372,28 @@
             });
         }
 
-        function invalidate(cause) {
+        // isMenu: only the settings menu is concerned, so the rest need not be read again.
+        function invalidate(cause, { isMenu = false } = {}) {
             if (!isActive() || releaseQueue) return;
+            isMenuOnly &&= isMenu;
             revision += 1;
-            evaluateContext(cause);
+            // The next frame evaluates all of it again, before anything is painted. Until
+            // then only another page, fullscreen or window matters. The first two are told
+            // without a layout, and the last one has events of its own.
+            const isSame = context?.observing && !WINDOW_EVENTS.has(cause) && isPageInSync() &&
+                adapter.readFullscreenKind() === context.fullscreen;
+            if (!isSame) evaluateContext(cause);
             schedule();
         }
 
-        function signal(event) {
+        function signal(event, scope) {
             probe?.('event', event);
-            invalidate(event);
+            invalidate(event, scope);
         }
 
         // Measures once more, for changes no event reports. Returns whether a measurement is coming.
-        function requestMeasure(name) {
-            signal(name);
+        function requestMeasure(name, scope) {
+            signal(name, scope);
             return pendingFrame !== null;
         }
 
@@ -296,15 +434,71 @@
         }
 
         // context(status): page / viewport evaluated. result(latest): new measurement.
-        // release(): the target is gone; undo everything that depends on it.
+        // release(detail): the target is gone; undo everything that depends on it.
         // One that throws gets its own release() and is left out until the next target.
-        function subscribe(subscriber) {
-            subscribers.add(subscriber);
+        function subscribeFor(owner, subscriber) {
+            owners.set(subscriber, owner);
+            owner.members.add(subscriber);
             return () => {
-                failedIn.delete(subscriber);
-                return subscribers.delete(subscriber);
+                owner.members.delete(subscriber);
+                return owners.delete(subscriber);
             };
         }
+
+        const subscribe = (subscriber) => subscribeFor(createOwner(), subscriber);
+
+        // Returns a function that takes the listener away.
+        function attach(target, type, listener, options) {
+            target.addEventListener(type, listener, options);
+            return () => target.removeEventListener(type, listener, options);
+        }
+
+        // The lifecycle as one feature gets it. What throws in its notifications, timers
+        // and listeners ends in here: it is told as a code, the feature is released as a
+        // whole, and the others and the event go on. undo() takes back what it has written.
+        function createScope(name, { undo, isReadingError } = {}) {
+            const owner = createOwner(name, undo, isReadingError);
+            scopes.set(name, owner);
+            const protect = (callback) => (...args) => {
+                if (isOut(owner)) return undefined;
+                try {
+                    return callback(...args);
+                } catch (error) {
+                    fail(owner, 'callback', error);
+                    withdraw(owner);
+                    return undefined;
+                }
+            };
+            return {
+                getCurrent, findStaleField, getStatus, requestMeasure, report, after,
+                guard: (callback) => guard(protect(callback)),
+                subscribe: (subscriber) => subscribeFor(owner, subscriber),
+                listen(target, type, listener, options) {
+                    const detach = attach(target, type, protect(listener), options);
+                    const remove = () => {
+                        owner.removers.delete(remove);
+                        detach();
+                    };
+                    owner.removers.add(remove);
+                    return remove;
+                },
+                // For a failure that was dealt with, but is one, as a write that threw.
+                noteFailure: () => countFailure(owner),
+                // It could not be connected: nothing of the attempt stays.
+                abandon() {
+                    owner.isConnected = false;
+                    [...owner.removers].reverse().forEach((remove) => remove());
+                    owner.members.forEach((subscriber) => owners.delete(subscriber));
+                    owner.members.clear();
+                    report(() => window.console?.error(`YouTubeNarrowView: FEATURE_NOT_CONNECTED:${name}`));
+                }
+            };
+        }
+
+        const describeScopes = () => Object.freeze(Object.fromEntries([...scopes].map(([name, owner]) => [name, Object.freeze({
+            state: !owner.isConnected ? 'NOT_CONNECTED' : owner.isRetired ? 'RETIRED' : isOut(owner) ? 'FAILED_HERE' : 'CONNECTED',
+            failedVideos: owner.failedVideos.size
+        })])));
 
         const getStatus = () => Object.freeze({
             running,
@@ -312,6 +506,7 @@
             ...describeContext(),
             pageInSync: isPageInSync(),
             failures: Object.freeze({ ...failures }),
+            features: describeScopes(),
             framePending: pendingFrame !== null,
             staleField: latest ? findStaleField(latest.snapshot) : null,
             navigationSource: window.navigation ? 'navigation-api' : 'popstate-only'
@@ -327,8 +522,9 @@
             };
             // Capture is needed only for optional signals: media events do not bubble.
             const capture = Boolean(accepts);
-            target.addEventListener(type, listener, capture);
-            listeners.push(() => target.removeEventListener(type, listener, capture));
+            const options = { capture, passive: true }; // they only look
+            target.addEventListener(type, listener, options);
+            listeners.push(() => target.removeEventListener(type, listener, options));
         }
 
         // pagehide may lead to the back/forward cache, so listeners are kept.
@@ -381,10 +577,13 @@
             return true;
         }
 
-        return { start, destroy, guard, getCurrent, findStaleField, getStatus, subscribe, requestMeasure };
+        return {
+            start, destroy, guard, getCurrent, findStaleField, getStatus, subscribe, requestMeasure,
+            listen: attach, createScope, after
+        };
     }
 
-    const api = { createLifecycle };
+    const api = { MAX_FAILED_VIDEOS, createLifecycle };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewLifecycle = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,292 @@
+/*
+ * The controls of the player for a finger (src/touch-controls-policy.js). Each rule needs
+ * its mark on the player and a finger as the main input: with a mouse nothing matches.
+ *
+ * The seek bar is only moved up or down. The page turns a touch into a time by the width
+ * that it has given to the bar, so width, margins and transforms of it are never changed.
+ */
+@media (pointer: coarse) {
+    /* --- larger buttons, away from the seek bar --- */
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls .ytp-button:not(.ytp-live-badge):not(.ytp-chapter-title),
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button {
+        box-sizing: border-box !important;
+        flex: none !important;
+        width: 48px !important;
+        height: 48px !important;
+        padding: 0 !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls .ytp-button:not(.ytp-chapter-title) > svg,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-volume-icon svg,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button svg {
+        box-sizing: content-box !important;
+        width: 30px !important;
+        height: 30px !important;
+        padding: 9px !important;
+    }
+
+    /* The pictures do not fill their boxes: subtitles 22 of 24, settings 21, fullscreen 18. As
+       drawn they are about 30 each with these. The one for subtitles is in a box of its own. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-subtitles-button svg {
+        width: 32px !important;
+        height: 32px !important;
+        padding: 8px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-settings-button svg {
+        width: 34px !important;
+        height: 34px !important;
+        padding: 7px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-fullscreen-button svg {
+        width: 40px !important;
+        height: 40px !important;
+        padding: 4px !important;
+    }
+
+    /* The switch for autoplay: 38 wide, with a knob that shows its state as the page has it. A
+       browser that darkens pages by itself would make the switch black on the dark picture. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle-button.ytp-autonav-toggle-button {
+        box-sizing: border-box !important;
+        width: 38px !important;
+        height: 22px !important;
+        margin: 0 5px !important;
+        border-radius: 11px !important;
+        color-scheme: only light;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle-button.ytp-autonav-toggle-button::after {
+        left: 0 !important;
+        width: 18px !important;
+        height: 18px !important;
+        margin: 2px !important;
+        border-radius: 9px !important;
+        background-size: 12px 12px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle-button.ytp-autonav-toggle-button[aria-checked="true"]::after {
+        transform: translateX(16px) !important;
+    }
+
+    /* As high as in a larger player. The seek bar goes up with the row. */
+    #movie_player[data-ynv-touch-controls].ytp-xsmall-width-mode .ytp-chrome-bottom,
+    #movie_player[data-ynv-touch-controls].ytp-xsmall-width-mode .ytp-chrome-controls {
+        height: 72px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls].ytp-xsmall-width-mode .ytp-progress-bar-container {
+        bottom: 72px;
+    }
+
+    /* The seek bar takes touches down to 61 above the lower edge. The buttons end at 52. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-button,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-volume-area,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls {
+        height: 48px !important;
+        margin: 20px 0 4px !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-button,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-volume-area .ytp-button {
+        margin: 0 !important;
+    }
+
+    /* Beside a wide panel the time needs more than is left. As wide as fullscreen-controls.css
+       has it then: all of them can still be touched, and the time is not cut off. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-chrome-controls[data-ynv-fullscreen-controls~="narrow"] .ytp-button:not(.ytp-live-badge):not(.ytp-chapter-title) {
+        width: var(--ynv-controls-button) !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-chrome-controls[data-ynv-fullscreen-controls~="narrow"] .ytp-button:not(.ytp-chapter-title) svg {
+        width: 24px !important;
+        padding: 9px calc((var(--ynv-controls-button) - 24px) / 2) !important;
+    }
+
+    /* In fullscreen the volume with its slider beside it gives way to the time. The slider stays
+       open after a touch, and pushed the time out of its place. Where not all of it has room it
+       goes to a second line, which is not shown: none of it is there then, and the button is. */
+    :root:fullscreen #movie_player[data-ynv-touch-controls]:is(.ytp-xsmall-width-mode, [data-ynv-control-places]) .ytp-chrome-bottom .ytp-left-controls > .ytp-volume-area {
+        display: flex;
+        flex: 0 1 auto !important;
+        flex-wrap: wrap !important;
+        min-width: 48px !important;
+        padding: 0 !important;
+        overflow: clip !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls]:is(.ytp-xsmall-width-mode, [data-ynv-control-places]) .ytp-chrome-bottom.ytp-volume-slider-active .ytp-left-controls > .ytp-volume-area > .ytp-volume-panel {
+        margin-right: 19px !important;
+    }
+
+    :root:fullscreen #movie_player[data-ynv-touch-controls]:is(.ytp-xsmall-width-mode, [data-ynv-control-places]) .ytp-chrome-bottom .ytp-left-controls > .ytp-volume-area ~ .ytp-time-display {
+        flex: none !important;
+    }
+
+    /* Round pictures, but square to touch: a rounded button loses touches at its corners. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-play-button,
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-mute-button {
+        border-radius: 0 !important;
+        background: radial-gradient(circle closest-side, rgba(0, 0, 0, .35) 97%, transparent) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-left-controls > .ytp-time-display {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        margin: 20px 0 4px 4px;
+        padding: 0;
+        line-height: 48px;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-left-controls .ytp-time-wrapper {
+        height: 40px;
+        margin: 0;
+        padding: 0 8px;
+        line-height: 40px;
+    }
+
+    /* The button for a chapter, or for what is in the video, on the line of the others. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-chapter-container {
+        padding-top: 20px;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-left-controls > .ytp-chapter-container > .ytp-chapter-title.ytp-button {
+        height: 48px;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-time-wrapper .ytp-live-badge {
+        height: 48px !important;
+        margin: -4px 0 !important;
+    }
+
+    /* The button for fullscreen takes touches up to the edges of the player. */
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-fullscreen-button {
+        position: relative;
+        overflow: visible;
+    }
+
+    #movie_player[data-ynv-touch-controls] .ytp-chrome-bottom .ytp-right-controls .ytp-fullscreen-button::after {
+        content: "" !important;
+        display: block !important;
+        position: absolute;
+        inset: 0 -16px -4px 0;
+        width: auto;
+        height: auto;
+        background: none;
+    }
+
+    /* --- what the page folds away in a small player --- */
+
+    /* Not important: what the page hides on the button itself, as subtitles that a video
+       does not have, stays hidden. */
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-subtitles-button, .ytp-settings-button, .ytp-fullscreen-button) {
+        display: inline-block;
+    }
+
+    /* But for the settings. The page takes this one away in a player narrower than 400, where a
+       mouse has no room for it, and finds that out when the menu is opened for the first time:
+       the button went under the finger, and with it the way to close the menu. Here it has its place. */
+    #movie_player:is([data-ynv-open-controls], [data-ynv-control-places]) .ytp-chrome-bottom .ytp-right-controls .ytp-settings-button {
+        display: inline-block !important;
+    }
+
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-left-controls .ytp-time-display {
+        visibility: visible !important;
+    }
+
+    /* The button that unfolds the rest (autoplay, cast) remains, at the upper left and out
+       of the way of fullscreen. What it unfolds comes beside it. */
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls {
+        position: static !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-expand-right-bottom-section-button, .ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button) {
+        position: absolute !important;
+        left: calc(var(--ynv-slot) * 48px - 8px) !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: calc(var(--ynv-player-height) - 52px - var(--ynv-lift, 0px)) !important;
+        width: 48px !important;
+        height: 48px !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        background: radial-gradient(circle closest-side, rgba(0, 0, 0, .35) 97%, transparent) !important;
+    }
+
+    /* Nothing would come. Only as long as the buttons above are shown without it. */
+    :root #movie_player[data-ynv-open-controls][data-ynv-expand-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-expand-right-bottom-section-button {
+        display: none !important;
+    }
+
+    /* The switch for autoplay alone would come: it is there itself, in the same place. Not
+       important, so that it goes as soon as the page takes it away. */
+    :root #movie_player[data-ynv-open-controls][data-ynv-expand-button="autoplay"].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-autonav-toggle {
+        --ynv-slot: 0;
+        display: inline-block;
+    }
+
+    /* While the controls are hidden, a touch there is for the picture. */
+    #movie_player[data-ynv-open-controls].ytp-xsmall-width-mode.ytp-autohide:not(.ytp-autohide-active) .ytp-chrome-bottom .ytp-right-controls .ytp-button:is(.ytp-expand-right-bottom-section-button, .ytp-autonav-toggle, .ytp-remote-button, .ytp-size-button) {
+        pointer-events: none !important;
+    }
+
+    #movie_player[data-ynv-open-controls] .ytp-expand-right-bottom-section-button { --ynv-slot: 0; }
+    #movie_player[data-ynv-open-controls] .ytp-autonav-toggle { --ynv-slot: 1; }
+    #movie_player[data-ynv-open-controls] .ytp-remote-button { --ynv-slot: 2; }
+    #movie_player[data-ynv-open-controls] .ytp-size-button { --ynv-slot: 3; }
+
+    /* --- explanations of buttons --- */
+
+    /* The page uses one box for these, for the time and the picture while seeking, and for
+       the next video. It shows an explanation when a button is pointed at or gets the focus,
+       and takes it away when that ends. After a finger neither ends: it stays after the
+       settings have been closed, and when the controls are hidden, which is also when the page
+       forgets that there was a finger.
+       An explanation is what the page hides from assistive technology in there, whose
+       button has said it already. What tells a result is not hidden, and stays. So does the
+       next video, for as long as its button is shown, and what belongs to the seek bar. */
+    #movie_player[data-ynv-button-hints].ytp-delhi-modern:is(.ytp-touch-mode, .ytp-autohide):not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) > .ytp-tooltip-text-wrapper[aria-hidden="true"],
+    #movie_player[data-ynv-button-hints].ytp-delhi-modern.ytp-autohide:not(.ytp-probably-keyboard-focus) .ytp-tooltip.ytp-text-detail.ytp-preview:not(.ytp-tooltip-progress-bar-style) {
+        visibility: hidden !important;
+    }
+}
+
+/* Where nothing can point without touching, also when the page shows its controls by itself. */
+@media (pointer: coarse) and (any-hover: none) {
+    #movie_player[data-ynv-button-hints].ytp-delhi-modern:not(.ytp-probably-keyboard-focus) .ytp-tooltip:not(.ytp-preview):not(.ytp-tooltip-progress-bar-style) > .ytp-tooltip-text-wrapper[aria-hidden="true"] {
+        visibility: hidden !important;
+    }
+
+    /* The buttons for the video in fullscreen (likes, share, more) are not of the player but of
+       the page, which has one box for their explanations, outside of the player. It comes and
+       stays in the same way, and never tells a result. The same box in its other looks is for
+       buttons elsewhere, and is left alone.
+       It is only there for a finger when the page has been touched (:hover), and so stays for a
+       keyboard until then. What the player knows of that is not asked for: a :has() around all
+       of the page is answered again for each message of a chat (measured in Chrome 159). */
+    :root:fullscreen[data-ynv-button-hints] ytd-app:hover yt-tooltip[aria-hidden="true"] > :is(.ytTooltipContainerPlayerTooltipContent, .ytTooltipContainerPlayerTooltipContentBlurred) {
+        visibility: hidden !important;
+    }
+}
+
+/* --- the theatre mode on a phone held upright --- */
+
+/* The state is that of the page. Where it cannot be told neither rule matches. In a single
+   column the page has no layout of its own for "no theatre mode", so that is told by both. */
+@media (pointer: coarse) and (max-width: 721.98px) and (orientation: portrait) {
+    :root:not(:fullscreen) ytd-watch-flexy:is([default-layout], [is-single-column]):not([theater]):not([fixed-panels]) #movie_player[data-ynv-theatre-button] .ytp-chrome-bottom .ytp-right-controls .ytp-size-button {
+        display: none !important;
+    }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+    :root:not(:fullscreen) ytd-watch-flexy[theater] #movie_player[data-ynv-theatre-button].ytp-xsmall-width-mode .ytp-chrome-bottom .ytp-right-controls .ytp-size-button {
+        display: inline-block;
+    }
+}

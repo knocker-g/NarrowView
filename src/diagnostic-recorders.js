@@ -470,7 +470,87 @@
         };
     }
 
-    const api = { createInputLog, createPlaylistLog, createOverflowLog, relate, createChatOpenLog, createBrandingLog };
+    // --- another video in fullscreen: what was measured, why, and what came of it ---
+
+    const MAX_TRANSITION_ROWS = 32;
+    const MAX_CAUSES = 8;
+    const boxOf = (reading) => (reading?.rect
+        ? [reading.rect.left, reading.rect.top, reading.rect.width, reading.rect.height].map(Math.round) : reading?.status ?? null);
+
+    // Numbers and fixed words only. ids are compared by the caller and never kept.
+    function describeTransitionView({ elements, stage, fullscreen }, { binding, gate, start }) {
+        return {
+            fs: fullscreen.state ?? 'UNKNOWN',
+            id: binding,
+            gate,
+            start,
+            top: stage?.topmost.owner ?? stage?.topmost.status ?? null,
+            player: boxOf(elements.player),
+            video: boxOf(elements.video),
+            chat: boxOf(elements.nativeChat),
+            picture: [stage?.video.intrinsicWidth ?? null, stage?.video.intrinsicHeight ?? null]
+        };
+    }
+
+    // Rows, oldest first: { t, nav } another target, { t, by, n, ...view } a measurement,
+    // { t, did } a decision, { t, media } an event of the video. by: what asked for it.
+    function createTransitionLog() {
+        const rows = [];
+        let dropped = 0;
+        let causes = [];
+        let isFullscreen = false;
+        let latest = null; // the view that was measured last
+        let navigations = 0;
+        let live = null;
+
+        function push(row) {
+            rows.push(row);
+            if (rows.length <= MAX_TRANSITION_ROWS) return;
+            rows.shift();
+            dropped += 1;
+        }
+
+        const note = (list, name) => (list.includes(name) || list.length >= MAX_CAUSES ? list : [...list, name]);
+
+        return {
+            event(name) { causes = note(causes, name); },
+            context(t, { navigated, fullscreen }) {
+                if (navigated && isFullscreen) {
+                    navigations += 1;
+                    push({ t, nav: navigations, fs: fullscreen });
+                }
+                if (navigated) latest = null;
+            },
+            measured(t, view) {
+                const by = causes;
+                causes = [];
+                const wasFullscreen = isFullscreen;
+                isFullscreen = !['NONE', 'UNKNOWN'].includes(view.fs);
+                // Leaving is of interest, the page after it is not.
+                if (!isFullscreen && !wasFullscreen) return;
+                live = null;
+                const last = rows.at(-1);
+                if (latest && last?.by && JSON.stringify(view) === JSON.stringify(latest)) {
+                    Object.assign(last, { until: t, n: last.n + 1, by: by.reduce(note, last.by) });
+                    return;
+                }
+                latest = view;
+                push({ t, by, n: 1, ...view });
+            },
+            decided(t, state, reason) { if (isFullscreen) push({ t, did: `${state}:${reason}` }); },
+            media(t, name) { if (isFullscreen) push({ t, media: name }); },
+            // What the page is like now, read without a measurement of the runtime, so
+            // that looking does not repair what is looked for. detail: fixed words.
+            compare(t, view, detail) {
+                if (!isFullscreen || !view) return;
+                const changed = latest ? Object.keys(view).filter((name) => JSON.stringify(view[name]) !== JSON.stringify(latest[name])) : null;
+                live = { t, changedWithoutEvent: changed ?? 'NOTHING_MEASURED', ...detail, ...view };
+            },
+            describe: () => ({ navigations, dropped, live: live ?? 'NOT_OBSERVED', rows: rows.map((row) => ({ ...row })) })
+        };
+    }
+
+    const api = { createTransitionLog, describeTransitionView, createInputLog, createPlaylistLog, createOverflowLog, relate, createChatOpenLog, createBrandingLog };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     global.YouTubeNarrowViewDiagnosticRecorders = api;
 })(typeof window !== 'undefined' ? window : globalThis);

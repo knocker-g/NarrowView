@@ -15,8 +15,10 @@ const sources = contentScript.js.map((file) => ({
 
 test('manifest is MV3 with one top-frame script and no permissions', () => {
     assert.deepEqual(Object.keys(manifest).sort(),
-        ['content_scripts', 'default_locale', 'description', 'icons', 'manifest_version', 'name', 'version']);
+        ['action', 'content_scripts', 'default_locale', 'description', 'icons', 'manifest_version', 'name', 'version']);
     assert.equal(manifest.manifest_version, 3);
+    // Only so that its icon is not shown as switched off. It opens nothing, and nobody listens to it.
+    assert.deepEqual(manifest.action, { default_icon: manifest.icons });
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
     assert.equal(manifest.content_scripts.length, 1);
     // Not limited to /watch, so SPA entry from another page is covered.
@@ -67,7 +69,7 @@ const writes = /\.style\b|setAttribute|removeAttribute|toggleAttribute|classList
 test('only the ledger writes, and the product has one timer', () => {
     assert.deepEqual(sources.filter(({ code }) => writes.test(code)).map(({ file }) => file), ['src/mutation-ledger.js']);
     const timers = sources.flatMap(({ file, code }) => (code.match(/setTimeout\(/g) ?? []).map(() => file));
-    assert.deepEqual(timers, ['src/settled-correction.js']);
+    assert.deepEqual(timers, ['src/lifecycle.js']);
 });
 
 test('shipped sources contain no content change, network, polling or internal access', () => {
@@ -80,7 +82,7 @@ test('shipped sources contain no content change, network, polling or internal ac
         /contentDocument|contentWindow|postMessage/,
         /\bfetch\b|XMLHttpRequest|WebSocket|sendBeacon|youtubei|ytcfg|ytInitial/,
         /cookie|authorization|localStorage|sessionStorage|indexedDB/i,
-        /requestFullscreen|exitFullscreen|\.lock\(|\.unlock\(/,
+        /requestFullscreen|\.lock\(|\.unlock\(/,
         /userAgent/, /setInterval/, /yt-navigate/, /\bchrome\.|\beval\(|new Function/,
         /liveflow-|LiveFlowNative/
     ];
@@ -88,6 +90,24 @@ test('shipped sources contain no content change, network, polling or internal ac
         for (const pattern of forbidden) assert.doesNotMatch(code, pattern, `${file}: ${pattern}`);
         if (file !== 'src/mutation-ledger.js') assert.doesNotMatch(code, writes, file);
     }
+});
+
+test('one file leaves fullscreen, by the standard call and in one place, and none holds up a touch', () => {
+    const stops = [];
+    const calls = sources.flatMap(({ file, code }) => (code.replace(/\/\/.*$/gm, '').match(/exitFullscreen\(/g) ?? []).map(() => file));
+    assert.deepEqual(calls, ['src/swipe-exit.js']);
+    for (const { file, code } of [...sources, ...diagnostics]) {
+        assert.doesNotMatch(code, /preventDefault|stopImmediatePropagation|cancelBubble|returnValue|passive: false|setPointerCapture/, file);
+        stops.push(...(code.replace(/\/\/.*$/gm, '').match(/stopPropagation/g) ?? []).map(() => file));
+        assert.doesNotMatch(code, /currentTime|playbackRate|\.muted\s*=|\.volume\s*=|fastSeek|seekTo/, file);
+        if (file !== 'src/swipe-exit.js') assert.doesNotMatch(code, /exitFullscreen/, file);
+    }
+    // One event is not passed on beyond the player: where the page's own swipe would begin on
+    // something else than the picture. In one place, for one type and on no other node.
+    assert.deepEqual(stops, ['src/swipe-exit.js']);
+    const { code } = sources.find(({ file }) => file === 'src/swipe-exit.js');
+    assert.equal(code.match(/keepFromPage/g).length, 2, 'written once and used once');
+    assert.match(code, /lifecycle\.listen\(player\.element, 'pointerdown', keepFromPage, \{ passive: true \}\)/);
 });
 
 test('only the adapter names YouTube elements', () => {

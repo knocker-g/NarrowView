@@ -1,0 +1,29 @@
+/*
+ * The chat of a single column before the playlist (src/page-order-policy.js). Both are in the
+ * same box of the page, so their order is a matter of style: nothing is moved in the page.
+ * The keyboard and a screen reader go by the order of the page.
+ *
+ * The mark alone changes nothing. A phone is also held upright while a keyboard makes the page
+ * wider than high; the screen tells.
+ */
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-device-aspect-ratio: 1/1) {
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-page-order="active"][is-single-column]:not([theater][fixed-panels]) #below {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    /* As in a page without this: as high as they are. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-page-order="active"][is-single-column]:not([theater][fixed-panels]) #below > * {
+        flex: none;
+    }
+
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-page-order="active"][is-single-column]:not([theater][fixed-panels]) #below > #chat-container {
+        order: -1 !important;
+    }
+
+    /* What another extension has put before all of it stays right below the video. What is
+       before the chat and is the page's own is known by its name or its class, and comes after it. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-page-order="active"][is-single-column]:not([theater][fixed-panels]) #below > :not(#chat-container ~ *):not(#chat-container, #playlist, #panels, #inline-panels, .ytd-watch-flexy) {
+        order: -2;
+    }
+}

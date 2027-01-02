@@ -366,6 +366,8 @@
             { target: 'watchRoot', kind: 'property', name: '--ynv-chat-hold-size', value: `${hold.size}px` },
             { target: 'watchRoot', kind: 'attribute', name: 'data-ynv-chat-hold', value: 'active' }
         ] : []),
+        // The document itself, as long as both of the next two are there.
+        ...(spacer > 0 && isFollowing ? [{ target: 'page', kind: 'attribute', name: 'data-ynv-chat-still', value: 'active' }] : []),
         ...(spacer > 0 ? [
             { target: 'watchRoot', kind: 'property', name: '--ynv-chat-spacer', value: `${spacer}px` },
             { target: 'watchRoot', kind: 'attribute', name: 'data-ynv-chat-spacer', value: 'active' }

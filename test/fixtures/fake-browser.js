@@ -61,6 +61,20 @@ class FakeElement {
             if (raw.trim() === '*') return true;
             const marker = /^\*\[([\w-]+)\]$/.exec(raw.trim());
             if (marker) return this.getAttribute(marker[1]) !== null;
+            const holding = /^\*\[([\w-]+)\*="([^"]+)"\]$/.exec(raw.trim());
+            if (holding) return (this.getAttribute(holding[1]) ?? '').includes(holding[2]);
+            const inside = /^(.+) > ([^ ]+)$/.exec(raw.trim());
+            if (inside) return this.matches(inside[2]) && Boolean(this.parentNode?.matches?.(inside[1]));
+            const without = /^(.+):not\(([^()]+)\)$/.exec(raw.trim());
+            if (without) return this.matches(without[1]) && !this.matches(without[2]);
+            const within = /^([^ ]+) ([^ ]+)$/.exec(raw.trim());
+            if (within) {
+                if (!this.matches(within[2])) return false;
+                for (let box = this.parentNode; box; box = box.parentNode) if (box.matches(within[1])) return true;
+                return false;
+            }
+            const having = /^([\w-]*)\[([\w-]+)(?:="([^"]*)")?\]$/.exec(raw.trim());
+            if (having) return (!having[1] || having[1] === this.tag) && this.getAttribute(having[2]) !== null && (having[3] === undefined || this.getAttribute(having[2]) === having[3]);
             const match = /^([\w-]+)?(?:#([\w-]+))?(?:\.([\w-]+))?$/.exec(raw.trim());
             if (!match) throw new Error(`unsupported fixture selector: ${raw}`);
             const [, tag, id, className] = match;
@@ -80,8 +94,14 @@ class FakeElement {
     getAttribute(name) { return this.attributes[name] ?? null; }
     getClientRects() { return this.rect ? [this.rect] : []; }
     getBoundingClientRect() {
-        const [top, left, width, height] = this.rect;
+        const [top, left, width, height] = this.rect ?? [0, 0, 0, 0]; // as a browser does
         return { top, left, width, height };
+    }
+
+    // A listener on a node of the page changes nothing that can be seen.
+    addEventListener(type, listener, options) { (this.listeners ??= []).push({ type, listener, options }); }
+    removeEventListener(type, listener) {
+        this.listeners = (this.listeners ?? []).filter((own) => own.type !== type || own.listener !== listener);
     }
 
     get contentDocument() { throw new Error('iframe access'); }
@@ -160,6 +180,7 @@ function createBrowser({ href, root = null, visualViewport = true, navigation = 
         fullscreenElement: null,
         topmost: null, // what elementFromPoint reports
         elementsFromPoint: () => (document.topmost ? [document.topmost] : []),
+        elementFromPoint: (x, y) => document.elementsFromPoint(x, y)[0] ?? null,
         addEventListener(type, listener) {
             documentListeners.set(type, (documentListeners.get(type) ?? new Set()).add(listener));
         },
@@ -237,6 +258,7 @@ function createBrowser({ href, root = null, visualViewport = true, navigation = 
         emitDocument(type, target = document, detail = {}) {
             [...(documentListeners.get(type) ?? [])].forEach((listener) => listener({ ...detail, type, target }));
         },
+        listenersOf: (type) => [...(documentListeners.get(type) ?? [])],
         navigate(nextHref) {
             window.location.href = nextHref;
             if (window.navigation) window.navigation.emit('currententrychange');
@@ -250,10 +272,20 @@ function createBrowser({ href, root = null, visualViewport = true, navigation = 
                 }
                 return false;
             };
-            const record = { type: 'childList', addedNodes: added, removedNodes: removed };
+            const record = { type: 'childList', target: parent, addedNodes: added, removedNodes: removed };
             [...observers.mutation]
                 .filter((observer) => [...observer.targets].some(([target, options]) => covers(target, options)))
                 .forEach((observer) => observer.callback([record]));
+        },
+        // Sets it and delivers a record to those that observe it. Returns how many do.
+        changeAttribute(target, attributeName, value) {
+            target.attributes[attributeName] = value;
+            const observing = [...observers.mutation].filter((observer) => {
+                const { attributes, attributeFilter } = observer.targets.get(target) ?? {};
+                return attributes && (!attributeFilter || attributeFilter.includes(attributeName));
+            });
+            observing.forEach((observer) => observer.callback([{ type: 'attributes', target, attributeName }]));
+            return observing.length;
         },
         listenerCount: () => [window, window.navigation, window.visualViewport, window.screen.orientation]
             .reduce((sum, target) => sum + (target?.listenerCount ?? 0), 0) +

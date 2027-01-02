@@ -28,9 +28,11 @@ function checkIcon(name, size, data) {
     }
 }
 
-// The product does not ship without its icon: all sizes are needed.
-function collectIcons(root, { icons = {} }) {
+// The product does not ship without its icon: all sizes are needed, and the same for its button.
+// Without an action a browser makes one up that is switched off, and shows the icon in grey.
+function collectIcons(root, { icons = {}, action }) {
     if (Object.keys(icons).join() !== ICON_SIZES.join()) throw new Error(`icons need the sizes ${ICON_SIZES.join(', ')}`);
+    if (JSON.stringify(action?.default_icon) !== JSON.stringify(icons)) throw new Error('the action needs the icons of the product');
     return Object.entries(icons).map(([size, name]) => {
         const data = fs.readFileSync(path.join(root, name));
         checkIcon(name, size, data);

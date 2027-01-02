@@ -24,17 +24,16 @@
         let restHeight = null;
         let isSettled = false;
         let isManual = false;
-        let isWatched = false; // the events of MANUAL_EVENTS are listened to
+        let manualListeners = []; // while the events of MANUAL_EVENTS are listened to
         let origin = null; // { y, seen }: where the last return has ended, and should have
         let isReturnRejected = false; // it has failed on this page
 
         const noteManual = () => { isManual = true; };
         function watchManual(isNeeded) {
-            if (isNeeded === isWatched) return;
-            isWatched = isNeeded;
+            if (isNeeded === manualListeners.length > 0) return;
             isManual = false;
-            const change = isNeeded ? 'addEventListener' : 'removeEventListener';
-            for (const type of MANUAL_EVENTS) window[change](type, noteManual, PASSIVE);
+            manualListeners.forEach((remove) => remove());
+            manualListeners = isNeeded ? MANUAL_EVENTS.map((type) => lifecycle.listen(window, type, noteManual, PASSIVE)) : [];
         }
 
         // Only a number is kept; nothing is measured. The browser scrolls for the
@@ -110,6 +109,12 @@
         const unsubscribe = lifecycle.subscribe({
             result({ snapshot }) {
                 isSettled = false;
+                // In fullscreen the parts of the page are not read, and nothing is applied here.
+                if (!snapshot.chatStack) {
+                    watchManual(false);
+                    isFollowing = false;
+                    return;
+                }
                 const isApplied = controller.isApplied(policy.FEATURE);
                 if (!isApplied) watchManual(false);
                 if (snapshot.visualViewport.status === 'MEASURED' && !policy.isCovered(snapshot)) {
@@ -122,8 +127,10 @@
             },
             release: forget
         });
-        window.addEventListener('scroll', noteScroll, PASSIVE);
-        for (const type of FOCUS_EVENTS) window.addEventListener(type, noteFocus);
+        const listeners = [
+            lifecycle.listen(window, 'scroll', noteScroll, PASSIVE),
+            ...FOCUS_EVENTS.map((type) => lifecycle.listen(window, type, noteFocus))
+        ];
 
         function forget() {
             isFollowing = false;
@@ -141,8 +148,7 @@
             isFollowing: () => isFollowing,
             destroy() {
                 unsubscribe();
-                window.removeEventListener('scroll', noteScroll, PASSIVE);
-                for (const type of FOCUS_EVENTS) window.removeEventListener(type, noteFocus);
+                listeners.forEach((remove) => remove());
                 forget();
                 correction.destroy();
             }

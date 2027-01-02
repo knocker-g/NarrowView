@@ -1,0 +1,35 @@
+/*
+ * The chat beside the fullscreen player: a part of the screen that is measured at run time
+ * (src/fullscreen-chat-policy.js), from the upper to the lower edge, without the gap, the
+ * frame and the corners that it has in a page. The player takes the rest by itself, as the
+ * page lays both out in one flex row.
+ *
+ * Only the outer boxes. What is in the frame of the chat is its own.
+ */
+@media (orientation: landscape) {
+    /* What a device keeps free for a camera or its corners is added to the width. */
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-chat] {
+        box-sizing: border-box !important;
+        width: calc(var(--ynv-fs-chat-width) + env(safe-area-inset-right, 0px)) !important;
+        min-width: 0 !important;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0 !important;
+    }
+
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-chat] ytd-live-chat-frame:not([collapsed]) {
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-chat] ytd-live-chat-frame:not([collapsed]) > iframe {
+        border-radius: 0 !important;
+    }
+
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-chat] ytd-live-chat-frame:not([collapsed]) #show-hide-button > * {
+        border-radius: 0 !important;
+    }
+}

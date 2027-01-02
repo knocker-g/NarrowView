@@ -50,6 +50,7 @@ function createChatPage({ setup = null, connect = true, trace = false, onStage =
     inner.append(details);
     const browser = createBrowser({ href: hrefOf('AAAAAAAAAAA'), root });
     const { window, document } = browser;
+    allowWrites(document); // the root of the page has a mark while the page is given back
     document.activeElement = document.body;
     let clock = 0;
     window.performance = { now: () => clock };

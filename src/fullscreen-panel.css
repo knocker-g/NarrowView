@@ -1,0 +1,24 @@
+/*
+ * Any other panel beside the fullscreen player (src/fullscreen-panel-policy.js): the same part
+ * of the screen as chat and playlist get in the same box, from the upper to the lower edge.
+ *
+ * Only the outer boxes. The heading of a panel, its button to close it, its lists and how they
+ * are scrolled stay as the page has them. A panel that is not open has no box, as before.
+ */
+@media (orientation: landscape) {
+    /* What a device keeps free for a camera or its corners is added to the width. */
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-panel] {
+        box-sizing: border-box !important;
+        width: calc(var(--ynv-fs-panel-width) + env(safe-area-inset-right, 0px)) !important;
+        min-width: 0 !important;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0 !important;
+    }
+
+    :root:fullscreen #panels-full-bleed-container[data-ynv-fullscreen-panel] ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"] {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+    }
+}

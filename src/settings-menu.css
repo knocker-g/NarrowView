@@ -1,0 +1,334 @@
+/*
+ * The settings menu of the page and the slider of the volume, for a finger
+ * (src/settings-menu-policy.js). Each rule needs its mark on the player. The size of the
+ * menu is never written here: the page asks for the natural size of a panel each time a
+ * level opens, and gets that of the panel as these rules arrange it.
+ *
+ * What an item is for is told by its class or by the beginning of its picture, as the
+ * public script of the page draws it: the same in each language. The same list is in
+ * src/youtube-adapter.js. It is asked for once per item, and what follows from it is a rank.
+ *
+ * To the right of a :has() there is never a "*": the browser would then compute the style of
+ * everything below each box that any :has() of the page looks at, whenever something comes
+ * into the page or goes. With comments that fly over the video that was the whole page, for
+ * each of them (test/style-cost.test.js).
+ */
+@keyframes ynv-menu-focus {
+    from { top: 0; bottom: 0; }
+}
+
+@media (pointer: coarse) {
+    /* --- what is behind the text --- */
+
+    /* No blur: the page would compute it anew for each frame of the video. */
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu {
+        background: rgba(15, 15, 15, .94) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem-content {
+        color: rgba(255, 255, 255, .8);
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem[role="menuitemradio"][aria-checked="true"] > .ytp-menuitem-label {
+        font-weight: 600;
+    }
+
+    /* The page draws the way of a switch darker than its own background, which is not seen on this one.
+       "only": a browser that darkens pages by itself would draw both the way and the knob black. */
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem-toggle-checkbox {
+        background: rgba(255, 255, 255, .22);
+        color-scheme: only light;
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-menuitem[aria-checked="true"] .ytp-menuitem-toggle-checkbox {
+        background: rgba(255, 255, 255, .5);
+    }
+
+    /* Tells that there is more, also before it is scrolled. */
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-panel::-webkit-scrollbar {
+        width: 4px;
+        background: none;
+    }
+
+    #movie_player[data-ynv-menu-look] .ytp-settings-menu .ytp-panel::-webkit-scrollbar-thumb {
+        border: 0;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, .4);
+    }
+
+    /* --- the order of the first level --- */
+
+    /* The reverse of the page's order needs no knowledge of the items. Those that are known by a class
+       or by the picture come before the others, which are never hidden. A panel with a header is a
+       level below and stays as it is, and so does all of it while a keyboard is used. */
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu {
+        display: flex;
+        flex-direction: column-reverse;
+        justify-content: flex-end;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem {
+        display: flex;
+        flex: none;
+        align-items: center;
+        box-sizing: border-box;
+        border-radius: 8px;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem > :is(.ytp-menuitem-icon, .ytp-menuitem-label, .ytp-menuitem-content),
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > :is(.ytp-menuitem-icon, .ytp-menuitem-label, .ytp-menuitem-content) {
+        display: block;
+        flex: none;
+        white-space: nowrap;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem > .ytp-menuitem-label,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-label {
+        min-width: 0;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem > .ytp-menuitem-content,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-content {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin-inline-start: auto;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem[aria-haspopup="true"] > .ytp-menuitem-content,
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem[aria-haspopup="true"] > .ytp-menuitem-content {
+        line-height: 48px;
+    }
+
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) { --ynv-menu-rank: 9; --ynv-menu-side: 1; }
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12 1c1.44 0 2.87.28 4.21.83"]) { --ynv-menu-rank: 8; --ynv-menu-side: 1; }
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M21.20 3.01L21 3H3L2.79 3.01"]) { --ynv-menu-rank: 7; --ynv-menu-side: 1; }
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:is(.ytp-audio-menu-item, .ytp-audio-settings-menu-item) { --ynv-menu-rank: 6; --ynv-menu-side: 1; }
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12.33 1.00C12.22 1.00"]) { --ynv-menu-rank: 5; --ynv-menu-side: 1; }
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:is(.ytp-drc-menu-item) { --ynv-menu-rank: 4; }
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M11.48 2.14 3.91 6.68A6"]) { --ynv-menu-rank: 3; }
+    #movie_player:is([data-ynv-menu-order="named"], [data-ynv-menu-columns]) .ytp-settings-menu .ytp-menuitem:has(> .ytp-menuitem-icon path[d^="M12 .5C11.73 .5 11.48"]) { --ynv-menu-rank: 2; }
+
+    #movie_player[data-ynv-menu-order="named"]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem {
+        order: var(--ynv-menu-rank, 0);
+    }
+
+    /* When a panel comes, the page puts the focus on what is first in its own order, or on what one
+       comes back from. The browser scrolls to that, and where the panel is not enough it scrolls
+       the whole page. So for the one frame in which it gets the focus an item sticks to an edge of
+       the list, where it can be seen. Then it is back in its place, and nothing has moved. One that
+       is touched is seen already and does not move. In two columns this has no effect: an item
+       cannot leave its cell. With a keyboard the browser scrolls as ever. */
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem {
+        position: sticky;
+    }
+
+    #movie_player[data-ynv-menu-order]:not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu > .ytp-menuitem:focus {
+        animation: ynv-menu-focus 1ms step-end;
+    }
+
+    /* --- two columns --- */
+
+    /* The page asks how large it would like to be, and gives that to the menu. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)):has(> .ytp-panel-menu > .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) {
+        max-height: var(--ynv-menu-columns-height) !important;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) {
+        display: grid;
+        grid-template-columns: minmax(0, 323fr) minmax(0, 228fr); /* what is chosen is at the left, switches at the right */
+        grid-auto-flow: row dense;
+        align-content: start;
+        column-gap: 8px;
+        width: 559px;
+    }
+
+    /* Whatever is not known comes last at the right. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem {
+        grid-column: var(--ynv-menu-side, 2);
+        order: calc(-1 * var(--ynv-menu-rank, 0));
+    }
+
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-icon {
+        padding-right: 14px;
+    }
+
+    /* A long name takes a second line, between two words where it can. What is chosen gets the rest. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-label {
+        flex: 0 1 auto;
+        max-width: 164px;
+        padding-right: 8px;
+        white-space: normal;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+        line-height: 18px;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem > .ytp-menuitem-content {
+        flex-shrink: 100; /* before the name does */
+        padding-left: 0;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-columns="page"], :root:fullscreen [data-ynv-menu-columns="fullscreen"]):not(.ytp-probably-keyboard-focus) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu:has(> .ytp-menuitem > .ytp-menuitem-icon path[d^="M9 3C8.11 2.99 7.25 3.29"]) > .ytp-menuitem:not([aria-haspopup="true"]) > .ytp-menuitem-content {
+        flex: none;
+    }
+
+    /* --- a sheet on a phone held upright --- */
+
+    /* All levels: only width and place are changed, and how high one can be. The page sizes and
+       moves them as ever. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        border-radius: 16px 16px 0 0 !important;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: var(--ynv-menu-sheet-height) !important;
+    }
+
+    /* The way back stays in sight in a long list. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel:has(> .ytp-panel-header) {
+        scroll-padding-top: 57px;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel > .ytp-panel-header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: rgb(15, 15, 15);
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel-footer {
+        box-sizing: border-box;
+        width: 100% !important;
+    }
+
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-menuitem-content {
+        max-width: 55vw;
+    }
+
+    /* In fullscreen it is a box in the middle of what is below the button that closes it. */
+    #movie_player:is(:root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu {
+        left: 8px !important;
+        right: auto !important;
+        top: calc(50% + 28px) !important;
+        bottom: auto !important;
+        width: calc(100% - 16px) !important;
+        border-radius: 12px !important;
+        translate: 0 -50%;
+    }
+
+    /* The list begins at the upper edge, so that nearly four items are seen. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-sheet="page"], :root:fullscreen [data-ynv-menu-sheet="fullscreen"]) .ytp-settings-menu .ytp-panel:not(:has(> .ytp-panel-header)) > .ytp-panel-menu {
+        padding-top: 0;
+    }
+
+    /* --- in the middle of the player --- */
+
+    /* Of the part that can be seen, and never on the button that closes it. A percentage of a
+       translation is of the menu itself, so it stays there while the page changes its size. */
+    #movie_player:is(:root:not(:fullscreen) [data-ynv-menu-centre="page"], :root:fullscreen [data-ynv-menu-centre="fullscreen"]) .ytp-settings-menu {
+        left: var(--ynv-menu-centre-x) !important;
+        right: auto !important;
+        top: var(--ynv-menu-centre-y) !important;
+        bottom: auto !important;
+        translate: max(calc(var(--ynv-menu-centre-start) - var(--ynv-menu-centre-x)), min(-50%, calc(var(--ynv-menu-centre-end) - var(--ynv-menu-centre-x) - 100%))) -50%;
+    }
+
+    /* --- to close it --- */
+
+    /* The page turns each touch of the picture into playing or pausing, also the one that closes
+       the menu. Its own button only closes it. So while the menu is open the place to touch
+       of that button is as large as the player, whose box cuts it off: nothing beside the
+       player is reached. It lies below the menu and all buttons of the page. What another
+       extension has put into the player can be under it: then all of this is taken back
+       (settings-menu-policy.js). Nothing is stopped and nothing is sent: the button gets the
+       touch itself. Not for a mouse or a keyboard. The button's own box, where a frame for the
+       keyboard would be, keeps its size. */
+    #movie_player#movie_player[data-ynv-menu-outside]:not(.ytp-probably-keyboard-focus) .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] {
+        overflow: visible !important;
+    }
+
+    #movie_player#movie_player[data-ynv-menu-outside]:not(.ytp-probably-keyboard-focus) .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"]::after {
+        content: "" !important;
+        display: block !important;
+        position: absolute !important;
+        inset: -200vmax !important;
+        z-index: -1 !important;
+        width: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+    }
+
+    /* A cross instead of the wheel, on a ground of its own: it is seen over any picture. It is the
+       page's own picture with another outline, so it is there whenever the wheel would be, and the
+       wheel is back as soon as the page tells that the menu is closed. Nothing is hidden, nothing
+       is put on it, and the button stays where it is. What it is called and that it tells
+       "expanded" stay. A browser that cannot change an outline by style keeps the wheel, which
+       closes the menu all the same. "only": one that darkens pages by itself leaves it as it is. */
+    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] > svg[viewBox="0 0 24 24"] {
+        color-scheme: only light;
+        background: radial-gradient(circle, rgba(15, 15, 15, .85) 19px, rgba(255, 255, 255, .55) 19.5px 20px, transparent 20.5px) !important;
+        transform: none !important; /* the page turns the wheel */
+        transition: none !important;
+    }
+
+    #movie_player#movie_player[data-ynv-menu-close] .ytp-chrome-bottom .ytp-settings-button[aria-expanded="true"] > svg[viewBox="0 0 24 24"] > path {
+        d: path("M6.2 4.8 12 10.6 17.8 4.8 19.2 6.2 13.4 12 19.2 17.8 17.8 19.2 12 13.4 6.2 19.2 4.8 17.8 10.6 12 4.8 6.2Z");
+        fill: #fff !important;
+    }
+
+    /* The menu is beside the button, or below it, never on it. */
+    #movie_player[data-ynv-menu-close][data-ynv-control-places] .ytp-settings-menu {
+        right: 60px;
+    }
+
+    /* --- the volume --- */
+
+    /* The page's slider is 24 wide with a line of 2. All of the box takes the finger here. */
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover {
+        box-sizing: border-box;
+        left: 0 !important;
+        width: 48px;
+        padding: 12px 0;
+        background: rgba(15, 15, 15, .85) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover .ytp-input-slider-section.ytp-vertical-slider .ytp-input-slider {
+        width: 48px;
+        height: var(--ynv-volume-length) !important;
+    }
+
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover .ytp-input-slider::-webkit-slider-runnable-track {
+        width: 4px;
+    }
+
+    #movie_player[data-ynv-volume-slider] .ytp-chrome-bottom .ytp-volume-popover .ytp-input-slider::-webkit-slider-thumb {
+        width: 20px;
+        height: 20px;
+        margin-right: -8px;
+        border-radius: 50%;
+    }
+}

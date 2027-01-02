@@ -1,0 +1,89 @@
+/*
+ * The chat of the theatre mode on a phone held upright (src/theatre-chat-policy.js). The
+ * page fixes it at the right, 402 wide, and keeps the same width free beside the player,
+ * whatever the width of the screen is. Here the player gets the whole width, and the chat
+ * comes below it.
+ *
+ * The mark alone changes nothing: each condition of the layout is asked for again here, so
+ * that a change of it takes effect at once, before the page sizes its player for it. A phone
+ * is also held upright while a keyboard makes the page wider than high; the screen tells.
+ *
+ * 722: beside a panel of 402, the player would keep 320, the least its controls need.
+ */
+@media (pointer: coarse) and (max-width: 721.98px) and (orientation: portrait),
+    (pointer: coarse) and (max-width: 721.98px) and (max-device-aspect-ratio: 1/1) {
+    /* The place that is kept free beside the player. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column] #panels-full-bleed-container {
+        width: 0 !important;
+        min-width: 0 !important;
+    }
+
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column] > #columns {
+        flex-direction: column !important;
+        padding-right: 0 !important;
+    }
+
+    /* The page has put it at the end of the columns. What another extension has added to it comes along. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column] > #columns > #chat-container {
+        order: -1 !important;
+    }
+
+    /* Height and upper margin are not important: src/chat-fit.css fits them to the screen. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column] > #columns > #chat-container #chat {
+        position: relative !important;
+        inset: auto !important;
+        width: auto !important;
+        height: var(--ytd-watch-flexy-chat-max-height, 460px);
+        margin-left: 8px !important;
+        margin-right: 8px !important;
+        transition: none !important;
+    }
+
+    /* After fullscreen the page takes only the chat out of that place: a playlist stays in it,
+       under the fixed chat. There all of it becomes one column: player, chat, playlist, and
+       then the rest in the order of the page. The size of the player is that of the page. A hidden
+       playlist takes no room; it is not asked for in :has(), where a :not() is asked again for
+       everything that comes into the page. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column]:has(> #full-bleed-container > #panels-full-bleed-container > #playlist) {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column]:has(> #full-bleed-container > #panels-full-bleed-container > #playlist) > :is(#full-bleed-container, #columns) {
+        display: contents !important;
+    }
+
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column]:has(> #full-bleed-container > #panels-full-bleed-container > #playlist) > #full-bleed-container > #player-full-bleed-container {
+        order: -3 !important;
+        flex: none !important;
+        height: calc(var(--ytd-watch-flexy-height-ratio, 9) / var(--ytd-watch-flexy-width-ratio, 16) * 100vw) !important;
+        min-height: 240px !important;
+        max-height: calc(100vh - 169px) !important;
+    }
+
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column]:has(> #full-bleed-container > #panels-full-bleed-container > #playlist) > #columns > #chat-container {
+        order: -2 !important;
+    }
+
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column]:has(> #full-bleed-container > #panels-full-bleed-container > #playlist) > #full-bleed-container > #panels-full-bleed-container {
+        order: -1 !important;
+        width: auto !important;
+        margin: 0 8px !important;
+    }
+
+    /* As it is where the page keeps it otherwise: folded or not, and never as high as the box. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column]:has(> #full-bleed-container > #panels-full-bleed-container > #playlist) > #full-bleed-container > #panels-full-bleed-container > #playlist:not([hidden]) {
+        display: flex !important;
+        height: auto !important;
+        max-height: var(--ytd-watch-flexy-panel-max-height, 460px) !important;
+    }
+
+    /* The page sizes the picture only when it is told to. When it did that beside the panel
+       and has not been told since, the picture is a few pixels wide in a player of full width. */
+    :root:not(:fullscreen) ytd-watch-flexy[data-ynv-theatre-chat="active"][theater][fixed-panels][is-single-column] video[data-ynv-theatre-fit="active"] {
+        left: var(--ynv-theatre-left) !important;
+        top: var(--ynv-theatre-top) !important;
+        width: var(--ynv-theatre-width) !important;
+        height: var(--ynv-theatre-height) !important;
+    }
+}

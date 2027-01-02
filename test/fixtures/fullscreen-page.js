@@ -5,6 +5,8 @@ const { createLedger } = require('../../src/mutation-ledger.js');
 const { createMutationController } = require('../../src/mutation-controller.js');
 const { createFullscreenVideo } = require('../../src/fullscreen-video.js');
 const policy = require('../../src/fullscreen-video-policy.js');
+const { addChatPanel } = require('./chat-panel.js');
+const { addControls } = require('./player-controls.js');
 const { watchRoot, createBrowser, createConnectedRuntime, allowWrites } = require('./fake-browser.js');
 
 const A = 'https://www.youtube.com/watch?v=AAAAAAAAAAA';
@@ -20,7 +22,9 @@ const DEVICE = Object.freeze({
 });
 const place = (element, box) => element.place(box && [box[1], box[0], box[2], box[3]]);
 
-function createFullscreenPage({ probe = null, isEffective = true, connect = true, narrowMaxWidthPx } = {}) {
+// controls: options of player-controls.js, for a player with its buttons.
+// panel: options of chat-panel.js, for a chat in the box that the page has for it.
+function createFullscreenPage({ probe = null, isEffective = true, connect = true, narrowMaxWidthPx, controls = null, panel = null } = {}) {
     const root = watchRoot('AAAAAAAAAAA');
     const browser = createBrowser({ href: A, root });
     const { window, document } = browser;
@@ -28,6 +32,8 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
     const [player, chat, iframe, details] =
         ['#movie_player', 'ytd-live-chat-frame', 'iframe', 'ytd-watch-metadata'].map(find);
     const video = allowWrites(find('video'));
+    const chatPanel = panel && addChatPanel({ root, player, chat, iframe, document }, panel);
+    const buttons = controls && addControls({ player, document, view: () => ({ width: document.clientWidth }) }, controls);
     const page = { offset: [0, 0], size: [412, 232], isEffective, onLayout: null };
     [video.videoWidth, video.videoHeight] = DEVICE.intrinsic;
 
@@ -70,11 +76,13 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
         probe: (name, detail) => { events.push(`${detail.state}:${detail.reason}`); probe?.(name, detail); }
     });
 
-    const sizes = () => JSON.stringify([player, video, chat].map((element) => {
+    const sized = [player, video, chat, ...(chatPanel ? [chatPanel.panel, chatPanel.playlist, chatPanel.info] : []), ...(buttons?.elements ?? [])];
+    const sizeOf = (element) => {
+        if (!element.rect) return null;
         const { width, height } = element.getBoundingClientRect();
-        return [width, height];
-    }));
-    let seen = null;
+        return `${width}x${height}`;
+    };
+    let seen = [];
     let measurements = 0;
     lifecycle.subscribe({ result() { measurements += 1; } });
 
@@ -82,11 +90,12 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
     function settle() {
         for (let round = 0; round < 50; round += 1) {
             page.onLayout?.();
-            const next = sizes();
-            if (next !== seen) {
-                seen = next;
-                [...browser.observers.resize].forEach((observer) => observer.callback([]));
-            }
+            const next = sized.map(sizeOf);
+            const changed = sized.filter((_, index) => next[index] !== seen[index]);
+            seen = next;
+            // As a browser: only who observes one of them is told.
+            [...browser.observers.resize].filter(({ targets }) => changed.some((element) => targets.has(element)))
+                .forEach((observer) => observer.callback([]));
             if (!browser.frames.size) return;
             browser.runFrame();
         }
@@ -117,7 +126,7 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
     };
     const api = {
         page, browser, window, document, root, player, video, chat, iframe, details, lifecycle, adapter,
-        controller, feature, events, outcomes, settle, wait, box, resize, placeVideo,
+        controller, feature, chatPanel: chatPanel?.panel, playlist: chatPanel?.playlist, info: chatPanel?.info, panelState: chatPanel?.state, buttons, controlRow: buttons?.controlRow, gridButtons: buttons?.gridButtons, events, outcomes, settle, wait, box, resize, placeVideo,
         measurements: () => measurements,
         isApplied: () => video.getAttribute('data-ynv-fullscreen-fit') === 'active',
         // Puts every box where the device had it, without telling anyone.
@@ -143,12 +152,38 @@ function createFullscreenPage({ probe = null, isEffective = true, connect = true
             place(player, DEVICE.player);
             [chat, iframe].forEach((element) => place(element, DEVICE.chat));
         },
+        // The page has one of them open at a time in their box. isAlone: false is both.
+        showPlaylist({ isAlone = true, topmost = chatPanel.playlist } = {}) {
+            place(player, DEVICE.player);
+            if (isAlone) [chat, iframe].forEach((element) => place(element, null));
+            place(chatPanel.playlist, DEVICE.chat);
+            if (isAlone) place(chatPanel.info, null);
+            document.topmost = topmost;
+        },
+        // The description, what belongs to the video, or another one of these.
+        showInfo({ isAlone = true, topmost = chatPanel.info } = {}) {
+            place(player, DEVICE.player);
+            if (isAlone) [chat, iframe, chatPanel.playlist].forEach((element) => place(element, null));
+            place(chatPanel.info, DEVICE.chat);
+            document.topmost = topmost;
+        },
+        showChat() {
+            [chatPanel.playlist, chatPanel.info].forEach((element) => place(element, null));
+            api.openChat();
+            document.topmost = iframe;
+        },
+        // Neither: the page takes the box away.
+        showNone() {
+            place(player, [0, 36, 923.4, 411.4]);
+            [chat, iframe, chatPanel.playlist, chatPanel.info].forEach((element) => place(element, null));
+        },
         exit() {
             resize([857, 412]);
             place(player, [0, 56, 560, 315]);
             page.offset = [0, 0];
             page.size = [560, 315];
             [chat, iframe].forEach((element) => place(element, [570, 56, 287, 315]));
+            if (chatPanel) [chatPanel.playlist, chatPanel.info].forEach((element) => place(element, null));
             browser.setFullscreen(null);
         },
         place

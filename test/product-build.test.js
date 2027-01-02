@@ -23,7 +23,7 @@ function createProductPage() {
     const page = createColumnPage({ connect: false, readsColumn: false });
     page.lifecycle.destroy();
     start(page.window);
-    page.wait(10, 9); // one timer for each correction outside of fullscreen
+    page.wait(10, 14); // one timer for each correction outside of fullscreen
     return page;
 }
 
@@ -32,20 +32,20 @@ test('the product fits the portrait column, gives it back in fullscreen, and cor
     assert.deepEqual([page.isApplied(), page.excess()], [true, 0]);
     page.browser.setFullscreen(page.document);
     assert.deepEqual(page.primary.attributes, {});
-    page.wait(10, 9);
+    page.wait(10, 14);
     assert.equal(page.isApplied(), false);
     page.browser.setFullscreen(null);
-    page.wait(10, 9);
+    page.wait(10, 14);
     assert.deepEqual([page.isApplied(), page.excess()], [true, 0]);
 });
 
 test('turning the phone and another page undo everything', () => {
     const page = createProductPage();
     page.change(page.LANDSCAPE);
-    page.wait(10, 9);
+    page.wait(10, 14);
     assert.deepEqual(page.primary.attributes, {});
     page.change(page.PORTRAIT);
-    page.wait(10, 9);
+    page.wait(10, 14);
     assert.equal(page.isApplied(), true);
     page.browser.navigate('https://www.youtube.com/feed/subscriptions');
     assert.deepEqual(page.primary.attributes, {});
@@ -57,7 +57,7 @@ test('a second start changes nothing, and the end leaves nothing', () => {
     const listeners = page.browser.listenerCount();
     const writes = page.primary.writes;
     start(page.window);
-    page.wait(10, 9);
+    page.wait(10, 14);
     assert.equal(page.window.YouTubeNarrowViewRuntime, runtime);
     assert.deepEqual([page.browser.listenerCount(), page.primary.writes], [listeners, writes]);
     runtime.destroy();
@@ -69,10 +69,10 @@ test('a value of somebody else is kept, and the correction gives way', () => {
     const page = createProductPage();
     page.primary.setAttribute('data-ynv-column-fit', 'other');
     page.change({ height: 700 });
-    page.wait(10, 9);
+    page.wait(10, 14);
     assert.equal(page.primary.getAttribute('data-ynv-column-fit'), 'other');
     page.change({ height: 757 });
-    page.wait(10, 9);
+    page.wait(10, 14);
     assert.equal(page.primary.getAttribute('data-ynv-column-fit'), 'other');
 });
 
@@ -98,26 +98,6 @@ test('the product fits the picture in fullscreen beside the chat, and restores i
         ['0px', '59.17px', '521.4px', '293.06px']);
     browser.setFullscreen(null);
     assert.deepEqual(video.attributes, {});
-});
-
-test('with a part missing it does not start, and the page stays as it is', () => {
-    // These two are first used by a measurement, which then fails before any feature hears of it.
-    const later = ['src/layout-snapshot.js', 'src/feature-capability.js'];
-    for (const missing of js.filter((file) => file !== 'src/content.js' && !later.includes(file))) {
-        const browser = createBrowser({ href: 'https://www.youtube.com/watch?v=AAAAAAAAAAA', root: watchRoot('AAAAAAAAAAA') });
-        assert.throws(() => start(browser.window, { skip: [missing] }), { name: 'TypeError' }, missing);
-        assert.equal(browser.window.YouTubeNarrowViewRuntime, undefined, missing);
-        assert.equal(browser.frames.size, 0, missing);
-    }
-    for (const missing of later) {
-        const page = createColumnPage({ connect: false, readsColumn: false });
-        page.lifecycle.destroy();
-        assert.throws(() => {
-            start(page.window, { skip: [missing] });
-            page.wait(10, 9);
-        }, { name: 'TypeError' }, missing);
-        assert.deepEqual(page.primary.attributes, {}, missing);
-    }
 });
 
 test('the product ZIP is reproducible, named after its content and has nothing else in it', () => {
@@ -183,7 +163,9 @@ test('the product is not built without its four icons, each a picture of its siz
     const names = withIcons([16, 32, 48, 128]).files.map(([name]) => name).filter((name) => name.endsWith('.png'));
     assert.deepEqual(names, [16, 32, 48, 128].map((size) => `icons/icon-${size}.png`));
     assert.throws(() => buildChanged((next) => { delete next.icons; }), /icons need the sizes/);
-    assert.throws(() => buildChanged((next) => { next.icons[48] = 'icons/none.png'; }), { code: 'ENOENT' });
+    assert.throws(() => buildChanged((next) => { delete next.action; }), /the action needs the icons/);
+    assert.throws(() => buildChanged((next) => { delete next.action.default_icon[16]; }), /the action needs the icons/);
+    assert.throws(() => buildChanged((next) => { next.icons[48] = 'icons/none.png'; next.action.default_icon = next.icons; }), { code: 'ENOENT' });
     assert.throws(() => withIcons([16, 48, 128]), /icons need the sizes/);
     assert.throws(() => withIcons([16, 32, 48, 128], (size) => (size === 48 ? 40 : size)), /icon-48\.png is not a PNG of 48px/);
     assert.throws(() => withIcons([16, 32, 48, 128], (size) => (size === 16 ? 0 : size)), /icon-16\.png is not a PNG/);

@@ -6,6 +6,10 @@
         const onGeometryNode = ({ target }) => adapter.affectsGeometry(target);
         return [
             { target: document, type: 'transitionend', name: 'layout-transition', accepts: onGeometryNode },
+            // The page's own drag of the player is over, or has been left where it was.
+            ...['touchend', 'touchcancel'].map((type) => ({
+                target: document, type, name: 'drag-end', accepts: ({ touches }) => !touches?.length && adapter.isDragNews()
+            })),
             { target: document, type: 'loadedmetadata', name: 'video-metadata', accepts: onGeometryNode },
             { target: document, type: 'resize', name: 'video-resize', accepts: onGeometryNode },
             // Only the page itself, not a box in it.

@@ -1,0 +1,17 @@
+/*
+ * What the page's own drag of the player leaves behind (src/drag-rest-policy.js). The page has
+ * written how far it is moved, and how pale it is, on the watch page itself. The class is there
+ * from the first move of a drag to its end, so without it no rule here matches.
+ */
+@media (pointer: coarse) {
+    ytd-watch-flexy[data-ynv-drag-rest].gesture-dragging {
+        position: static !important;
+        width: auto !important;
+        transform: none !important;
+        opacity: 1 !important;
+    }
+
+    ytd-watch-flexy[data-ynv-drag-rest].gesture-dragging[show-engagement-panel-scrim_] {
+        position: relative !important;
+    }
+}

@@ -10,14 +10,14 @@ const { createColumnPage } = require('./fixtures/column-page.js');
 const source = path.join(__dirname, '../src');
 
 test('every policy there is is decided on, and all that they need is read', () => {
-    const features = fs.readdirSync(source).filter((name) => /(-policy|entry-wait)\.js$/.test(name)).flatMap((name) => {
+    const features = fs.readdirSync(source).filter((name) => /(-policy|entry-wait|swipe-exit)\.js$/.test(name)).flatMap((name) => {
         const policy = require(path.join(source, name));
         return (policy.POLICIES ?? [policy]).map(({ FEATURE, findBlock }) => [FEATURE, findBlock]);
     });
     assert.ok(features.length >= 11);
     assert.deepEqual(Object.keys(POLICIES).sort(), features.map(([name]) => name).sort());
     for (const [name, findBlock] of features) assert.equal(POLICIES[name], findBlock, name);
-    assert.deepEqual(ADAPTER_OPTIONS, { readsColumn: true, readsChat: true, readsDetails: true });
+    assert.deepEqual(ADAPTER_OPTIONS, { readsColumn: true, readsChat: true, readsDetails: true, readsFullscreen: true, readsTouch: true, readsTheatre: true });
 });
 
 test('a tap is listened to without a way to hold it up, and told as one word', () => {
@@ -36,7 +36,7 @@ test('a tap is listened to without a way to hold it up, and told as one word', (
         report: { onTap: (type, event, hit) => told.push([type, hit.on]) }
     });
     document.addEventListener = original;
-    assert.deepEqual(Object.keys(connected).sort(), ['chatFit', 'columnFit', 'controller', 'entryWait', 'videoFit']);
+    assert.deepEqual(Object.keys(connected).sort(), ['acrossFit', 'belowFit', 'chatFit', 'columnFit', 'controller', 'controlsFit', 'dragRest', 'entryWait', 'fullscreenChatFit', 'gridFit', 'infoFit', 'liveBar', 'menuCentre', 'menuClose', 'menuColumns', 'menuLook', 'menuOrder', 'menuOutside', 'menuSheet', 'orderFit', 'panelFit', 'placesFit', 'playlistFit', 'swipeExit', 'theatreFit', 'theatreVideoFit', 'touchFit', 'videoFit', 'volumeSlider']);
     assert.deepEqual([...added.keys()], taps);
     // Frozen: writing to the event, or stopping it, would throw.
     const event = Object.freeze({ pointerId: 1, pointerType: 'touch' });
@@ -45,6 +45,14 @@ test('a tap is listened to without a way to hold it up, and told as one word', (
         listener(event);
     }
     assert.deepEqual(told, taps.map((type) => [type, 'TOGGLE']));
+});
+
+test('a report of a tap that fails is counted as a report, not as a feature', () => {
+    const { window, document, lifecycle, adapter, browser } = createColumnPage({ connect: false });
+    connectCorrections({ window, lifecycle, adapter, report: { onTap() { throw new Error('report'); } } });
+    browser.emitDocument('click', document);
+    const { failures, features } = lifecycle.getStatus();
+    assert.deepEqual([failures.report, failures.callback, features.entryWait.state], [1, 0, 'CONNECTED']);
 });
 
 test('the entry of the product hands everything to the runtime and starts it last', () => {
@@ -58,6 +66,7 @@ test('the entry of the product hands everything to the runtime and starts it las
     const window = {
         document,
         YouTubeNarrowViewPageTarget: {}, YouTubeNarrowViewLayoutSnapshot: {}, YouTubeNarrowViewFeatureCapability: {},
+        YouTubeNarrowViewMutationLedger: {}, YouTubeNarrowViewMutationController: {},
         YouTubeNarrowViewAdapter: {
             createAdapter: ({ window: page, document: own, ...options }) => {
                 assert.deepEqual([page === window, own === document, { ...options }], [true, true, { ...ADAPTER_OPTIONS }]);

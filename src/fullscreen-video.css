@@ -1,11 +1,21 @@
 /*
  * Places the fullscreen picture where the native chat does not cover it. The
  * values are measured at run time (src/fullscreen-video.js). Outside document
- * fullscreen and in portrait the rule does not match, so leaving either one
- * takes effect at once, before the marker is removed.
+ * fullscreen and on a screen held the other way no rule matches, so leaving either
+ * one takes effect at once, before the marker is removed.
  */
 @media (orientation: landscape) {
     :root:fullscreen video[data-ynv-fullscreen-fit="active"] {
+        left: var(--ynv-fit-left) !important;
+        top: var(--ynv-fit-top) !important;
+        width: var(--ynv-fit-width) !important;
+        height: var(--ynv-fit-height) !important;
+    }
+}
+
+/* The same where the panel is below the player (panel-below.css). */
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-device-aspect-ratio: 1/1) and (max-width: 540px), (pointer: coarse) and (max-device-aspect-ratio: 1/1) and (min-device-width: 540.02px) {
+    :root:fullscreen video[data-ynv-fullscreen-fit="below"] {
         left: var(--ynv-fit-left) !important;
         top: var(--ynv-fit-top) !important;
         width: var(--ynv-fit-width) !important;
