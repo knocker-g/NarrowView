@@ -30,10 +30,11 @@ function addPlaces(page, input) {
         Object.defineProperty(element, 'rect', { get: () => (get ? get() : value) && (isActive() ? getBox(room(), get ? get() : value) : get ? get() : value) });
     };
     const find = (name) => player.querySelector(`.ytp-${name}`);
-    const inMiddle = (offset, size) => ({ left, width, top, bottom }) => [Math.min(Math.max((top + bottom) / 2 - size / 2, top) - 20, bottom - 101 - size), left + width / 2 + offset - size / 2, size, size];
+    const inMiddle = (offset, size) => ({ left, width, top, bottom }) => [Math.max((top + bottom) / 2 - size / 2, top) - 20, left + width / 2 + offset - size / 2, size, size];
     const atTop = (slot) => ({ left, width, top }) => [top + 8 + (input.shift ?? 0), left + width - slot * 48, 48, 48];
     const inRow = (getLeft, size) => (current) => [current.bottom - HEIGHTS[kind()].row, getLeft(current), size, 48];
-    move(find('play-button'), inMiddle(0, 60));
+    // In a low player it begins 101 above the lower edge.
+    move(find('play-button'), (current) => { const [top, ...others] = inMiddle(0, 60)(current); return [Math.min(top, current.bottom - 161), ...others]; });
     move(find('prev-button'), inMiddle(-80, 48));
     move(find('next-button'), inMiddle(80, 48));
     ['settings-button', 'subtitles-button', 'mute-button'].forEach((name, index) => move(find(name), atTop(index + 1)));
